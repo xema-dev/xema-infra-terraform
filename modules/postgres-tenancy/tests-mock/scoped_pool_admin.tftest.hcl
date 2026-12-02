@@ -190,6 +190,35 @@ run "the_server_version_is_checked_before_the_role" {
     condition     = terraform_data.pool_admin_server_version[0].input.sql == "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
     error_message = "a consumed server must be refused below PostgreSQL 16 (server_version_num < 160000) by a step the pool admin role depends on."
   }
+
+  assert {
+    condition = (
+      terraform_data.pool_admin_server_version[0].input.host == "db.internal.example"
+      && terraform_data.pool_admin_server_version[0].input.port == 5432
+      && terraform_data.pool_admin_server_version[0].input.database == "postgres"
+    )
+    error_message = "the version step's input must carry the server it checks, so a changed target replaces it."
+  }
+}
+
+run "another_server_carries_its_target_into_both_steps" {
+  command = plan
+
+  variables {
+    sql_connection             = { host = "older.internal.example", port = 6432 }
+    scoped_pool_admin          = { database = "acme_dev_biomes" }
+    scoped_pool_admin_password = "minted-by-the-secrets-phase"
+  }
+
+  assert {
+    condition = (
+      terraform_data.pool_admin_server_version[0].input.host == "older.internal.example"
+      && terraform_data.pool_admin_server_version[0].input.port == 6432
+      && terraform_data.pool_admin_fence[0].input.host == "older.internal.example"
+      && terraform_data.pool_admin_fence[0].input.port == 6432
+    )
+    error_message = "a changed sql_connection must change the version step's and the fence's input, so both are replaced and rerun against the new server."
+  }
 }
 
 run "unowned_roles_cannot_carry_a_pool_admin" {

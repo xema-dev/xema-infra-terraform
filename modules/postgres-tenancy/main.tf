@@ -409,16 +409,21 @@ check "pool_admin_password_without_pool_admin" {
 resource "terraform_data" "pool_admin_server_version" {
   count = local.pool_admin_enabled ? 1 : 0
 
+  # The server is part of the input: a step runs only on create, so a changed
+  # target replaces it and the check reruns there before the role is created.
   input = {
-    sql = "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
+    database = try(var.sql_connection.database, "postgres")
+    sql      = "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
   }
 
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it checks the server version before the pool admin is created' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_POOL_ADMIN_VERSION_SQL\""
     environment = {
-      PGHOST                      = try(var.sql_connection.host, "")
-      PGPORT                      = tostring(try(var.sql_connection.port, 5432))
-      PGDATABASE                  = try(var.sql_connection.database, "postgres")
+      PGHOST                      = self.input.host
+      PGPORT                      = tostring(self.input.port)
+      PGDATABASE                  = self.input.database
       PGSSLMODE                   = try(var.sql_connection.sslmode, "require")
       PGUSER                      = var.connecting_role
       PGPASSWORD                  = var.connecting_password == null ? "" : var.connecting_password
@@ -468,6 +473,8 @@ resource "terraform_data" "pool_admin_fence" {
   count = local.pool_admin_enabled ? 1 : 0
 
   input = {
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
     role     = postgresql_role.pool_admin[0].name
     database = postgresql_database.this[local.pool_admin_database].name
     owner    = local.pool_admin_owner
@@ -477,8 +484,8 @@ resource "terraform_data" "pool_admin_fence" {
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pool admin fence' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_POOL_ADMIN_SQL\""
     environment = {
-      PGHOST              = try(var.sql_connection.host, "")
-      PGPORT              = tostring(try(var.sql_connection.port, 5432))
+      PGHOST              = self.input.host
+      PGPORT              = tostring(self.input.port)
       PGDATABASE          = self.input.database
       PGSSLMODE           = try(var.sql_connection.sslmode, "require")
       PGUSER              = var.connecting_role
