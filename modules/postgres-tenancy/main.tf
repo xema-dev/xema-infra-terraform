@@ -308,3 +308,199 @@ resource "postgresql_extension" "this" {
   # deliberate removal is an explicit operator action against the server.
   drop_cascade = false
 }
+
+# ---------------------------------------------------------------------------
+# THE SCOPED POSTGRES PLANE'S POOL ADMIN, AND THE FENCE OF ITS DATABASE.
+#
+# org-database-pool-api mints, rotates and departs one Postgres role per member
+# binding on the deployment's shared biome database, as `<database>_pool_admin`:
+# LOGIN CREATEROLE and nothing more. On PostgreSQL 16+ a CREATEROLE role holds
+# ADMIN only on the roles it created, so the pool reaches its bindings' roles
+# and nothing else on the server. The self-hosted Postgres host door creates the
+# same objects (xema-deploy infra-recipes/host-tenancy/postgres/door.sh § 6,
+# from scripts/generate-scoped-postgres-bootstrap.mjs renderAdminSql and
+# renderOwnerSql); this is that contract for a server this module administers.
+#
+# THE PASSWORD IS NOT GENERATED HERE. The deployment's secrets phase mints it
+# (deploy-secrets group postgres-pool-admin, with the derivation key the pool
+# reads beside it), and the pool authenticates with that value; the caller reads
+# it from where the secrets phase wrote it and passes it in. A password this
+# module generated would be a second value for one fact, and the pool would
+# fail to authenticate.
+#
+# Never pg_signal_backend (it could signal every tenant's sessions on a shared
+# server) and never the pooler's auth_user: neither is granted here.
+# ---------------------------------------------------------------------------
+
+locals {
+  pool_admin_enabled  = var.scoped_pool_admin != null
+  pool_admin_database = try(var.scoped_pool_admin.database, null)
+  pool_admin_role     = local.pool_admin_enabled ? "${local.pool_admin_database}_pool_admin" : null
+  pool_admin_owner    = try(var.database_owners[local.pool_admin_database], null)
+
+  # The fence, as the door's owner half runs it, plus the admin half's comment
+  # and timezone. Every statement converges, so a re-run is a no-op. psql -c
+  # sends it as ONE implicit transaction, so the advisory lock (the same key the
+  # pool takes for this database, XEMA-11385) holds to the end. The comment and
+  # the role's timezone run as connecting_role, which created the role and so
+  # holds its ADMIN OPTION; the rest runs as the database's owner.
+  pool_admin_sql = local.pool_admin_enabled ? join("\n", [
+    "COMMENT ON ROLE \"${local.pool_admin_role}\" IS '${var.ownership_marker == null ? "" : var.ownership_marker}';",
+    "ALTER ROLE \"${local.pool_admin_role}\" SET timezone TO 'UTC';",
+    "SET ROLE \"${local.pool_admin_owner == null ? "" : local.pool_admin_owner}\";",
+    "SELECT pg_advisory_xact_lock(hashtext('xema-scoped-database:${local.pool_admin_database}'));",
+    "ALTER DATABASE \"${local.pool_admin_database}\" SET timezone TO 'UTC';",
+    "REVOKE CREATE ON SCHEMA public FROM PUBLIC;",
+    "CREATE SCHEMA IF NOT EXISTS xema_pooler;",
+    "REVOKE ALL ON SCHEMA xema_pooler FROM PUBLIC;",
+    "GRANT USAGE ON SCHEMA xema_pooler TO \"${local.pool_admin_role}\";",
+    "CREATE TABLE IF NOT EXISTS xema_pooler.credentials (usename text PRIMARY KEY, passwd text NOT NULL CHECK (passwd LIKE 'SCRAM-SHA-256$%'), valid_until timestamptz NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());",
+    "REVOKE ALL ON xema_pooler.credentials FROM PUBLIC;",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON xema_pooler.credentials TO \"${local.pool_admin_role}\";",
+  ]) : null
+}
+
+resource "terraform_data" "pool_admin_contract" {
+  count = local.pool_admin_enabled ? 1 : 0
+
+  input = local.pool_admin_role
+
+  lifecycle {
+    precondition {
+      condition     = contains(var.databases, local.pool_admin_database)
+      error_message = "scoped_pool_admin.database must be one of `databases`: the pool admin is fenced into the shared biome database this module manages."
+    }
+    precondition {
+      condition     = local.pool_admin_owner != null
+      error_message = "scoped_pool_admin.database needs an owner in `database_owners`: the fence (no PUBLIC, xema_pooler.credentials) is written as that owner."
+    }
+    precondition {
+      condition     = var.role_ownership == "installation"
+      error_message = "scoped_pool_admin needs role_ownership = \"installation\": the pool admin carries the installation's marker and its fence is written by psql."
+    }
+    precondition {
+      condition     = var.revoke_public_connect
+      error_message = "scoped_pool_admin needs revoke_public_connect = true: without it every role on the server can connect to the database the pool's bindings live in."
+    }
+    precondition {
+      condition     = !contains(var.roles, local.pool_admin_role)
+      error_message = "scoped_pool_admin names a role that is also in `roles`: the pool admin is a role of its own, with the password the secrets phase minted."
+    }
+    precondition {
+      condition     = nonsensitive(var.scoped_pool_admin_password != null)
+      error_message = "scoped_pool_admin needs scoped_pool_admin_password: the password the deployment's secrets phase minted (deploy-secrets group postgres-pool-admin), read from where it wrote it."
+    }
+  }
+}
+
+# A password with no pool admin to set it on is ignored; say so.
+check "pool_admin_password_without_pool_admin" {
+  assert {
+    condition     = var.scoped_pool_admin != null || nonsensitive(var.scoped_pool_admin_password == null)
+    error_message = "scoped_pool_admin_password is set without scoped_pool_admin: no pool admin is created and the password is unused."
+  }
+}
+
+# PostgreSQL 16 OR LATER, CHECKED ON THE SERVER BEFORE THE ROLE EXISTS. Below 16
+# CREATEROLE is cluster-wide: the pool admin could alter or grant itself any
+# non-superuser role on the server (the door's admin half refuses the same).
+# This module cannot read the version at plan, so the apply fails here, as
+# connecting_role, before postgresql_role.pool_admin is created.
+resource "terraform_data" "pool_admin_server_version" {
+  count = local.pool_admin_enabled ? 1 : 0
+
+  # The server is part of the input: a step runs only on create, so a changed
+  # target replaces it and the check reruns there before the role is created.
+  input = {
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
+    database = try(var.sql_connection.database, "postgres")
+    sql      = "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
+  }
+
+  provisioner "local-exec" {
+    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it checks the server version before the pool admin is created' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_POOL_ADMIN_VERSION_SQL\""
+    environment = {
+      PGHOST                      = self.input.host
+      PGPORT                      = tostring(self.input.port)
+      PGDATABASE                  = self.input.database
+      PGSSLMODE                   = try(var.sql_connection.sslmode, "require")
+      PGUSER                      = var.connecting_role
+      PGPASSWORD                  = var.connecting_password == null ? "" : var.connecting_password
+      XEMA_POOL_ADMIN_VERSION_SQL = self.input.sql
+    }
+  }
+
+  depends_on = [terraform_data.pool_admin_contract]
+}
+
+resource "postgresql_role" "pool_admin" {
+  count = local.pool_admin_enabled ? 1 : 0
+
+  name                      = local.pool_admin_role
+  login                     = true
+  create_role               = true
+  superuser                 = false
+  create_database           = false
+  replication               = false
+  bypass_row_level_security = false
+  connection_limit          = var.scoped_pool_admin.connection_limit
+  password                  = var.scoped_pool_admin_password
+  # A member of no role, stated: never pg_signal_backend, never the pooler's
+  # auth_user. The provider's membership list is declarative.
+  roles = []
+
+  depends_on = [terraform_data.pool_admin_contract, terraform_data.pool_admin_server_version]
+}
+
+# CONNECT, TEMPORARY, CREATE WITH GRANT OPTION: the pool grants CONNECT on this
+# database to each binding role it mints. Issued by connecting_role through its
+# membership of the owner (postgresql_grant_role.connecting_role), so it is
+# recorded as granted by the owner, as the door's owner half grants it.
+resource "postgresql_grant" "pool_admin_database" {
+  count = local.pool_admin_enabled ? 1 : 0
+
+  database          = postgresql_database.this[local.pool_admin_database].name
+  role              = postgresql_role.pool_admin[0].name
+  object_type       = "database"
+  privileges        = ["CONNECT", "CREATE", "TEMPORARY"]
+  with_grant_option = true
+
+  depends_on = [postgresql_grant.connect]
+}
+
+resource "terraform_data" "pool_admin_fence" {
+  count = local.pool_admin_enabled ? 1 : 0
+
+  input = {
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
+    role     = postgresql_role.pool_admin[0].name
+    database = postgresql_database.this[local.pool_admin_database].name
+    owner    = local.pool_admin_owner
+    sql      = local.pool_admin_sql
+  }
+
+  provisioner "local-exec" {
+    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pool admin fence' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_POOL_ADMIN_SQL\""
+    environment = {
+      PGHOST              = self.input.host
+      PGPORT              = tostring(self.input.port)
+      PGDATABASE          = self.input.database
+      PGSSLMODE           = try(var.sql_connection.sslmode, "require")
+      PGUSER              = var.connecting_role
+      PGPASSWORD          = var.connecting_password == null ? "" : var.connecting_password
+      XEMA_POOL_ADMIN_SQL = self.input.sql
+    }
+  }
+
+  lifecycle {
+    replace_triggered_by = [postgresql_role.pool_admin[0], postgresql_database.this]
+  }
+
+  depends_on = [
+    postgresql_grant.pool_admin_database,
+    postgresql_grant.revoke_public,
+    postgresql_grant_role.connecting_role,
+  ]
+}

@@ -719,6 +719,36 @@ variable "postgres_role_ownership" {
   }
 }
 
+variable "postgres_scoped_pool_admin" {
+  description = <<-EOT
+    The org-database-pool scoped Postgres plane (a deployment that sets
+    seedFacts.orgDatabasePoolScopedPlane): creates `<deployment>_<database>_pool_admin`
+    LOGIN CREATEROLE on the shared biome database and fences that database
+    (modules/postgres-tenancy § scoped_pool_admin). Null (default): nothing.
+
+    - `database`: the LOGICAL name, one of platform_databases (e.g. "biomes");
+      the full name `<deployment>_<database>` must be the deployment's
+      secret-inputs.yaml#postgres.sharedBiomeDatabase.
+    - `password_key_vault_id`, `password_secret_name`: where the deployment's
+      secrets phase wrote the pool admin password it minted — the deployment's
+      own vault, and xema-deploy's vaultObjectName for
+      `<ns>/postgres-pool-admin-credentials#password`. The secrets phase is the
+      one writer of that password; this stack reads it and sets the role to it,
+      so the secrets phase must have run before this apply.
+  EOT
+  type = object({
+    database              = string
+    password_key_vault_id = string
+    password_secret_name  = string
+  })
+  default = null
+
+  validation {
+    condition     = var.postgres_scoped_pool_admin == null ? true : (length(trimspace(var.postgres_scoped_pool_admin.password_key_vault_id)) > 0 && length(trimspace(var.postgres_scoped_pool_admin.password_secret_name)) > 0)
+    error_message = "postgres_scoped_pool_admin needs password_key_vault_id and password_secret_name: where the secrets phase wrote the minted pool admin password."
+  }
+}
+
 variable "postgres_provisioner_role" {
   description = "Whether to create the second Postgres role, `<deployment>_provisioner`, with CREATEDB (for a consumer that provisions databases at runtime). \"enabled\" (default, the historical behaviour) creates it; \"disabled\" creates only the app role, and the `postgres_provisioner_role` entry of the `substrate` output is null and the role is absent from `postgres_roles` and `postgres_role_passwords`."
   type        = string

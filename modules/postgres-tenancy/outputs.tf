@@ -33,3 +33,8 @@ output "role_ownership_markers" {
   description = "The ownership marker each managed role carries as its comment, as `role => marker` (`xema installation import` reads it)."
   value       = { for role, marker in terraform_data.role_marker : role => marker.input.comment }
 }
+
+output "pool_admin_role" {
+  description = "The scoped plane's pool admin role (`<database>_pool_admin`, xema-deploy's POSTGRES_POOL_ADMIN_USER), or null when scoped_pool_admin is unset."
+  value       = one(postgresql_role.pool_admin[*].name)
+}

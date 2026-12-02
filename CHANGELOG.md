@@ -4,6 +4,27 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.29.0 — the scoped Postgres plane's pool admin on Azure (XEMA-13169)
+
+No consumer change: unset is the previous behaviour (minor, additive). **Why:** a deployment that arms the org-database-pool
+scoped plane (`seedFacts.orgDatabasePoolScopedPlane`) needs `<shared biome database>_pool_admin` and that database's fence;
+the self-hosted Postgres host door creates them (xema-deploy door.sh § 6), and on Azure nothing did, so such a deployment could
+not arm and its members shared one role. **Now:** `modules/postgres-tenancy` gains `scoped_pool_admin`
+(`{ database, connection_limit = 5 }`) and `scoped_pool_admin_password`: the role LOGIN CREATEROLE NOSUPERUSER NOCREATEDB
+NOREPLICATION NOBYPASSRLS, a member of no role, `CONNECT, TEMPORARY, CREATE` WITH GRANT OPTION on the database, and a `psql`
+step under `SET ROLE` to the database owner that sets UTC, revokes PUBLIC `CREATE` on schema `public` and creates
+`xema_pooler.credentials` for the pool admin. PostgreSQL 16 or later is required (below 16 CREATEROLE is cluster-wide): a
+`psql` step refuses an older server before the role is created, and `providers/azure/managed-postgres`, which passes both
+inputs through, refuses `engine_version` below 16 at plan. A password set without `scoped_pool_admin` warns (a check) and
+creates nothing.
+`stacks/azure/xema-substrate` gains `postgres_scoped_pool_admin` (`{ database, password_key_vault_id, password_secret_name }`):
+`database` is a logical `platform_databases` name, and the password is read from the deployment's Key Vault, where the
+secrets phase minted it. **Adopt (to arm):** set `postgres_scoped_pool_admin` with `password_secret_name` = xema-deploy's
+`vaultObjectName` for `<ns>/postgres-pool-admin-credentials#password`, and apply this stack (or the tenancy root that
+instantiates it) after the deployment's secrets phase has run. The password is never generated here (the secrets phase is
+its one writer) and, like every role password of this module, reaches the server as plaintext `ALTER ROLE … PASSWORD`
+through the provider and sits in state. The pooler `auth_user` read grant is not made.
+
 ## v0.28.0 — the deployer reads events (XEMA-13494)
 
 No consumer change (minor, additive): `cluster-addons/deployer-identity` grants the deployer Role read-only `get`, `list` and
