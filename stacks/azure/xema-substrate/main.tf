@@ -168,6 +168,9 @@ module "postgres" {
   ownership_marker = terraform_data.postgres_ownership_marker.input
   role_ownership   = var.postgres_role_ownership
   sql_host         = local.pg_host
+
+  scoped_pool_admin          = local.postgres_scoped_pool_admin
+  scoped_pool_admin_password = local.postgres_pool_admin_password
 }
 
 # CONSUME MODE: the server already exists — another environment's, another
@@ -211,6 +214,27 @@ module "postgres_tenancy" {
   # The same ownership rule as the created server (locals.tf).
   database_owners = local.postgres_database_owners
   connect_grants  = local.postgres_connect_grants
+
+  scoped_pool_admin          = local.postgres_scoped_pool_admin
+  scoped_pool_admin_password = local.postgres_pool_admin_password
+}
+
+# The scoped plane's pool admin password, read from the deployment's vault where
+# its secrets phase wrote it (variables.tf § postgres_scoped_pool_admin). The
+# secrets phase mints it and is its one writer; this stack only sets the role
+# to it, as the self-hosted Postgres host door does.
+data "azurerm_key_vault_secret" "postgres_pool_admin_password" {
+  count = var.postgres_scoped_pool_admin == null ? 0 : 1
+
+  name         = var.postgres_scoped_pool_admin.password_secret_name
+  key_vault_id = var.postgres_scoped_pool_admin.password_key_vault_id
+
+  lifecycle {
+    precondition {
+      condition     = contains(var.platform_databases, var.postgres_scoped_pool_admin.database)
+      error_message = "postgres_scoped_pool_admin.database must be one of platform_databases (a logical name, e.g. \"biomes\"): the pool admin is fenced into a database this stack ensures."
+    }
+  }
 }
 
 # The existing server's admin password, read from the Key Vault the creating

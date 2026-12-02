@@ -166,6 +166,10 @@ module "tenancy" {
   role_options        = var.role_options
   connect_grants      = { for role in var.roles : role => var.databases }
 
+  # The scoped plane's pool admin and its database's fence; null creates none.
+  scoped_pool_admin          = var.scoped_pool_admin
+  scoped_pool_admin_password = var.scoped_pool_admin_password
+
   depends_on = [
     azurerm_postgresql_flexible_server.this,
     azurerm_postgresql_flexible_server_firewall_rule.this,

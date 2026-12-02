@@ -219,3 +219,52 @@ variable "connecting_password" {
   sensitive   = true
   default     = null
 }
+
+variable "scoped_pool_admin" {
+  description = <<-EOT
+    The org-database-pool scoped Postgres plane's pool admin, `<database>_pool_admin`,
+    and the fence of its database. Default null: nothing is created.
+
+    - `database`: the deployment's shared biome database (one of `databases`,
+      with an owner in `database_owners`) — xema-deploy's
+      `secret-inputs.yaml#postgres.sharedBiomeDatabase`.
+    - `connection_limit`: the role's CONNECTION LIMIT, default 5 (the pool's
+      admin pool of 4 plus the platform's 25% headroom, xema-deploy
+      scripts/lib/postgres-connection-cap.mjs POOL_ADMIN_CONNECTION_LIMIT).
+
+    The role is LOGIN CREATEROLE NOSUPERUSER NOCREATEDB NOREPLICATION
+    NOBYPASSRLS, holds CONNECT/TEMPORARY/CREATE WITH GRANT OPTION on the
+    database, and reads and writes `xema_pooler.credentials`; PUBLIC holds
+    nothing on the database. Its password is `scoped_pool_admin_password`.
+  EOT
+  type = object({
+    database         = string
+    connection_limit = optional(number, 5)
+  })
+  default = null
+
+  validation {
+    condition     = var.scoped_pool_admin == null ? true : can(regex("^[a-z_][a-z0-9_]{0,51}$", var.scoped_pool_admin.database))
+    error_message = "scoped_pool_admin.database must be lowercase alphanumerics and underscores, starting with a letter or underscore, at most 52 characters: `<database>_pool_admin` must fit PostgreSQL's 63."
+  }
+
+  validation {
+    condition     = var.scoped_pool_admin == null ? true : (var.scoped_pool_admin.connection_limit >= 1 && floor(var.scoped_pool_admin.connection_limit) == var.scoped_pool_admin.connection_limit)
+    error_message = "scoped_pool_admin.connection_limit must be a positive integer."
+  }
+}
+
+variable "scoped_pool_admin_password" {
+  description = <<-EOT
+    The pool admin's password: the value the deployment's secrets phase minted
+    (deploy-secrets group postgres-pool-admin, key `password`), read by the
+    caller from where that phase wrote it. REQUIRED with scoped_pool_admin, and
+    refused without it. Never generated here: the pool authenticates with the
+    minted value, so a second one would lock it out. Like every role password
+    of this module it is sent to the server by the provider as
+    `ALTER ROLE … PASSWORD` and kept in state.
+  EOT
+  type        = string
+  sensitive   = true
+  default     = null
+}

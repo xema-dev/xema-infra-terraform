@@ -63,6 +63,12 @@ locals {
   # provisioner reaches them with CONNECT.
   postgres_database_owners = { for db in local.postgres_databases : db => local.postgres_app_role }
 
+  # The scoped plane's pool admin, on the full name of its shared biome database;
+  # its password is the one the secrets phase minted (main.tf § pool_admin_password).
+  postgres_scoped_pool_admin = var.postgres_scoped_pool_admin == null ? null : { database = "${local.pg}_${var.postgres_scoped_pool_admin.database}" }
+  postgres_pool_admin_password = (var.postgres_scoped_pool_admin == null ? null
+  : one(data.azurerm_key_vault_secret.postgres_pool_admin_password[*].value))
+
   blob_containers = [for c in var.blob_containers : "${local.blob_container_prefix}-${c}"]
 
   dns01 = var.tls_solver == "dns01-azure"
