@@ -49,6 +49,11 @@ locals {
   # `services/proxy` with `get` alone lets a deploy read a live endpoint
   # contract off a Service before rolling its consumer — the one narrow read a
   # rollout ordering check needs.
+  #
+  # `events` is read-only (get/list/watch) in both groups that serve it: a
+  # rollout watch reads the warning events (FailedScheduling, BackOff,
+  # FailedMount) of the release it applied, and reports them instead of a bare
+  # timeout. Nothing in a release writes events, so no write verb.
   base_rules = [
     {
       api_groups     = [""]
@@ -66,6 +71,12 @@ locals {
       api_groups     = [""]
       resources      = ["services/proxy"]
       verbs          = ["get"]
+      resource_names = null
+    },
+    {
+      api_groups     = ["", "events.k8s.io"]
+      resources      = ["events"]
+      verbs          = ["get", "list", "watch"]
       resource_names = null
     },
     {
