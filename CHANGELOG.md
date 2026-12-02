@@ -4,6 +4,13 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.28.0 — the deployer reads events (XEMA-13494)
+
+No consumer change (minor, additive): `cluster-addons/deployer-identity` grants the deployer Role read-only `get`, `list` and
+`watch` on `events` in the core and `events.k8s.io` groups, in every namespace it manages. A rollout watch can then report a
+release's warning events (FailedScheduling, BackOff, FailedMount) instead of getting `Forbidden`. A root that granted
+events itself through `extra_rules` may drop that entry.
+
 ## v0.27.0 — CORS rules on object-bucket (HAM-286)
 
 No consumer change: unset is the previous behaviour (minor, additive). `providers/azure/object-bucket` and
