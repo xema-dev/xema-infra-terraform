@@ -228,13 +228,6 @@ data "azurerm_key_vault_secret" "postgres_pool_admin_password" {
 
   name         = var.postgres_scoped_pool_admin.password_secret_name
   key_vault_id = var.postgres_scoped_pool_admin.password_key_vault_id
-
-  lifecycle {
-    precondition {
-      condition     = contains(var.platform_databases, var.postgres_scoped_pool_admin.database)
-      error_message = "postgres_scoped_pool_admin.database must be one of platform_databases (a logical name, e.g. \"biomes\"): the pool admin is fenced into a database this stack ensures."
-    }
-  }
 }
 
 # The existing server's admin password, read from the Key Vault the creating

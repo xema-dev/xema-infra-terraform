@@ -187,7 +187,7 @@ variable "role_ownership" {
 }
 
 variable "scoped_pool_admin" {
-  description = "The org-database-pool scoped plane's pool admin `<database>_pool_admin` and its database's fence, passed to modules/postgres-tenancy (its README says what is created). `database` must be one of `databases` with an owner in `database_owners`; `connection_limit` defaults to 5. Null (default): nothing is created."
+  description = "The org-database-pool scoped plane's pool admin `<database>_pool_admin` and its database's fence, passed to modules/postgres-tenancy (its README says what is created). `database` must be one of `databases` with an owner in `database_owners`; `connection_limit` defaults to 5. Needs engine_version >= \"16\" (refused at plan below it). Null (default): nothing is created."
   type = object({
     database         = string
     connection_limit = optional(number, 5)
@@ -196,7 +196,7 @@ variable "scoped_pool_admin" {
 }
 
 variable "scoped_pool_admin_password" {
-  description = "The pool admin's password, the value the deployment's secrets phase minted (deploy-secrets group postgres-pool-admin). Required with scoped_pool_admin, refused without it; never generated here."
+  description = "The pool admin's password, the value the deployment's secrets phase minted (deploy-secrets group postgres-pool-admin). Required with scoped_pool_admin; set without it, a warning and nothing created. Never generated here."
   type        = string
   sensitive   = true
   default     = null

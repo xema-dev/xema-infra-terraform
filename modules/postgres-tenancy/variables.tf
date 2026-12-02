@@ -258,8 +258,8 @@ variable "scoped_pool_admin_password" {
   description = <<-EOT
     The pool admin's password: the value the deployment's secrets phase minted
     (deploy-secrets group postgres-pool-admin, key `password`), read by the
-    caller from where that phase wrote it. REQUIRED with scoped_pool_admin, and
-    refused without it. Never generated here: the pool authenticates with the
+    caller from where that phase wrote it. REQUIRED with scoped_pool_admin; set
+    without it, a check warns and nothing is created. Never generated here: the pool authenticates with the
     minted value, so a second one would lock it out. Like every role password
     of this module it is sent to the server by the provider as
     `ALTER ROLE … PASSWORD` and kept in state.

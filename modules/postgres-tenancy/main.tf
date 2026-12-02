@@ -86,10 +86,6 @@ resource "terraform_data" "input_guards" {
       ])
       error_message = "connect_grants names a database this module does not manage."
     }
-    precondition {
-      condition     = var.scoped_pool_admin != null || nonsensitive(var.scoped_pool_admin_password == null)
-      error_message = "scoped_pool_admin_password is set without scoped_pool_admin: the password of a pool admin this module is not asked to create."
-    }
   }
 }
 
@@ -397,6 +393,42 @@ resource "terraform_data" "pool_admin_contract" {
   }
 }
 
+# A password with no pool admin to set it on is ignored; say so.
+check "pool_admin_password_without_pool_admin" {
+  assert {
+    condition     = var.scoped_pool_admin != null || nonsensitive(var.scoped_pool_admin_password == null)
+    error_message = "scoped_pool_admin_password is set without scoped_pool_admin: no pool admin is created and the password is unused."
+  }
+}
+
+# PostgreSQL 16 OR LATER, CHECKED ON THE SERVER BEFORE THE ROLE EXISTS. Below 16
+# CREATEROLE is cluster-wide: the pool admin could alter or grant itself any
+# non-superuser role on the server (the door's admin half refuses the same).
+# This module cannot read the version at plan, so the apply fails here, as
+# connecting_role, before postgresql_role.pool_admin is created.
+resource "terraform_data" "pool_admin_server_version" {
+  count = local.pool_admin_enabled ? 1 : 0
+
+  input = {
+    sql = "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
+  }
+
+  provisioner "local-exec" {
+    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it checks the server version before the pool admin is created' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_POOL_ADMIN_VERSION_SQL\""
+    environment = {
+      PGHOST                      = try(var.sql_connection.host, "")
+      PGPORT                      = tostring(try(var.sql_connection.port, 5432))
+      PGDATABASE                  = try(var.sql_connection.database, "postgres")
+      PGSSLMODE                   = try(var.sql_connection.sslmode, "require")
+      PGUSER                      = var.connecting_role
+      PGPASSWORD                  = var.connecting_password == null ? "" : var.connecting_password
+      XEMA_POOL_ADMIN_VERSION_SQL = self.input.sql
+    }
+  }
+
+  depends_on = [terraform_data.pool_admin_contract]
+}
+
 resource "postgresql_role" "pool_admin" {
   count = local.pool_admin_enabled ? 1 : 0
 
@@ -413,7 +445,7 @@ resource "postgresql_role" "pool_admin" {
   # auth_user. The provider's membership list is declarative.
   roles = []
 
-  depends_on = [terraform_data.pool_admin_contract]
+  depends_on = [terraform_data.pool_admin_contract, terraform_data.pool_admin_server_version]
 }
 
 # CONNECT, TEMPORARY, CREATE WITH GRANT OPTION: the pool grants CONNECT on this

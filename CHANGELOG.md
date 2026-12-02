@@ -13,7 +13,10 @@ not arm and its members shared one role. **Now:** `modules/postgres-tenancy` gai
 (`{ database, connection_limit = 5 }`) and `scoped_pool_admin_password`: the role LOGIN CREATEROLE NOSUPERUSER NOCREATEDB
 NOREPLICATION NOBYPASSRLS, a member of no role, `CONNECT, TEMPORARY, CREATE` WITH GRANT OPTION on the database, and a `psql`
 step under `SET ROLE` to the database owner that sets UTC, revokes PUBLIC `CREATE` on schema `public` and creates
-`xema_pooler.credentials` for the pool admin. `providers/azure/managed-postgres` passes both through.
+`xema_pooler.credentials` for the pool admin. PostgreSQL 16 or later is required (below 16 CREATEROLE is cluster-wide): a
+`psql` step refuses an older server before the role is created, and `providers/azure/managed-postgres`, which passes both
+inputs through, refuses `engine_version` below 16 at plan. A password set without `scoped_pool_admin` warns (a check) and
+creates nothing.
 `stacks/azure/xema-substrate` gains `postgres_scoped_pool_admin` (`{ database, password_key_vault_id, password_secret_name }`):
 `database` is a logical `platform_databases` name, and the password is read from the deployment's Key Vault, where the
 secrets phase minted it. **Adopt (to arm):** set `postgres_scoped_pool_admin` with `password_secret_name` = xema-deploy's

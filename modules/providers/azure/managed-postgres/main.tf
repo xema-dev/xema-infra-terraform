@@ -97,6 +97,13 @@ resource "azurerm_postgresql_flexible_server" "this" {
       error_message = "generate_administrator_password = false requires administrator_password."
     }
 
+    # Below PostgreSQL 16 CREATEROLE is cluster-wide: the pool admin could alter
+    # or grant itself any non-superuser role on the server.
+    precondition {
+      condition     = var.scoped_pool_admin == null || try(tonumber(var.engine_version), 0) >= 16
+      error_message = "scoped_pool_admin needs PostgreSQL 16 or later (engine_version >= \"16\"): before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on the server."
+    }
+
     precondition {
       condition     = !local.private || (var.delegated_subnet_id != "" && (var.vpc_id != "" || var.private_dns_zone_id != ""))
       error_message = "network_access = \"private\" requires delegated_subnet_id (a subnet delegated to Microsoft.DBforPostgreSQL/flexibleServers), and either vpc_id (the VNet to link the private DNS zone this module creates) or private_dns_zone_id (an existing zone the network's owner runs)."

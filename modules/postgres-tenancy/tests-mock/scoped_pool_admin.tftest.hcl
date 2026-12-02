@@ -162,14 +162,34 @@ run "a_missing_password_is_refused" {
   expect_failures = [terraform_data.pool_admin_contract]
 }
 
-run "a_password_without_a_pool_admin_is_refused" {
+run "a_password_without_a_pool_admin_warns_and_creates_nothing" {
   command = plan
 
   variables {
     scoped_pool_admin_password = "minted-by-the-secrets-phase"
   }
 
-  expect_failures = [terraform_data.input_guards]
+  # A check block: a warning, not a refusal; the plan succeeds.
+  expect_failures = [check.pool_admin_password_without_pool_admin]
+
+  assert {
+    condition     = length(postgresql_role.pool_admin) == 0 && length(terraform_data.pool_admin_server_version) == 0
+    error_message = "a password without scoped_pool_admin must create no pool admin."
+  }
+}
+
+run "the_server_version_is_checked_before_the_role" {
+  command = plan
+
+  variables {
+    scoped_pool_admin          = { database = "acme_dev_biomes" }
+    scoped_pool_admin_password = "minted-by-the-secrets-phase"
+  }
+
+  assert {
+    condition     = terraform_data.pool_admin_server_version[0].input.sql == "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
+    error_message = "a consumed server must be refused below PostgreSQL 16 (server_version_num < 160000) by a step the pool admin role depends on."
+  }
 }
 
 run "unowned_roles_cannot_carry_a_pool_admin" {
