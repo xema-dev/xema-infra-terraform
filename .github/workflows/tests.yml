@@ -1,0 +1,74 @@
+name: Tests
+
+# Manual lane only (owner ruling 12-03, XEMA-13853): ci.yml runs no test suite
+# on push, PR or merge_group.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  tofu-terraform-test:
+    name: ${{ matrix.engine }} — test
+    runs-on: ${{ fromJSON(vars.CI_RUNNER) }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: opentofu
+            bin: tofu
+          - engine: terraform
+            bin: terraform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up OpenTofu
+        if: matrix.engine == 'opentofu'
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.12.6"
+          tofu_wrapper: false
+
+      - name: Set up Terraform
+        if: matrix.engine == 'terraform'
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+          terraform_wrapper: false
+
+      - name: tofu/terraform test (modules with tests/)
+        run: |
+          set -euo pipefail
+          for dir in $(find modules -type d -name tests -exec dirname {} \;); do
+            ${{ matrix.bin }} -chdir="$dir" init -backend=false -input=false -no-color >/dev/null
+            ${{ matrix.bin }} -chdir="$dir" test -no-color
+          done
+
+      - name: tofu test with mock providers (modules and stacks with tests-mock/)
+        if: matrix.engine == 'opentofu'
+        run: |
+          set -euo pipefail
+          for dir in $(find modules stacks -type d -name tests-mock -exec dirname {} \;); do
+            ${{ matrix.bin }} -chdir="$dir" init -backend=false -input=false -no-color >/dev/null
+            ${{ matrix.bin }} -chdir="$dir" test -test-directory=tests-mock -no-color
+          done
+
+  node-test:
+    name: node --test
+    runs-on: ${{ fromJSON(vars.CI_RUNNER) }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Self-contained (node builtins only): no install, nothing to lock.
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        timeout-minutes: 5
+        with:
+          node-version-file: .node-version
+
+      - name: node --test
+        run: node --test tooling/check-engine-profile.test.mjs tooling/check-assigned-roles.test.mjs 'tooling/bind/*.test.mjs'
