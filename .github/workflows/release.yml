@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: [general, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER) }}
     timeout-minutes: 10
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
