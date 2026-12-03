@@ -102,7 +102,7 @@ set of two:
 | `opentofu-native` | uses an OpenTofu-only construct on purpose (client-side state encryption, provider iteration, …); does not advertise portability | **the EXCEPTION, declared** in the module's `versions.tf` beside its `required_version`: `locals { xema_engine_profile = "opentofu-native" }` — no manifest, no header, no registry |
 
 What makes the default data rather than a hope is one check in this
-repository's CI, `tooling/check-engine-profile.mjs` (node --test'd): per
+repository's CI, `tooling/check-engine-profile.mjs` (its node --test suite runs in the manual lane .github/workflows/tests.yml only): per
 module, an OpenTofu-only construct present WITHOUT that local fails, naming
 the construct, the file, the line and the module — `encryption {`,
 `removed {`, `terraform.applying`, `provider::…(` calls, provider `for_each`,

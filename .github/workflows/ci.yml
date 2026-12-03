@@ -36,7 +36,7 @@ jobs:
   # here is INTERNAL USE inside its BSL; it is a validation step and never the
   # default engine anywhere else.
   #
-  # Test suites run only in tests.yml, a
+  # The tests/ suites and node --test run only in tests.yml, a
   # workflow_dispatch lane (owner ruling 12-03, XEMA-13853).
   #
   # NOT RUN: a representative `plan` per engine. A plan needs cloud
@@ -87,6 +87,15 @@ jobs:
         timeout-minutes: 5
         with:
           node-version-file: .node-version
+
+      - name: tofu test with mock providers (modules and stacks with tests-mock/)
+        if: matrix.engine == 'opentofu'
+        run: |
+          set -euo pipefail
+          for dir in $(find modules stacks -type d -name tests-mock -exec dirname {} \;); do
+            ${{ matrix.bin }} -chdir="$dir" init -backend=false -input=false -no-color >/dev/null
+            ${{ matrix.bin }} -chdir="$dir" test -test-directory=tests-mock -no-color
+          done
 
       - name: validate (every module, stack, example)
         run: |
