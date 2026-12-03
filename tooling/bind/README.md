@@ -58,5 +58,5 @@ Every other stack output is ignored with a reason. An output the table does not 
 ## Tests
 
 ```sh
-node --test 'tooling/bind/*.test.mjs'
+node --test 'tooling/bind/*.test.mjs'   # run by the workflow_dispatch lane .github/workflows/tests.yml, not by push CI
 ```

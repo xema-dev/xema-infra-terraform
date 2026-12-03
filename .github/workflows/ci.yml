@@ -36,6 +36,9 @@ jobs:
   # here is INTERNAL USE inside its BSL; it is a validation step and never the
   # default engine anywhere else.
   #
+  # Test suites run only in tests.yml, a
+  # workflow_dispatch lane (owner ruling 12-03, XEMA-13853).
+  #
   # NOT RUN: a representative `plan` per engine. A plan needs cloud
   # credentials, and this repository's CI holds none by design (apply and
   # plan are a reviewed, local, operator action — README § How it runs). No
@@ -85,23 +88,6 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: tofu/terraform test (modules with tests/)
-        run: |
-          set -euo pipefail
-          for dir in $(find modules -type d -name tests -exec dirname {} \;); do
-            ${{ matrix.bin }} -chdir="$dir" init -backend=false -input=false -no-color >/dev/null
-            ${{ matrix.bin }} -chdir="$dir" test -no-color
-          done
-
-      - name: tofu test with mock providers (modules and stacks with tests-mock/)
-        if: matrix.engine == 'opentofu'
-        run: |
-          set -euo pipefail
-          for dir in $(find modules stacks -type d -name tests-mock -exec dirname {} \;); do
-            ${{ matrix.bin }} -chdir="$dir" init -backend=false -input=false -no-color >/dev/null
-            ${{ matrix.bin }} -chdir="$dir" test -test-directory=tests-mock -no-color
-          done
-
       - name: validate (every module, stack, example)
         run: |
           set -euo pipefail
@@ -137,7 +123,7 @@ jobs:
               done
 
   checks:
-    name: profile / tflint / leak-scan / bind tests
+    name: profile / tflint / leak-scan
     runs-on: ${{ fromJSON(vars.CI_RUNNER) }}
     timeout-minutes: 20
     steps:
@@ -155,7 +141,7 @@ jobs:
       # OpenTofu-only construct without declaring opentofu-native fails, naming
       # the construct and the module.
       - name: Engine profile honoured
-        run: node --test tooling/check-engine-profile.test.mjs && node tooling/check-engine-profile.mjs
+        run: node tooling/check-engine-profile.mjs
 
       - name: Set up TFLint
         uses: terraform-linters/setup-tflint@v4
@@ -177,14 +163,9 @@ jobs:
           fi
           echo "No state/tfvars/backend secrets tracked. OK."
 
-      # BIND: the outputs → secret-inputs/externals mapping runs its own suite
-      # over one fixture document per stack (tooling/bind/README.md).
       # Every role_definition_name in modules/ and stacks/ is published by modules/assigned-roles.
-      - name: assigned role names (node --test)
-        run: node --test tooling/check-assigned-roles.test.mjs && node tooling/check-assigned-roles.mjs
-
-      - name: bind-outputs (node --test)
-        run: node --test 'tooling/bind/*.test.mjs'
+      - name: assigned role names
+        run: node tooling/check-assigned-roles.mjs
 
   # The one required check of the develop rulesets (XEMA-7710): green only when every job above is green.
   required:
