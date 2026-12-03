@@ -1,7 +1,8 @@
 name: Tests
 
-# Manual lane only (owner ruling 12-03, XEMA-13853): ci.yml runs no test suite
-# on push, PR or merge_group.
+# Manual lane only (owner ruling 12-03, XEMA-13853): the tests/ suites and the
+# node --test suites run here and not in ci.yml on push, PR or merge_group.
+# The tests-mock/ tofu step stays in ci.yml by owner ruling.
 on: workflow_dispatch
 
 permissions:
