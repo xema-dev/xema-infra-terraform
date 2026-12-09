@@ -4,6 +4,10 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.32.0 — the management runner applies pending restarts when idle
+
+No consumer change: on by default for new VMs; an existing VM keeps its VM and gets the window only when its cloud-init is applied in place (README). **Why:** v0.30.0 stops automatic reboots, so kernel and library restarts stayed pending indefinitely. **Now:** `providers/azure/management-runner` has `maintenance_window` (default daily 03:00, 180 minutes): a systemd timer runs a script that waits while a GitHub Actions job runs, then restarts pending services or reboots for a kernel. The outcome is in the journal and `/var/lib/xema-maintenance/last.json`. **Adopt:** nothing; to move or disable it set `maintenance_window`.
+
 ## v0.31.0 — a sized Azure example
 
 No consumer change (examples, plus one relaxed validation). **Why:** `examples/azure` left the network policy engine, secret boundaries, RBAC mode, scoped Postgres plane, extensions and sizing implicit, so a new customer rediscovered each. **Now:** `examples/azure/terraform.tfvars.example` states each decision with its reason, the example root passes `cluster_network_policy_engine`, `manage_role_assignments`, `postgres_scoped_pool_admin`, `postgres_extensions` and `postgres_parameters` through and outputs `required_role_assignments` and `secret_stores`,. `postgres_extensions` accepts hyphenated names such as `uuid-ossp`; previously refused.

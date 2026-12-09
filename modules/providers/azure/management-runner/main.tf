@@ -98,6 +98,16 @@ resource "azurerm_network_interface_security_group_association" "this" {
   network_security_group_id = azurerm_network_security_group.this.id
 }
 
+locals {
+  # The module's own document, with the maintenance window rendered in.
+  cloud_init = templatefile("${path.module}/cloud-init.yaml", {
+    maintenance_enabled = var.maintenance_window.enabled
+    on_calendar         = var.maintenance_window.on_calendar
+    duration_minutes    = var.maintenance_window.duration_minutes
+    script_b64          = filebase64("${path.module}/maintenance.sh")
+  })
+}
+
 # With no extra_cloud_init the VM gets the module's file alone. With one, the two
 # documents are merged by cloud-init at first boot. Either way it is read only at
 # first boot, so a later change never replaces a running VM (ignore_changes below).
@@ -109,7 +119,7 @@ data "cloudinit_config" "this" {
 
   part {
     content_type = "text/cloud-config"
-    content      = file("${path.module}/cloud-init.yaml")
+    content      = local.cloud_init
   }
 
   part {
@@ -130,7 +140,7 @@ resource "azurerm_linux_virtual_machine" "this" {
   tags                  = var.tags
 
   disable_password_authentication = true
-  custom_data                     = var.extra_cloud_init != "" ? data.cloudinit_config.this[0].rendered : base64encode(file("${path.module}/cloud-init.yaml"))
+  custom_data                     = var.extra_cloud_init != "" ? data.cloudinit_config.this[0].rendered : base64encode(local.cloud_init)
 
   dynamic "admin_ssh_key" {
     for_each = toset(var.ssh_public_keys)

@@ -16,6 +16,33 @@ write_files:
     permissions: "0644"
     content: |
       $nrconf{restart} = 'l';
+%{ if maintenance_enabled ~}
+  # Idle-only maintenance window (README, "Maintenance window").
+  - path: /usr/local/sbin/xema-maintenance
+    permissions: "0755"
+    encoding: b64
+    content: ${script_b64}
+  - path: /etc/systemd/system/xema-maintenance.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Idle-only maintenance: apply pending restarts
+      [Service]
+      Type=oneshot
+      Environment=WINDOW_MINUTES=${duration_minutes}
+      SyslogIdentifier=xema-maintenance
+      ExecStart=/usr/local/sbin/xema-maintenance
+  - path: /etc/systemd/system/xema-maintenance.timer
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Idle-only maintenance window
+      [Timer]
+      OnCalendar=${on_calendar}
+      Persistent=false
+      [Install]
+      WantedBy=timers.target
+%{ endif ~}
 package_update: true
 package_upgrade: true
 packages:
@@ -32,3 +59,7 @@ runcmd:
   - curl -sLS https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /etc/apt/keyrings/microsoft.gpg
   - echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/azure-cli/ $(lsb_release -cs) main" > /etc/apt/sources.list.d/azure-cli.list
   - apt-get update && apt-get install -y azure-cli
+%{ if maintenance_enabled ~}
+  - systemctl daemon-reload
+  - systemctl enable --now xema-maintenance.timer
+%{ endif ~}
