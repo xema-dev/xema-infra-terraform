@@ -25,7 +25,6 @@ module "runner" {
 - The VM has a system-assigned identity. Grant its permissions to `principal_id` yourself.
 - cloud-init installs only base packages; deployment tooling is not installed here.
 - Security updates install automatically but never reboot the VM, and needrestart only lists services instead of restarting them: a reboot or restart would end a deployment run in progress. Reboot at a planned time to take updated libraries and kernels (`needrestart -b` lists what is pending).
-
 - `zone` is optional; pin it when your subscription restricts a zone for the VM size.
 
 ## Changing cloud-init
