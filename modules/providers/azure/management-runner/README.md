@@ -26,10 +26,11 @@ module "runner" {
 - cloud-init installs only base packages; deployment tooling is not installed here.
 - Security updates install automatically but never reboot the VM, and needrestart only lists services instead of restarting them: a reboot or restart would end a deployment run in progress. Reboot at a planned time to take updated libraries and kernels (`needrestart -b` lists what is pending).
 
+- `zone` is optional; pin it when your subscription restricts a zone for the VM size.
+
 ## Changing cloud-init
 
 cloud-init runs once, at first boot, so the module ignores later changes to `custom_data` (the module's file or `extra_cloud_init`): a change never replaces a running VM. A new VM gets the current document. To apply a change to a running VM, run the equivalent commands in place (`az vm run-command invoke --command-id RunShellScript`, or over SSH), or replace the VM on purpose when no run is on it: `terraform apply -replace='module.<name>.azurerm_linux_virtual_machine.this'`.
-- `zone` is optional; pin it when your subscription restricts a zone for the VM size.
 
 ## Configuration
 
