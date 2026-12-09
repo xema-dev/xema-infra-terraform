@@ -64,6 +64,25 @@ variable "extra_cloud_init" {
   default     = ""
 }
 
+variable "maintenance_window" {
+  description = "Idle-only nightly maintenance: applies restarts that OS updates leave pending (services, or a reboot for a new kernel), only while no GitHub Actions job runs; it waits and rechecks every 5 minutes until the window ends, then skips. on_calendar is a systemd OnCalendar expression in the VM's timezone. enabled = false installs no timer. Read at first boot only (README, Maintenance window)."
+  type = object({
+    enabled          = optional(bool, true)
+    on_calendar      = optional(string, "*-*-* 03:00:00")
+    duration_minutes = optional(number, 180)
+  })
+  default = {}
+
+  validation {
+    condition     = length(trimspace(var.maintenance_window.on_calendar)) > 0
+    error_message = "maintenance_window.on_calendar must not be empty."
+  }
+  validation {
+    condition     = var.maintenance_window.duration_minutes >= 30 && var.maintenance_window.duration_minutes <= 720
+    error_message = "maintenance_window.duration_minutes must be between 30 and 720."
+  }
+}
+
 variable "os_disk_size_gb" {
   description = "OS disk size in GiB."
   type        = number
