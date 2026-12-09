@@ -4,6 +4,17 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.30.0 — the management runner is never rebooted or replaced mid-run
+
+No consumer change (minor). **Why:** an automatic security update could reboot the runner VM or restart its services, and a
+changed `custom_data` (the module's cloud-init or `extra_cloud_init`) replaced the VM; either ends a deployment run in
+progress. **Now:** `providers/azure/management-runner`'s cloud-init writes `Unattended-Upgrade::Automatic-Reboot "false"` and
+sets needrestart to list mode (security updates still install; libraries and kernels take effect at a planned reboot), and the
+VM ignores later `custom_data` changes: cloud-init runs at first boot only, so a new VM gets the current document and a
+running VM is never replaced by a change to it. **Adopt:** nothing to change; an existing runner keeps its VM. To give it the
+two settings now, write the same two files in place (README, "Changing cloud-init"); to apply any later cloud-init change to
+a running VM, do the same, or replace it on purpose with `terraform apply -replace=…` when no run is on it.
+
 ## v0.29.0 — the scoped Postgres plane's pool admin on Azure (XEMA-13169)
 
 No consumer change: unset is the previous behaviour (minor, additive). **Why:** a deployment that arms the org-database-pool
