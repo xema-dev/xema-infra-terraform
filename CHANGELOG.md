@@ -6,7 +6,7 @@ was committed, but what a `main.tf` + tfvars have to say differently.
 
 ## v0.31.0 — a sized Azure example
 
-No consumer change: examples only. **Why:** `examples/azure` left the network policy engine, secret boundaries, RBAC mode, scoped Postgres plane, extensions and sizing implicit, so a new customer rediscovered each. **Now:** `examples/azure/terraform.tfvars.example` states each decision with its reason, the example root passes `cluster_network_policy_engine`, `manage_role_assignments`, `postgres_scoped_pool_admin`, `postgres_extensions` and `postgres_parameters` through and outputs `required_role_assignments` and `secret_stores`, and `examples/azure/tests-mock/composition.tftest.hcl` plans the composition offline.
+No consumer change (examples, plus one relaxed validation). **Why:** `examples/azure` left the network policy engine, secret boundaries, RBAC mode, scoped Postgres plane, extensions and sizing implicit, so a new customer rediscovered each. **Now:** `examples/azure/terraform.tfvars.example` states each decision with its reason, the example root passes `cluster_network_policy_engine`, `manage_role_assignments`, `postgres_scoped_pool_admin`, `postgres_extensions` and `postgres_parameters` through and outputs `required_role_assignments` and `secret_stores`,. `postgres_extensions` accepts hyphenated names such as `uuid-ossp`; previously refused.
 
 ## v0.30.0 — the management runner is never rebooted or replaced mid-run
 

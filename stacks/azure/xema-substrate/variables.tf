@@ -625,8 +625,8 @@ variable "postgres_extensions" {
   default     = []
 
   validation {
-    condition     = alltrue([for e in var.postgres_extensions : can(regex("^[a-z][a-z0-9_]*$", e))])
-    error_message = "postgres_extensions entries must be lowercase identifiers matching ^[a-z][a-z0-9_]*$."
+    condition     = alltrue([for e in var.postgres_extensions : can(regex("^[a-z][a-z0-9_-]*$", e))])
+    error_message = "postgres_extensions entries must be lowercase identifiers matching ^[a-z][a-z0-9_-]*$."
   }
 }
 

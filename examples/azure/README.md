@@ -10,7 +10,6 @@ A runnable root that calls [`stacks/azure/xema-substrate`](../../stacks/azure/xe
 | `variables.tf` | every input passed through to the stack |
 | `terraform.tfvars.example` | greenfield placeholder values |
 | `consume.tfvars.example` | consume-mode placeholders: cloud infrastructure disabled, existing cluster read by name |
-| `tests-mock/composition.tftest.hcl` | offline plan test of the decisions below (mock providers) |
 | `backend.hcl.example` | Azure Storage backend configuration |
 
 ## Decisions this composition encodes
@@ -25,7 +24,7 @@ A runnable root that calls [`stacks/azure/xema-substrate`](../../stacks/azure/xe
 - **Postgres size:** `azure_sizing.postgres_sku_name`; the tfvars comment gives usable connections per SKU and when to move up. PgBouncer is installed by the deployment, not by this Terraform.
 - **VM sizes:** Intel `D*s_v5` node pools in `node_pools`; AMD sizes may be unavailable in some region and zone pairs, so check `az vm list-skus` before choosing a zone.
 
-The offline check of these decisions: `tofu test -test-directory=tests-mock` in this directory.
+Each decision's behaviour is tested in the stack's and modules' own mock tests: `stacks/azure/xema-substrate/tests-mock/role_assignments.tftest.hcl` (externally managed RBAC), `modules/providers/azure/managed-postgres/tests-mock/parameters.tftest.hcl` (extensions and parameters), `modules/providers/azure/vault-names/tests/vault_names.tftest.hcl` (vault name limits) and `modules/providers/azure/network-policy-engine/tests/engine.tftest.hcl` (the engine).
 
 ## Usage
 
