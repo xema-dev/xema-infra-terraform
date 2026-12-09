@@ -4,6 +4,13 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.32.1 — the management runner's test carries no personal data
+
+No consumer change (patch). `providers/azure/management-runner`'s maintenance-window test used a real SSH public key
+with a personal comment; it is a throwaway test key now. The test also decodes the rendered cloud-init as YAML, so a
+template slip that breaks the document fails it. Consumers who vendor the module should take this tag instead of
+v0.32.0.
+
 ## v0.32.0 — the management runner applies pending restarts when idle
 
 No consumer change: on by default for new VMs; an existing VM keeps its VM and gets the window only when its cloud-init is applied in place (README). **Why:** v0.30.0 stops automatic reboots, so kernel and library restarts stayed pending indefinitely. **Now:** `providers/azure/management-runner` has `maintenance_window` (default daily 03:00, 180 minutes): a systemd timer runs a script that waits while a GitHub Actions job runs, then restarts pending services or reboots for a kernel. The outcome is in the journal and `/var/lib/xema-maintenance/last.json`. **Adopt:** nothing; to move or disable it set `maintenance_window`.
