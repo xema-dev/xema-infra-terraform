@@ -20,7 +20,7 @@ variables {
   region              = "westeurope"
   resource_group_name = "rg"
   subnet_id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/v/subnets/s"
-  ssh_public_keys     = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEjILXTMpx7y8uWCYOxYDfHUWG4eLazM3TzdNGsO66qa eduardopinheiro@lince.local"]
+  ssh_public_keys     = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIDqH4Z9nKKvCbz+jKurT1IsgAAJZYUsMM4/9GTjqqaI test-key"]
   public_ip_enabled   = false
 }
 
@@ -28,7 +28,7 @@ run "default_installs_the_timer" {
   command = plan
 
   assert {
-    condition     = strcontains(local.cloud_init, "OnCalendar=*-*-* 03:00:00") && strcontains(local.cloud_init, "systemctl enable --now xema-maintenance.timer")
+    condition     = strcontains(local.cloud_init, "OnCalendar=*-*-* 03:00:00") && contains(yamldecode(local.cloud_init).runcmd, "systemctl enable --now xema-maintenance.timer")
     error_message = "the default must install and enable the 03:00 timer"
   }
 }
@@ -41,7 +41,7 @@ run "on_calendar_is_carried" {
   }
 
   assert {
-    condition     = strcontains(local.cloud_init, "OnCalendar=*-*-* 01:15:00")
+    condition     = strcontains(local.cloud_init, "OnCalendar=*-*-* 01:15:00") && can(yamldecode(local.cloud_init).write_files)
     error_message = "on_calendar must reach the cloud-init"
   }
 }
@@ -54,7 +54,7 @@ run "disabled_omits_the_timer" {
   }
 
   assert {
-    condition     = !strcontains(local.cloud_init, "xema-maintenance")
+    condition     = !strcontains(local.cloud_init, "xema-maintenance") && length(yamldecode(local.cloud_init).runcmd) > 0
     error_message = "disabled must install nothing"
   }
 }
