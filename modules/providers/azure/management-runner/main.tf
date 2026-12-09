@@ -98,9 +98,9 @@ resource "azurerm_network_interface_security_group_association" "this" {
   network_security_group_id = azurerm_network_security_group.this.id
 }
 
-# With no extra_cloud_init the VM gets the module's file alone, byte for byte as
-# before (a custom_data change can replace the VM). With one, the two documents
-# are merged by cloud-init at first boot.
+# With no extra_cloud_init the VM gets the module's file alone. With one, the two
+# documents are merged by cloud-init at first boot. Either way it is read only at
+# first boot, so a later change never replaces a running VM (ignore_changes below).
 data "cloudinit_config" "this" {
   count = var.extra_cloud_init != "" ? 1 : 0
 
@@ -160,6 +160,11 @@ resource "azurerm_linux_virtual_machine" "this" {
   }
 
   lifecycle {
+    # cloud-init runs once, at first boot: a changed custom_data would only
+    # replace the VM (and end whatever run is on it). A new VM gets the current
+    # document; a running VM is changed in place (README, "Changing cloud-init").
+    ignore_changes = [custom_data]
+
     precondition {
       condition     = (!var.public_ip_enabled || length(var.allowed_ssh_cidrs) > 0) && length(setintersection(var.allowed_ssh_cidrs, local.open_sources)) == 0
       error_message = "With a public IP, allowed_ssh_cidrs must name at least one source; and no entry may be the whole internet (0.0.0.0/0, ::/0, *, Internet, Any)."

@@ -59,7 +59,7 @@ variable "public_ip_enabled" {
 }
 
 variable "extra_cloud_init" {
-  description = "An extra cloud-config document merged with the module's own at first boot. Lists (bootcmd, write_files, packages, runcmd) are appended to the module's; keys the module sets are kept. Changing it changes custom_data and replaces the VM."
+  description = "An extra cloud-config document merged with the module's own at first boot. Lists (bootcmd, write_files, packages, runcmd) are appended to the module's; keys the module sets are kept. Read at first boot only: a change applies to a new VM and never replaces a running one (README, Changing cloud-init)."
   type        = string
   default     = ""
 }
