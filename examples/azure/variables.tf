@@ -485,3 +485,40 @@ variable "extensions" {
   }))
   default = {}
 }
+
+# --- cluster network policy, postgres plane, extensions, RBAC mode ---
+
+variable "cluster_network_policy_engine" {
+  description = "The NetworkPolicy engine enforcing every Kubernetes NetworkPolicy on the AKS cluster: \"cilium\" (default) or \"calico\". Changing it on an existing cluster forces cluster recreation."
+  type        = string
+  default     = "cilium"
+  nullable    = false
+}
+
+variable "postgres_extensions" {
+  description = "PostgreSQL extensions to allow-list on the CREATED server (its azure.extensions parameter), lowercase identifiers. Empty leaves Azure's default allow-list untouched."
+  type        = list(string)
+  default     = []
+}
+
+variable "postgres_parameters" {
+  description = "PostgreSQL server parameters to set on the CREATED server, name to value (e.g. { max_connections = \"429\" }). A static parameter restarts the server when it changes."
+  type        = map(string)
+  default     = {}
+}
+
+variable "postgres_scoped_pool_admin" {
+  description = "The org-database-pool scoped Postgres plane: the LOGICAL database (one of platform_databases) and where the deployment's secrets phase wrote the pool admin password it minted (Key Vault id and secret name). Null (default): nothing. See the stack's postgres_scoped_pool_admin."
+  type = object({
+    database              = string
+    password_key_vault_id = string
+    password_secret_name  = string
+  })
+  default = null
+}
+
+variable "manage_role_assignments" {
+  description = "Externally managed RBAC mode when false: no role assignment is created; grant the required_role_assignments output elsewhere. Default true keeps the stack creating them."
+  type        = bool
+  default     = true
+}
