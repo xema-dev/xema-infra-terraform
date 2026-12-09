@@ -73,3 +73,16 @@ run "malformed_name_is_refused" {
 
   expect_failures = [var.parameters]
 }
+
+run "hyphenated_extension_is_allow_listed" {
+  command = plan
+
+  variables {
+    extensions = ["uuid-ossp", "pg_trgm"]
+  }
+
+  assert {
+    condition     = azurerm_postgresql_flexible_server_configuration.extensions[0].value == "pg_trgm,uuid-ossp"
+    error_message = "a hyphenated extension such as uuid-ossp is accepted and written in the sorted list"
+  }
+}

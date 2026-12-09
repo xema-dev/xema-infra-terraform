@@ -53,8 +53,19 @@ keycloak_client_secret = "REPLACE_ME_KEYCLOAK_CLIENT_SECRET"
 keycloak_admin_realm   = "master"
 
 # --- sizing + cluster ---
+# NetworkPolicies have no effect without an engine; cilium is the default and the one the platform's
+# policies are written against. Changing it on an existing cluster recreates the cluster.
+cluster_network_policy_engine = "cilium"
+
 azure_sizing = {
-  aks_sku_tier        = "Free"
+  aks_sku_tier = "Free"
+  # Postgres size. Usable connections are min(the tier's max_connections, what memory allows):
+  #   B_Standard_B2s   ~150 usable conservatively (429 tier)   <- this example
+  #   B_Standard_B2ms  ~610 usable (859 tier)
+  # Move up when the measured peak of backends exceeds ~150 or free memory drops below ~0.5 GiB;
+  # go to GP_Standard_D2ds_v5 when burstable CPU credits run out. PgBouncer (in-cluster, installed
+  # by the deployment, not by this Terraform) multiplexes the services' pools, so size for the
+  # concurrent database work, not for the sum of the client pools.
   postgres_sku_name   = "B_Standard_B2s"
   postgres_storage_mb = 32768
   postgres_ha         = false
@@ -64,6 +75,9 @@ azure_sizing = {
 kubernetes_version = "1.31"
 default_pool_id    = "generic"
 
+# VM sizes: Intel D*s_v5. AMD (*as_*) sizes may be unavailable in some region/zone pairs; check with
+#   az vm list-skus --location <region> --size <size> --zone --output table
+# before choosing a zone.
 node_pools = {
   generic = {
     size       = "Standard_D4s_v5"
@@ -110,6 +124,7 @@ platform_databases = [ # unprefixed; the stack prefixes "acme_dev_"
 # (into acme-dev.auto.tfvars.json); never typed. The value is the shape.
 postgres_ownership_marker = "xema-deploy:managed deployment=acme-dev"
 workload_namespaces = [ # full names; nothing derived
+  "acme-prod",
   "acme-dev",
   "acme-dev-shared",
   "acme-dev-infra",
@@ -122,6 +137,20 @@ workload_namespaces = [ # full names; nothing derived
 # or use "public" with explicit firewall rules for the operator's address.
 postgres_network_access = "private"
 
+# Extensions the services' databases CREATE: the union of the sealed lock's
+# biomes[].serviceDatabaseExtensions, emitted by the deployment engine
+# (<engine command, see README>), never typed. Written as the server's azure.extensions
+# allow-list; CREATE EXTENSION is refused for a name that is not on it.
+postgres_extensions = ["pg_trgm", "pgcrypto", "uuid-ossp"]
+
+# The scoped org-database-pool plane. The password is minted by the deployment's secrets phase,
+# which writes it to the vault below; that phase runs before this apply.
+postgres_scoped_pool_admin = {
+  database              = "biomes" # one of platform_databases
+  password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.KeyVault/vaults/acme-dev-kv"
+  password_secret_name  = "postgres-pool-admin-password"
+}
+
 # --- dns ---
 dns_records = {
   ingress  = { name = "@", type = "A", value = "192.0.2.10" } # RFC-5737 TEST-NET-1: the Gateway LB address, once known
@@ -132,6 +161,28 @@ dns_records = {
 # Seed nothing from a file. Supply real secrets via the environment, e.g.:
 #   export TF_VAR_key_vault_secrets='{"postgres-app-password":"..."}'
 key_vault_secrets = {}
+
+# --- secret boundaries ---
+# One vault and one SecretStore per boundary, so one environment can never read another's secrets.
+# Derived vault names must be <= 24 characters (checked at plan). Fix the names before the first
+# apply: a vault rename destroys the vault (purge protection on, 7-day soft delete).
+secret_store_boundaries = {
+  dev = {
+    namespaces = ["acme-dev", "acme-dev-shared", "acme-dev-infra", "acme-dev-opencode-workers", "acme-dev-biome-sidecars"]
+    vault_name = "acme-dev-kv-secrets"
+  }
+  prod = {
+    namespaces = ["acme-prod"]
+    vault_name = "acme-prod-kv-secrets"
+  }
+}
+
+# --- RBAC ---
+# false is the recommended mode when your guardrails forbid the pipeline writing role assignments:
+# the stack creates none and lists every grant in the required_role_assignments output, for a
+# person with RBAC rights to apply. Two-stage order: examples/azure/README.md (Decisions) and the
+# stack README, "Externally managed RBAC". Set true to let the pipeline write them itself.
+manage_role_assignments = false
 
 # --- gateway + tls ---
 acme_email = "ops@example.com"

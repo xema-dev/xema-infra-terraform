@@ -12,6 +12,20 @@ A runnable root that calls [`stacks/azure/xema-substrate`](../../stacks/azure/xe
 | `consume.tfvars.example` | consume-mode placeholders: cloud infrastructure disabled, existing cluster read by name |
 | `backend.hcl.example` | Azure Storage backend configuration |
 
+## Decisions this composition encodes
+
+`terraform.tfvars.example` states each of these explicitly; change one on purpose, not by omission.
+
+- **Network policy engine:** `cluster_network_policy_engine = "cilium"`. NetworkPolicies have no effect without an engine; changing it on an existing cluster recreates the cluster.
+- **One vault per secret boundary:** `secret_store_boundaries`, one boundary per environment, so one environment can never read another's secrets. Derived vault names must be 24 characters or fewer (checked at plan); fix them before the first apply, since a rename destroys the vault.
+- **Externally managed RBAC:** `manage_role_assignments = false` when your guardrails forbid the pipeline writing role assignments. Plan, apply with it false, have a person grant the `required_role_assignments` output, then apply again; the steps are in the [stack README](../../stacks/azure/xema-substrate/README.md#externally-managed-rbac).
+- **Scoped Postgres plane:** `postgres_scoped_pool_admin` names the database and where the deployment's secrets phase wrote the minted password, so that phase runs before this apply.
+- **Postgres extensions:** `postgres_extensions` is the union of the sealed lock's `biomes[].serviceDatabaseExtensions`, emitted by the deployment engine (its command is pending in xema-deploy), written to the server's `azure.extensions`.
+- **Postgres size:** `azure_sizing.postgres_sku_name`; the tfvars comment gives usable connections per SKU and when to move up. PgBouncer is installed by the deployment, not by this Terraform.
+- **VM sizes:** Intel `D*s_v5` node pools in `node_pools`; AMD sizes may be unavailable in some region and zone pairs, so check `az vm list-skus` before choosing a zone.
+
+Each decision's behaviour is tested in the stack's and modules' own mock tests: `stacks/azure/xema-substrate/tests-mock/role_assignments.tftest.hcl` (externally managed RBAC), `modules/providers/azure/managed-postgres/tests-mock/parameters.tftest.hcl` (extensions and parameters), `modules/providers/azure/vault-names/tests/vault_names.tftest.hcl` (vault name limits) and `modules/providers/azure/network-policy-engine/tests/engine.tftest.hcl` (the engine).
+
 ## Usage
 
 ```sh

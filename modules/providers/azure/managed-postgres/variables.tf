@@ -214,8 +214,8 @@ variable "extensions" {
   default     = []
 
   validation {
-    condition     = alltrue([for e in var.extensions : can(regex("^[a-z][a-z0-9_]*$", e))])
-    error_message = "extensions entries must be lowercase identifiers matching ^[a-z][a-z0-9_]*$ (e.g. \"pg_trgm\", \"uuid_ossp\")."
+    condition     = alltrue([for e in var.extensions : can(regex("^[a-z][a-z0-9_-]*$", e))])
+    error_message = "extensions entries must be lowercase identifiers matching ^[a-z][a-z0-9_-]*$ (e.g. \"pg_trgm\", \"uuid-ossp\")."
   }
 }
 

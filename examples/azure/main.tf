@@ -1,6 +1,13 @@
 terraform {
   required_version = ">= 1.6"
 
+  # The two providers whose source is not hashicorp/<name>; the stack pins their versions. Without
+  # these the root would resolve hashicorp/keycloak and hashicorp/postgresql, which do not exist.
+  required_providers {
+    postgresql = { source = "cyrilgdn/postgresql" }
+    keycloak   = { source = "keycloak/keycloak" }
+  }
+
   # Remote state in a PRIVATE Azure Storage container. Backend config is partial:
   # the account/container/key live in backend.hcl, NOT here (that file holds
   # deployment-specific values and is git-ignored). Init with:
@@ -69,6 +76,12 @@ module "substrate" {
   node_pools         = var.node_pools
   default_pool_id    = var.default_pool_id
 
+  # --- NetworkPolicy engine: NetworkPolicies have no effect without one ---
+  cluster_network_policy_engine = var.cluster_network_policy_engine
+
+  # --- RBAC: false = the pipeline writes no role assignment; a person grants required_role_assignments ---
+  manage_role_assignments = var.manage_role_assignments
+
   # --- postgres ---
   postgres_network_access        = var.postgres_network_access
   postgres_public_firewall_rules = var.postgres_public_firewall_rules
@@ -77,7 +90,10 @@ module "substrate" {
   platform_databases = var.platform_databases
   # The installation's ownership marker, every Postgres role's comment. From
   # the deployment engine's roster, like platform_databases; never typed.
-  postgres_ownership_marker = var.postgres_ownership_marker
+  postgres_ownership_marker  = var.postgres_ownership_marker
+  postgres_extensions        = var.postgres_extensions
+  postgres_parameters        = var.postgres_parameters
+  postgres_scoped_pool_admin = var.postgres_scoped_pool_admin
 
   # --- workload namespaces ---
   # The namespace roster is YOURS too — full names, nothing derived.
@@ -116,6 +132,16 @@ module "substrate" {
 output "substrate" {
   description = "The binding contract: non-secret facts a consumer binds to (docs/CONTRACTS.md § Binding contract)."
   value       = module.substrate.substrate
+}
+
+output "required_role_assignments" {
+  description = "Every role assignment the stack would create, whatever manage_role_assignments says; grant these when it is false."
+  value       = module.substrate.required_role_assignments
+}
+
+output "secret_stores" {
+  description = "Per secret trust boundary: its identity client id, namespaces and its own vault id. Null when the secrets backend is disabled."
+  value       = module.substrate.secret_stores
 }
 
 output "cluster_endpoint" {
