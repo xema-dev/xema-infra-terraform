@@ -16,6 +16,10 @@ locals {
   pg      = replace(var.deployment_name, "-", "_")
   compact = replace(var.deployment_name, "-", "")
 
+  # The explicit server max_connections, when postgres_parameters sets a numeric one;
+  # null otherwise (the stack knows no SKU default, by decision). Guards postgres_required_connections.
+  postgres_max_connections = try(tonumber(var.postgres_parameters["max_connections"]), null)
+
   cluster_name = var.cluster_name != "" ? var.cluster_name : "${local.dep}-aks"
   cluster_resource_group_name = (var.cluster_resource_group_name != "" ? var.cluster_resource_group_name
     : var.resource_group_name != "" ? var.resource_group_name

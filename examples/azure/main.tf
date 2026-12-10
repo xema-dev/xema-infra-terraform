@@ -90,10 +90,12 @@ module "substrate" {
   platform_databases = var.platform_databases
   # The installation's ownership marker, every Postgres role's comment. From
   # the deployment engine's roster, like platform_databases; never typed.
-  postgres_ownership_marker  = var.postgres_ownership_marker
-  postgres_extensions        = var.postgres_extensions
-  postgres_parameters        = var.postgres_parameters
-  postgres_scoped_pool_admin = var.postgres_scoped_pool_admin
+  postgres_ownership_marker = var.postgres_ownership_marker
+  postgres_extensions       = var.postgres_extensions
+  postgres_parameters       = var.postgres_parameters
+  # From xema-deploy's postgres-tfvars command (README); null checks nothing.
+  postgres_required_connections = var.postgres_required_connections
+  postgres_scoped_pool_admin    = var.postgres_scoped_pool_admin
 
   # --- workload namespaces ---
   # The namespace roster is YOURS too — full names, nothing derived.

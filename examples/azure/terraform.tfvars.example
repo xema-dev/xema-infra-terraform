@@ -139,7 +139,7 @@ postgres_network_access = "private"
 
 # Extensions the services' databases CREATE: the union of the sealed lock's
 # biomes[].serviceDatabaseExtensions, emitted by the deployment engine
-# (<engine command, see README>), never typed. Written as the server's azure.extensions
+# (`postgres-tfvars`, see the README: it writes postgres.auto.tfvars.json), never typed. Written as the server's azure.extensions
 # allow-list; CREATE EXTENSION is refused for a name that is not on it.
 postgres_extensions = ["pg_trgm", "pgcrypto", "uuid-ossp"]
 
