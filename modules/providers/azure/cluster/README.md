@@ -67,6 +67,7 @@ module "cluster" {
 | `private_cluster_public_fqdn_enabled` | no | For a private cluster: also publish the API's PRIVATE address under a public DNS name, so clients on a VNet... |
 | `private_dns_zone_id` | no | For a private cluster: the API's private DNS zone. null keeps the AKS default; "None" uses the API's public name (custom-DNS VNets); or a zone resource id. Changing it on an existing cluster REPLACES the cluster. |
 | `entra_rbac` | no | Microsoft Entra ID authentication with Azure RBAC for Kubernetes authorization. |
+| `auto_scaler_profile` | no | Cluster-autoscaler profile `{ expander, scale_down_unneeded, scale_down_delay_after_add, scale_down_utilization_threshold, balance_similar_node_groups }`, each optional. null (default) keeps Azure's defaults. `expander`: `least-waste`, `most-pods`, `priority` or `random`; durations like `"10m"`. |
 | `enable_log_analytics` | no | Create a Log Analytics workspace and wire the AKS monitoring (oms_agent) add-on to it. |
 | `log_analytics_retention_days` | no | Log Analytics retention in days (used only when enable_log_analytics). |
 | `tags` | no | Tags applied to every created resource. |

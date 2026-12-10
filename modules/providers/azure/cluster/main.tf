@@ -285,6 +285,19 @@ resource "azurerm_kubernetes_cluster" "this" {
     }
   }
 
+  # Cluster-autoscaler tuning. null renders no block: Azure's defaults (and an existing cluster's
+  # plan) are untouched. An unset field inside it is left to Azure as well.
+  dynamic "auto_scaler_profile" {
+    for_each = var.auto_scaler_profile == null ? [] : [var.auto_scaler_profile]
+    content {
+      expander                         = auto_scaler_profile.value.expander
+      scale_down_unneeded              = auto_scaler_profile.value.scale_down_unneeded
+      scale_down_delay_after_add       = auto_scaler_profile.value.scale_down_delay_after_add
+      scale_down_utilization_threshold = auto_scaler_profile.value.scale_down_utilization_threshold
+      balance_similar_node_groups      = auto_scaler_profile.value.balance_similar_node_groups
+    }
+  }
+
   dynamic "oms_agent" {
     for_each = var.enable_log_analytics ? [1] : []
     content {
