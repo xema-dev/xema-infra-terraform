@@ -104,6 +104,16 @@ resource "postgresql_role" "this" {
   password         = random_password.role[each.value].result
   create_database  = try(var.role_options[each.value].create_database, false)
   connection_limit = try(var.role_options[each.value].connection_limit, -1)
+
+  # The module creates the role and never manages its memberships:
+  # org-database-pool grants the tenant role the per-database roles it creates
+  # at run time, and the provider reads them back as `roles`. Without the
+  # ignore a plan sets `roles` to the empty config value and revokes them
+  # (2BP01 while objects depend on them). Password and connection limit stay
+  # managed: the module sets both.
+  lifecycle {
+    ignore_changes = [roles]
+  }
 }
 
 # THE CONNECTING ROLE IS GRANTED EVERY MANAGED ROLE, AND ON POSTGRESQL 16+
