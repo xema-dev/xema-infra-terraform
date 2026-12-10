@@ -411,6 +411,18 @@ variable "default_pool_id" {
   default     = "generic"
 }
 
+variable "cluster_auto_scaler_profile" {
+  description = "AKS cluster-autoscaler profile for autoscaled node pools (min_nodes/max_nodes): { expander, scale_down_unneeded, scale_down_delay_after_add, scale_down_utilization_threshold, balance_similar_node_groups }, each optional. null (default) keeps Azure's defaults and changes no plan. expander: least-waste, most-pods, priority or random; durations like \"10m\". Validated in the cluster module."
+  type = object({
+    expander                         = optional(string)
+    scale_down_unneeded              = optional(string)
+    scale_down_delay_after_add       = optional(string)
+    scale_down_utilization_threshold = optional(string)
+    balance_similar_node_groups      = optional(bool)
+  })
+  default = null
+}
+
 variable "cluster_authorized_ip_ranges" {
   description = "CIDRs allowed to reach the Kubernetes API server (created cluster only). Empty leaves it unrestricted."
   type        = list(string)
