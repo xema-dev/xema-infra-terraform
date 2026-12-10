@@ -105,6 +105,7 @@ module "cluster" {
   private_dns_zone_id                 = var.cluster_private != null ? var.cluster_private.private_dns_zone : null
   entra_rbac                          = var.cluster_entra_rbac
   network_policy_engine               = var.cluster_network_policy_engine
+  auto_scaler_profile                 = var.cluster_auto_scaler_profile
 
   # null = the cluster module's own defaults (its range variables are non-nullable).
   service_cidr   = var.cluster_address_ranges != null ? var.cluster_address_ranges.service_cidr : null

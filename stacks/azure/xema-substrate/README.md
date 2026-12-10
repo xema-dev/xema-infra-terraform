@@ -66,6 +66,7 @@ Main inputs. All are in [`variables.tf`](variables.tf).
 | `enable_cluster`, `enable_managed_postgres`, `enable_dns`, `enable_object_storage`, `enable_secrets_backend`, `enable_rwx_storage`, `enable_workload_namespaces`, `enable_gateway_tls`, `enable_identity_realm` | no (default `true`) | gate each area; a disabled area is consumed, never destroyed |
 | `enable_cache`, `enable_container_registry`, `enable_deployer_identity` | no (default `false`) | optional areas |
 | `cluster_name`, `cluster_resource_group_name` | consume mode | the existing cluster to read |
+| `cluster_auto_scaler_profile` | no | cluster-autoscaler tuning: `{ expander, scale_down_unneeded, scale_down_delay_after_add, scale_down_utilization_threshold, balance_similar_node_groups }`, each optional; null keeps Azure's defaults |
 | `kubernetes_version`, `node_pools`, `default_pool_id`, `cluster_authorized_ip_ranges`, `cluster_network_policy_engine` | no | cluster shape |
 | `cluster_automatic_upgrade_channel`, `cluster_node_os_upgrade_channel`, `cluster_maintenance_window_auto_upgrade`, `cluster_maintenance_window_node_os` | no | AKS upgrade channels and windows; null is Azure's default |
 | `cluster_private` | no | `{ public_fqdn, private_dns_zone }`: a private API. `private_dns_zone = "None"` with `public_fqdn = true` is the fix for a network on custom DNS (nodes use the API's public name) |
@@ -91,6 +92,35 @@ Main inputs. All are in [`variables.tf`](variables.tf).
 | `extensions` | no | claims for dedicated resources: `object_buckets`, `managed_databases`, `dns_records` (see [`docs/extensions.md`](../../../docs/extensions.md)) |
 
 A consumer root must also declare `platform_databases` and `workload_namespaces` as its own variables and pass them into the module call; [`examples/customer`](../../../examples/customer) shows the shape.
+
+## Sizing for about 20 concurrent users
+
+A starting point, not a guarantee. "Repo" means [`examples/azure/terraform.tfvars.example`](../../../examples/azure/terraform.tfvars.example) or the input defaults; "estimate" means a number to confirm by measuring.
+
+**Nodes** (`node_pools`)
+
+| Setting | Value | Basis |
+| --- | --- | --- |
+| VM size | `Standard_D4s_v5` (4 vCPU, 16 GiB) | repo: the `generic` pool default and example |
+| Autoscaler | `min_nodes = 3`, `max_nodes = 10` | min 3 is the repo default `node_count`; 10 is the ceiling the AURA deployment currently runs (3 to 10 nodes) |
+| Scale-down | `cluster_auto_scaler_profile = { scale_down_unneeded = "5m" }`, optionally `expander = "least-waste"` | `scale_down_unneeded` shortens how long an idle node waits before removal; unset keeps Azure's default (10m). Whether 5m is right is an estimate: watch for scale-up/scale-down flapping in the cluster autoscaler status (`kubectl -n kube-system get cm cluster-autoscaler-status -o yaml`) and lengthen it if nodes churn |
+
+How many nodes 20 users need depends on the workload's pod requests, which this stack does not know. Measure: sum the CPU and memory requests of the pods under peak load and divide by a node's allocatable capacity (`kubectl describe node`); `max_nodes` is that count plus headroom.
+
+**PostgreSQL** (`azure_sizing.postgres_sku_name`)
+
+| SKU | vCore / memory | Default `max_connections` | Use |
+| --- | --- | --- | --- |
+| `B_Standard_B2s` (default) | 2 / 4 GiB | 429 | burstable; fine while CPU credits last |
+| `GP_Standard_D2ds_v5` | 2 / 8 GiB (General Purpose, Intel) | 859 | no credit model; sustained CPU |
+
+The connection numbers are from Microsoft's table in [Limits in Azure Database for PostgreSQL flexible server](https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-limits#maximum-connections). 15 of them are reserved, so user connections are 414 and 844. The default is set when the server is created and does not follow a later SKU change: after switching, set `postgres_parameters = { max_connections = "859" }` (a static parameter, so it restarts the server).
+
+The stack keeps B2s. The signal to switch is Azure Monitor's `cpu_credits_remaining` metric on the server staying near 0 under load (also watch `cpu_percent`), because a burstable server is then throttled to its baseline. Changing the SKU restarts the server. No table in this repo maps a SKU to a connection demand: `postgres_sku_name` is a free string passed to Azure.
+
+**Azure OpenAI capacity** (outside this stack: you create the deployment)
+
+Tokens per minute (TPM) per user is an estimate, not a repo figure, because it depends on the prompts. Compute it as: requests per user per minute x (average prompt tokens + average completion tokens). Required TPM is that times the users who are active at once (not all 20), plus headroom. Measure it from the deployment's Azure Monitor metrics (`ProcessedPromptTokens`, `GeneratedCompletionTokens`, and `AzureOpenAIRequests` with a 429 count) during a test with real users, then set the deployment's TPM quota to the observed peak with headroom. Quota and rate-limit behaviour: [Azure OpenAI quotas and limits](https://learn.microsoft.com/en-us/azure/ai-services/openai/quotas-limits).
 
 ## Secret boundaries and the operator vault
 

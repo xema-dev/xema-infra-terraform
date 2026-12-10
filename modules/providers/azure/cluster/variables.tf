@@ -297,6 +297,45 @@ variable "entra_rbac" {
   default = null
 }
 
+variable "auto_scaler_profile" {
+  description = <<-EOT
+    AKS cluster-autoscaler profile, for pools with min_nodes/max_nodes. null (default) sets no
+    profile, so Azure's defaults apply and an existing cluster plans no change. Every field is
+    optional; an unset field keeps Azure's default.
+      - expander                        : "least-waste" | "most-pods" | "priority" | "random"
+      - scale_down_unneeded             : how long a node must be unneeded before removal, e.g. "10m" (Azure default 10m)
+      - scale_down_delay_after_add      : wait after a scale-up before scale-down is evaluated, e.g. "10m"
+      - scale_down_utilization_threshold: node utilization below which it counts as unneeded, "0.5" (Azure default)
+      - balance_similar_node_groups     : keep similar pools the same size
+  EOT
+  type = object({
+    expander                         = optional(string)
+    scale_down_unneeded              = optional(string)
+    scale_down_delay_after_add       = optional(string)
+    scale_down_utilization_threshold = optional(string)
+    balance_similar_node_groups      = optional(bool)
+  })
+  default = null
+
+  validation {
+    condition     = var.auto_scaler_profile == null ? true : var.auto_scaler_profile.expander == null ? true : contains(["least-waste", "most-pods", "priority", "random"], var.auto_scaler_profile.expander)
+    error_message = "auto_scaler_profile.expander must be one of least-waste, most-pods, priority, random."
+  }
+
+  validation {
+    condition = var.auto_scaler_profile == null ? true : alltrue([
+      for d in [var.auto_scaler_profile.scale_down_unneeded, var.auto_scaler_profile.scale_down_delay_after_add] :
+      d == null ? true : can(regex("^[0-9]+(s|m|h)$", d))
+    ])
+    error_message = "auto_scaler_profile durations (scale_down_unneeded, scale_down_delay_after_add) must be a number and a unit s, m or h, e.g. \"10m\"."
+  }
+
+  validation {
+    condition     = var.auto_scaler_profile == null ? true : var.auto_scaler_profile.scale_down_utilization_threshold == null ? true : can(regex("^(0(\\.[0-9]+)?|1(\\.0+)?)$", var.auto_scaler_profile.scale_down_utilization_threshold))
+    error_message = "auto_scaler_profile.scale_down_utilization_threshold must be a decimal string from 0 to 1, e.g. \"0.5\"."
+  }
+}
+
 variable "enable_log_analytics" {
   description = "Create a Log Analytics workspace and wire the AKS monitoring (oms_agent) add-on to it."
   type        = bool

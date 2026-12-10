@@ -86,3 +86,24 @@ run "hyphenated_extension_is_allow_listed" {
     error_message = "a hyphenated extension such as uuid-ossp is accepted and written in the sorted list"
   }
 }
+
+# GP_Standard_D2ds_v5 (2 vCore, 8 GiB) is a supported size; its default max_connections is 859
+# (Microsoft's published table), so the parameter can be pinned to it explicitly.
+run "general_purpose_d2ds_v5_with_its_max_connections" {
+  command = plan
+
+  variables {
+    size       = "GP_Standard_D2ds_v5"
+    parameters = { max_connections = "859" }
+  }
+
+  assert {
+    condition     = azurerm_postgresql_flexible_server.this.sku_name == "GP_Standard_D2ds_v5"
+    error_message = "the server must carry the General Purpose SKU"
+  }
+
+  assert {
+    condition     = azurerm_postgresql_flexible_server_configuration.parameters["max_connections"].value == "859"
+    error_message = "max_connections 859 is the default for 8 GiB"
+  }
+}
