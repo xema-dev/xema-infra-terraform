@@ -328,8 +328,19 @@ resource "postgresql_extension" "this" {
 # module generated would be a second value for one fact, and the pool would
 # fail to authenticate.
 #
-# Never pg_signal_backend (it could signal every tenant's sessions on a shared
-# server) and never the pooler's auth_user: neither is granted here.
+# THE MODULE GRANTS THE POOL ADMIN NO ROLE, AND KEEPS WHAT IT GAINS. PostgreSQL
+# 16 gives a CREATEROLE role ADMIN membership of every role it creates, and the
+# pool creates one per binding at run time, so the live role holds hundreds of
+# memberships this configuration never lists. The provider's `roles` is
+# declarative and its update revokes every membership and re-grants the listed
+# ones, whatever attribute changed. So the resource ignores `roles`, `password`
+# and `connection_limit` after create and never updates; the fence step below
+# sets the password and the connection limit instead.
+#
+# Never grant pg_signal_backend (it could signal every tenant's sessions on a
+# shared server) and never the pooler's auth_user: neither is granted here. The
+# module cannot name the pooler's auth_user, so the check below warns about
+# pg_signal_backend only.
 # ---------------------------------------------------------------------------
 
 locals {
@@ -339,12 +350,17 @@ locals {
   pool_admin_owner    = try(var.database_owners[local.pool_admin_database], null)
 
   # The fence, as the door's owner half runs it, plus the admin half's comment
-  # and timezone. Every statement converges, so a re-run is a no-op. psql -c
-  # sends it as ONE implicit transaction, so the advisory lock (the same key the
+  # and timezone. Every statement converges, so a re-run is a no-op. psql
+  # --single-transaction sends it as ONE transaction, so the advisory lock (the same key the
   # pool takes for this database, XEMA-11385) holds to the end. The comment and
   # the role's timezone run as connecting_role, which created the role and so
   # holds its ADMIN OPTION; the rest runs as the database's owner.
+  # The password is read from the step's environment by psql itself (a backtick
+  # `\set`), so it is never in argv, in the SQL text or in the logs; psql
+  # quotes it as a literal.
   pool_admin_sql = local.pool_admin_enabled ? join("\n", [
+    "\\set pool_admin_password `printf '%s' \"$XEMA_POOL_ADMIN_PASSWORD\"`",
+    "ALTER ROLE \"${local.pool_admin_role}\" PASSWORD :'pool_admin_password' CONNECTION LIMIT ${var.scoped_pool_admin.connection_limit};",
     "COMMENT ON ROLE \"${local.pool_admin_role}\" IS '${var.ownership_marker == null ? "" : var.ownership_marker}';",
     "ALTER ROLE \"${local.pool_admin_role}\" SET timezone TO 'UTC';",
     "SET ROLE \"${local.pool_admin_owner == null ? "" : local.pool_admin_owner}\";",
@@ -446,11 +462,25 @@ resource "postgresql_role" "pool_admin" {
   bypass_row_level_security = false
   connection_limit          = var.scoped_pool_admin.connection_limit
   password                  = var.scoped_pool_admin_password
-  # A member of no role, stated: never pg_signal_backend, never the pooler's
-  # auth_user. The provider's membership list is declarative.
-  roles = []
+
+  # Created once, never updated: an update would revoke the ADMIN memberships
+  # the role gains at run time. Password and connection limit are set by the
+  # fence step, which reruns when either changes. Any other attribute change
+  # would plan an update and revoke the memberships: keep this list whole.
+  lifecycle {
+    ignore_changes = [roles, password, connection_limit]
+  }
 
   depends_on = [terraform_data.pool_admin_contract, terraform_data.pool_admin_server_version]
+}
+
+# pg_signal_backend would let the pool signal every tenant's sessions. The
+# module never grants it; this warns when the live role holds it anyway.
+check "pool_admin_not_pg_signal_backend" {
+  assert {
+    condition     = !contains(coalesce(try(postgresql_role.pool_admin[0].roles, null), []), "pg_signal_backend")
+    error_message = "the pool admin is a member of pg_signal_backend: it could signal every tenant's sessions on this server. Revoke it on the server; this module never grants it. The pooler's auth_user is not checked here."
+  }
 }
 
 # CONNECT, TEMPORARY, CREATE WITH GRANT OPTION: the pool grants CONNECT on this
@@ -481,16 +511,24 @@ resource "terraform_data" "pool_admin_fence" {
     sql      = local.pool_admin_sql
   }
 
+  # The role never updates, so a rotated password or a new limit replaces this
+  # step (a change to `input` alone is an in-place update that runs nothing).
+  triggers_replace = {
+    password_sha256  = sha256(var.scoped_pool_admin_password)
+    connection_limit = var.scoped_pool_admin.connection_limit
+  }
+
   provisioner "local-exec" {
-    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pool admin fence' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_POOL_ADMIN_SQL\""
+    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pool admin fence' >&2; exit 127; }; printf '%s\\n' \"$XEMA_POOL_ADMIN_SQL\" | psql -X -q -v ON_ERROR_STOP=1 --single-transaction -f -"
     environment = {
-      PGHOST              = self.input.host
-      PGPORT              = tostring(self.input.port)
-      PGDATABASE          = self.input.database
-      PGSSLMODE           = try(var.sql_connection.sslmode, "require")
-      PGUSER              = var.connecting_role
-      PGPASSWORD          = var.connecting_password == null ? "" : var.connecting_password
-      XEMA_POOL_ADMIN_SQL = self.input.sql
+      PGHOST                   = self.input.host
+      PGPORT                   = tostring(self.input.port)
+      PGDATABASE               = self.input.database
+      PGSSLMODE                = try(var.sql_connection.sslmode, "require")
+      PGUSER                   = var.connecting_role
+      PGPASSWORD               = var.connecting_password == null ? "" : var.connecting_password
+      XEMA_POOL_ADMIN_SQL      = self.input.sql
+      XEMA_POOL_ADMIN_PASSWORD = var.scoped_pool_admin_password
     }
   }
 

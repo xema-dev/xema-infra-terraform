@@ -52,9 +52,8 @@ run "the_pool_admin_has_the_doors_attributes" {
       && !postgresql_role.pool_admin[0].replication
       && !postgresql_role.pool_admin[0].bypass_row_level_security
       && postgresql_role.pool_admin[0].connection_limit == 5
-      && length(postgresql_role.pool_admin[0].roles) == 0
     )
-    error_message = "the pool admin must be <database>_pool_admin LOGIN CREATEROLE NOSUPERUSER NOCREATEDB NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 5, a member of no role (never pg_signal_backend)."
+    error_message = "the pool admin must be <database>_pool_admin LOGIN CREATEROLE NOSUPERUSER NOCREATEDB NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 5; the module grants it no role (it keeps the ADMIN memberships PostgreSQL 16 gives it for the roles it creates)."
   }
 
   assert {
@@ -111,6 +110,8 @@ run "the_fence_is_written_as_the_owner" {
       terraform_data.pool_admin_fence[0].input.database == "acme_dev_biomes"
       && terraform_data.pool_admin_fence[0].input.owner == "acme_dev"
       && terraform_data.pool_admin_fence[0].input.sql == join("\n", [
+        "\\set pool_admin_password `printf '%s' \"$XEMA_POOL_ADMIN_PASSWORD\"`",
+        "ALTER ROLE \"acme_dev_biomes_pool_admin\" PASSWORD :'pool_admin_password' CONNECTION LIMIT 5;",
         "COMMENT ON ROLE \"acme_dev_biomes_pool_admin\" IS 'xema-deploy:managed deployment=acme-dev';",
         "ALTER ROLE \"acme_dev_biomes_pool_admin\" SET timezone TO 'UTC';",
         "SET ROLE \"acme_dev\";",
@@ -126,6 +127,25 @@ run "the_fence_is_written_as_the_owner" {
       ])
     )
     error_message = "the fence must be the door's owner half (no PUBLIC on schema public, xema_pooler.credentials for the pool admin) under SET ROLE to the database owner, with the marker and UTC timezone."
+  }
+}
+
+run "the_password_and_limit_reach_the_fence_step_not_its_sql" {
+  command = plan
+
+  variables {
+    scoped_pool_admin          = { database = "acme_dev_biomes", connection_limit = 7 }
+    scoped_pool_admin_password = "minted-by-the-secrets-phase"
+  }
+
+  assert {
+    condition = (
+      terraform_data.pool_admin_fence[0].triggers_replace.password_sha256 == sha256("minted-by-the-secrets-phase")
+      && terraform_data.pool_admin_fence[0].triggers_replace.connection_limit == 7
+      && strcontains(terraform_data.pool_admin_fence[0].input.sql, "CONNECTION LIMIT 7;")
+      && !strcontains(terraform_data.pool_admin_fence[0].input.sql, "minted-by-the-secrets-phase")
+    )
+    error_message = "a new password or connection limit must replace the fence step (triggers_replace); the password must never be in the SQL text."
   }
 }
 
