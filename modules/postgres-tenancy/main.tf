@@ -350,8 +350,8 @@ locals {
   pool_admin_owner    = try(var.database_owners[local.pool_admin_database], null)
 
   # The fence, as the door's owner half runs it, plus the admin half's comment
-  # and timezone. Every statement converges, so a re-run is a no-op. psql -c
-  # sends it as ONE implicit transaction, so the advisory lock (the same key the
+  # and timezone. Every statement converges, so a re-run is a no-op. psql
+  # --single-transaction sends it as ONE transaction, so the advisory lock (the same key the
   # pool takes for this database, XEMA-11385) holds to the end. The comment and
   # the role's timezone run as connecting_role, which created the role and so
   # holds its ADMIN OPTION; the rest runs as the database's owner.
@@ -465,7 +465,8 @@ resource "postgresql_role" "pool_admin" {
 
   # Created once, never updated: an update would revoke the ADMIN memberships
   # the role gains at run time. Password and connection limit are set by the
-  # fence step, which reruns when either changes.
+  # fence step, which reruns when either changes. Any other attribute change
+  # would plan an update and revoke the memberships: keep this list whole.
   lifecycle {
     ignore_changes = [roles, password, connection_limit]
   }
@@ -508,8 +509,12 @@ resource "terraform_data" "pool_admin_fence" {
     database = postgresql_database.this[local.pool_admin_database].name
     owner    = local.pool_admin_owner
     sql      = local.pool_admin_sql
-    # The role never updates, so a new password or limit replaces this step.
-    password         = var.scoped_pool_admin_password
+  }
+
+  # The role never updates, so a rotated password or a new limit replaces this
+  # step (a change to `input` alone is an in-place update that runs nothing).
+  triggers_replace = {
+    password_sha256  = sha256(var.scoped_pool_admin_password)
     connection_limit = var.scoped_pool_admin.connection_limit
   }
 
@@ -523,7 +528,7 @@ resource "terraform_data" "pool_admin_fence" {
       PGUSER                   = var.connecting_role
       PGPASSWORD               = var.connecting_password == null ? "" : var.connecting_password
       XEMA_POOL_ADMIN_SQL      = self.input.sql
-      XEMA_POOL_ADMIN_PASSWORD = self.input.password
+      XEMA_POOL_ADMIN_PASSWORD = var.scoped_pool_admin_password
     }
   }
 

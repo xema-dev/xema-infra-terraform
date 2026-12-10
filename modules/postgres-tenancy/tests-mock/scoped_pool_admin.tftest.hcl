@@ -140,12 +140,12 @@ run "the_password_and_limit_reach_the_fence_step_not_its_sql" {
 
   assert {
     condition = (
-      nonsensitive(terraform_data.pool_admin_fence[0].input.password == "minted-by-the-secrets-phase")
-      && terraform_data.pool_admin_fence[0].input.connection_limit == 7
+      terraform_data.pool_admin_fence[0].triggers_replace.password_sha256 == sha256("minted-by-the-secrets-phase")
+      && terraform_data.pool_admin_fence[0].triggers_replace.connection_limit == 7
       && strcontains(terraform_data.pool_admin_fence[0].input.sql, "CONNECTION LIMIT 7;")
       && !strcontains(terraform_data.pool_admin_fence[0].input.sql, "minted-by-the-secrets-phase")
     )
-    error_message = "the fence step must receive the password (sensitive input, environment only) and the connection limit; the password must never be in the SQL text."
+    error_message = "a new password or connection limit must replace the fence step (triggers_replace); the password must never be in the SQL text."
   }
 }
 
