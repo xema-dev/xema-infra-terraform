@@ -648,6 +648,17 @@ variable "postgres_parameters" {
   default     = {}
 }
 
+variable "postgres_required_connections" {
+  description = "The connections the deployment needs the CREATED Postgres server to allow (database-capacity's count, reserve and roll surge included), from xema-deploy's `postgres-tfvars` command. Null (default) checks nothing. When set and postgres_parameters sets max_connections, a plan whose max_connections is below it is refused. The stack knows no SKU's default max_connections, so with no explicit max_connections nothing is checked."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.postgres_required_connections == null || (floor(coalesce(var.postgres_required_connections, 0)) == coalesce(var.postgres_required_connections, 0) && coalesce(var.postgres_required_connections, 0) > 0)
+    error_message = "postgres_required_connections must be null or a positive whole number."
+  }
+}
+
 variable "postgres_zone" {
   description = "Availability zone for the managed PostgreSQL server; null keeps the regional placement. Set it before the first apply: changing it later replaces the server."
   type        = string

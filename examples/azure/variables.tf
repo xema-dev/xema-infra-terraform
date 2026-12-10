@@ -501,6 +501,12 @@ variable "postgres_extensions" {
   default     = []
 }
 
+variable "postgres_required_connections" {
+  description = "Connections the deployment needs the created Postgres server to allow, from xema-deploy's postgres-tfvars command (see README). Null (default) checks nothing. When set, a plan whose postgres_parameters.max_connections is below it is refused."
+  type        = number
+  default     = null
+}
+
 variable "postgres_parameters" {
   description = "PostgreSQL server parameters to set on the CREATED server, name to value (e.g. { max_connections = \"429\" }). A static parameter restarts the server when it changes."
   type        = map(string)

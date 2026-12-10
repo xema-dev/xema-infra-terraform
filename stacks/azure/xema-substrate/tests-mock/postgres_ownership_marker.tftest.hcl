@@ -194,3 +194,43 @@ run "installation_without_a_marker_is_still_refused" {
 
   expect_failures = [terraform_data.postgres_ownership_marker]
 }
+
+# postgres_required_connections guards the created server's explicit max_connections.
+# No plan_options.target: target skips validation and preconditions' reach.
+run "required_connections_null_changes_nothing" {
+  command = plan
+
+  variables {
+    postgres_parameters = { max_connections = "100" }
+  }
+
+  assert {
+    condition     = terraform_data.postgres_ownership_marker.input == "xema-deploy:managed deployment=acme-dev"
+    error_message = "null postgres_required_connections must not alter the plan."
+  }
+}
+
+run "required_connections_at_or_below_max_passes" {
+  command = plan
+
+  variables {
+    postgres_parameters           = { max_connections = "429" }
+    postgres_required_connections = 429
+  }
+
+  assert {
+    condition     = module.postgres[0].role_ownership_markers != null
+    error_message = "required 429 against max_connections 429 must plan."
+  }
+}
+
+run "required_connections_above_max_is_refused" {
+  command = plan
+
+  variables {
+    postgres_parameters           = { max_connections = "429" }
+    postgres_required_connections = 430
+  }
+
+  expect_failures = [terraform_data.postgres_ownership_marker]
+}

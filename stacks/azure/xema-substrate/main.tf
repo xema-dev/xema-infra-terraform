@@ -67,6 +67,10 @@ resource "terraform_data" "postgres_ownership_marker" {
       condition     = var.postgres_role_ownership != "unowned" || var.postgres_ownership_marker == null
       error_message = "postgres_role_ownership = \"unowned\" and postgres_ownership_marker are mutually exclusive: unowned roles are never stamped, so no installation can adopt them. Unset postgres_ownership_marker, or use postgres_role_ownership = \"installation\"."
     }
+    precondition {
+      condition     = var.postgres_required_connections == null || !var.enable_managed_postgres || local.postgres_max_connections == null || local.postgres_max_connections >= var.postgres_required_connections
+      error_message = "The deployment needs ${coalesce(var.postgres_required_connections, 0)} Postgres connections (postgres_required_connections) but postgres_parameters.max_connections is ${coalesce(local.postgres_max_connections, 0)}. Move azure_sizing.postgres_sku_name to a larger SKU and set postgres_parameters.max_connections to at least ${coalesce(var.postgres_required_connections, 0)}, or raise postgres_parameters.max_connections to that."
+    }
   }
 }
 

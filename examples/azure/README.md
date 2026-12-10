@@ -20,11 +20,25 @@ A runnable root that calls [`stacks/azure/xema-substrate`](../../stacks/azure/xe
 - **One vault per secret boundary:** `secret_store_boundaries`, one boundary per environment, so one environment can never read another's secrets. Derived vault names must be 24 characters or fewer (checked at plan); fix them before the first apply, since a rename destroys the vault.
 - **Externally managed RBAC:** `manage_role_assignments = false` when your guardrails forbid the pipeline writing role assignments. Plan, apply with it false, have a person grant the `required_role_assignments` output, then apply again; the steps are in the [stack README](../../stacks/azure/xema-substrate/README.md#externally-managed-rbac).
 - **Scoped Postgres plane:** `postgres_scoped_pool_admin` names the database and where the deployment's secrets phase wrote the minted password, so that phase runs before this apply.
-- **Postgres extensions:** `postgres_extensions` is the union of the sealed lock's `biomes[].serviceDatabaseExtensions`, emitted by the deployment engine (its command is pending in xema-deploy), written to the server's `azure.extensions`.
+- **Postgres extensions:** `postgres_extensions` is the union of the sealed lock's `biomes[].serviceDatabaseExtensions`, emitted by the deployment engine's `postgres-tfvars` command (below), written to the server's `azure.extensions`.
 - **Postgres size:** `azure_sizing.postgres_sku_name`; the tfvars comment gives usable connections per SKU and when to move up. PgBouncer is installed by the deployment, not by this Terraform.
 - **VM sizes:** Intel `D*s_v5` node pools in `node_pools`; AMD sizes may be unavailable in some region and zone pairs, so check `az vm list-skus` before choosing a zone.
 
 Each decision's behaviour is tested in the stack's and modules' own mock tests: `stacks/azure/xema-substrate/tests-mock/role_assignments.tftest.hcl` (externally managed RBAC), `modules/providers/azure/managed-postgres/tests-mock/parameters.tftest.hcl` (extensions and parameters), `modules/providers/azure/vault-names/tests/vault_names.tftest.hcl` (vault name limits) and `modules/providers/azure/network-policy-engine/tests/engine.tftest.hcl` (the engine).
+
+## Postgres demand from the deployment
+
+`postgres_extensions` and `postgres_required_connections` come from xema-deploy, never typed. In a xema-deploy checkout:
+
+```sh
+node scripts/postgres-tfvars.mjs --deployment aura-prod > postgres.auto.tfvars.json   # or: pnpm report:postgres-tfvars --deployment aura-prod
+```
+
+Copy `postgres.auto.tfvars.json` next to this example; Terraform and OpenTofu auto-load `*.auto.tfvars.json`.
+
+- `postgres_extensions`: the sorted union of the extensions the bootstrap generator creates; written to the server's `azure.extensions` allow-list.
+- `postgres_required_connections`: database-capacity's required connection count, including the reserve and the roll surge. It is a guard: when set and `postgres_parameters.max_connections` is below it, the plan is refused with both numbers. The fix is a larger `azure_sizing.postgres_sku_name` and a `max_connections` of at least the required count. The stack knows no SKU's default `max_connections`, so with no explicit `max_connections` nothing is checked. Null (default) checks nothing.
+- The command needs a `postgres.capacity` ledger that lists the deployment; without it, it refuses. See xema-deploy `docs/db-connection-budget.md`.
 
 ## Usage
 
