@@ -56,7 +56,7 @@ run "set_installs_operator_class_and_a_schedule_per_namespace" {
   }
   assert {
     condition     = yamldecode(helm_release.recovery[0].values[0]).snapshotClass.deletionPolicy == "Delete"
-    error_message = "the class the chart renders has deletionPolicy Delete: expiring a snapshot must delete it in the account."
+    error_message = "the deletionPolicy value passed to the chart is Delete (this checks the value handed to the chart, which renders it as is): expiring a snapshot must delete it in the account."
   }
   assert {
     condition     = yamldecode(helm_release.recovery[0].values[0]).schedule.cron == "17 2 * * *"

@@ -44,8 +44,8 @@ Import ids: the `StorageClass` name, and `<namespace>/<release>` for the Helm re
 | `snapshot_namespaces` | with the window | Namespaces whose claims are snapshotted, one schedule each. |
 | `snapshot_claim_labels` | with the window | Labels a claim must carry (all of them) to be snapshotted. |
 | `namespaces_ready` | no | Opaque value from the resources that create the namespaces, so the schedules wait for them. |
-| `snapscheduler_chart_repository`, `snapscheduler_chart_version` | no (upstream, `3.5.0`) | Where the snapshot operator chart comes from and which version. |
-| `snapscheduler_images` | no (`{}`) | Image overrides, keys `controller` and `rbac_proxy`, each `{ repository, tag, digest }`; a digest is required. |
+| `snapscheduler_chart_repository`, `snapscheduler_chart_version` | no (upstream, `3.5.0`) | Where the snapshot operator chart comes from and which version. Another version also needs `snapscheduler_images` for both images, each with a digest. |
+| `snapscheduler_images` | no (`{}`) | Image overrides, keys `controller` and `rbac_proxy`, each `{ repository, tag, digest }`; a digest is required. Empty uses the module's own digest-pinned images for 3.5.0. |
 
 The provisioner chart is caller-chosen, so this module has no image inputs: set the chart's own image keys (repository and digest) through `chart_values` or `chart_set`; `chart_repository` already accepts an `oci://` path.
 

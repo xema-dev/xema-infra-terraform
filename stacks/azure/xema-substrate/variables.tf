@@ -1138,13 +1138,13 @@ variable "snapscheduler_chart_repository" {
 }
 
 variable "snapscheduler_chart_version" {
-  description = "Pinned snapscheduler chart version. Null keeps the module default (3.5.0)."
+  description = "Pinned snapscheduler chart version. Null keeps the module default (3.5.0). Any other version also needs snapscheduler_images for both controller and rbac_proxy, each with a digest; the plan is refused without them."
   type        = string
   default     = null
 }
 
 variable "snapscheduler_images" {
-  description = "Image overrides for snapscheduler, keyed by component (controller, rbac_proxy); each entry is { repository, tag, digest } and the digest (sha256:<64 hex>) is required, validated by the module. Empty keeps the chart's images."
+  description = "Image overrides for snapscheduler, keyed by component (controller, rbac_proxy); each entry is { repository, tag, digest } and the digest (sha256:<64 hex>) is required, validated by the module. Empty keeps the module's own digest-pinned images for chart 3.5.0."
   type = map(object({
     repository = string
     tag        = string

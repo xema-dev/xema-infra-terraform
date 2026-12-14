@@ -183,7 +183,7 @@ variable "snapscheduler_chart_repository" {
 }
 
 variable "snapscheduler_chart_version" {
-  description = "Pinned snapscheduler chart version. Null keeps the module default (3.5.0, the version the schedules were written and checked against)."
+  description = "Pinned snapscheduler chart version. Null keeps the module default (3.5.0, the version the schedules were written and checked against). Any other version also needs snapscheduler_images for both controller and rbac_proxy, each with a digest: the module's pinned digests are for 3.5.0 only, and the plan is refused without them."
   type        = string
   default     = null
 }
@@ -191,7 +191,7 @@ variable "snapscheduler_chart_version" {
 variable "snapscheduler_images" {
   description = <<-EOT
     Image overrides for snapscheduler, keyed by component (controller, rbac_proxy); each entry is { repository, tag, digest } and the
-    digest (sha256:<64 hex>) is required. Empty keeps the chart's images (quay.io). Rendered as the chart's `image.image` and
+    digest (sha256:<64 hex>) is required. Empty keeps the module's own digest-pinned images for chart 3.5.0 (quay.io). Rendered as the chart's `image.image` and
     `rbacProxy.image.image`, `<repository>:<tag>@<digest>`. The images must be unmodified copies of the upstream ones.
   EOT
   type = map(object({
