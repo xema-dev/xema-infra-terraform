@@ -43,8 +43,8 @@ run "set_installs_operator_class_and_a_schedule_per_namespace" {
     error_message = "snapscheduler 3.5.0 comes from the upstream repository by default."
   }
   assert {
-    condition     = yamldecode(helm_release.snapscheduler[0].values[0]) == { enableOwnerReferences = true }
-    error_message = "by default snapscheduler sets owner references and nothing else (upstream images)."
+    condition     = yamldecode(helm_release.snapscheduler[0].values[0]) == { enableOwnerReferences = true, image = { image = "quay.io/backube/snapscheduler:3.5.0@sha256:35ac95c517800e11639c9056c87f16befe46717424f64e4aeb1eb56aa3dd9071" }, rbacProxy = { image = { image = "quay.io/brancz/kube-rbac-proxy:v0.19.1@sha256:9f21034731c7c3228611b9d40807f3230ce8ed2b286b913bf2d1e760d8d866fc" } } }
+    error_message = "by default snapscheduler sets owner references and runs the upstream images of 3.5.0 pinned by digest."
   }
   assert {
     condition     = yamldecode(helm_release.recovery[0].values[0]).schedule.namespaces == ["ns-a", "ns-b"] && yamldecode(helm_release.recovery[0].values[0]).schedule.claimLabels == { "xema.io/driver" = "azure_files" }
@@ -53,6 +53,10 @@ run "set_installs_operator_class_and_a_schedule_per_namespace" {
   assert {
     condition     = yamldecode(helm_release.recovery[0].values[0]).snapshotClass.name == "xema-rwx-recovery" && output.snapshot_class_name == "xema-rwx-recovery"
     error_message = "the snapshot class is named by the output."
+  }
+  assert {
+    condition     = yamldecode(helm_release.recovery[0].values[0]).snapshotClass.deletionPolicy == "Delete"
+    error_message = "the class the chart renders has deletionPolicy Delete: expiring a snapshot must delete it in the account."
   }
   assert {
     condition     = yamldecode(helm_release.recovery[0].values[0]).schedule.cron == "17 2 * * *"
@@ -226,4 +230,32 @@ run "other_provisioner_refused" {
   }
 
   expect_failures = [terraform_data.recovery_guards]
+}
+
+run "another_chart_version_without_images_refused" {
+  command = plan
+
+  variables {
+    recovery_window_days        = 14
+    snapshot_namespaces         = ["ns-a"]
+    snapshot_claim_labels       = { "xema.io/driver" = "azure_files" }
+    snapscheduler_chart_version = "3.6.0"
+  }
+
+  expect_failures = [terraform_data.recovery_guards]
+}
+
+run "a_namespace_listed_twice_gets_one_schedule" {
+  command = plan
+
+  variables {
+    recovery_window_days  = 14
+    snapshot_namespaces   = ["ns-a", "ns-b", "ns-a"]
+    snapshot_claim_labels = { "xema.io/driver" = "azure_files" }
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.recovery[0].values[0]).schedule.namespaces == ["ns-a", "ns-b"]
+    error_message = "a repeated namespace renders one schedule."
+  }
 }

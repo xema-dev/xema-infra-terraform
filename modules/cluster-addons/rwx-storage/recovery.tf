@@ -22,8 +22,16 @@ locals {
   # A fixed odd minute so schedules do not all fire on the hour. Whole days use one fixed hour.
   recovery_cron = var.snapshot_every_hours == 24 ? "17 2 * * *" : (var.snapshot_every_hours == 1 ? "17 * * * *" : "17 */${var.snapshot_every_hours} * * *")
 
+  # Pinned for the default chart version only, read from the registries (see the README). Another
+  # version needs its own images, refused at plan below, so a digest is never used with a different version.
+  recovery_default_images = local.recovery_chart_version == "3.5.0" ? {
+    controller = { repository = "quay.io/backube/snapscheduler", tag = "3.5.0", digest = "sha256:35ac95c517800e11639c9056c87f16befe46717424f64e4aeb1eb56aa3dd9071" }
+    rbac_proxy = { repository = "quay.io/brancz/kube-rbac-proxy", tag = "v0.19.1", digest = "sha256:9f21034731c7c3228611b9d40807f3230ce8ed2b286b913bf2d1e760d8d866fc" }
+  } : {}
+  recovery_images = merge(local.recovery_default_images, var.snapscheduler_images)
+
   # The chart has no digest key: `image` is the whole reference and wins over repository and tag.
-  recovery_image_ref = { for k, v in var.snapscheduler_images : k => "${v.repository}:${v.tag}@${v.digest}" }
+  recovery_image_ref = { for k, v in local.recovery_images : k => "${v.repository}:${v.tag}@${v.digest}" }
   snapscheduler_values = yamlencode(merge(
     { enableOwnerReferences = true },
     contains(keys(local.recovery_image_ref), "controller") ? { image = { image = local.recovery_image_ref["controller"] } } : {},
@@ -43,6 +51,10 @@ resource "terraform_data" "recovery_guards" {
     precondition {
       condition     = local.recovery_snapshots_to_keep <= local.recovery_snapshot_limit
       error_message = "recovery_window_days ${coalesce(var.recovery_window_days, 0)} with a snapshot every ${var.snapshot_every_hours} hours keeps ${local.recovery_snapshots_to_keep} snapshots per share; Azure allows 200 and ${local.recovery_snapshot_limit} are used here, leaving room for manual ones. Raise snapshot_every_hours or lower recovery_window_days."
+    }
+    precondition {
+      condition     = contains(keys(local.recovery_images), "controller") && contains(keys(local.recovery_images), "rbac_proxy")
+      error_message = "snapscheduler_chart_version ${local.recovery_chart_version} has no pinned image digests (only 3.5.0 does): set snapscheduler_images for both controller and rbac_proxy, each with a digest, or leave the version unset."
     }
     precondition {
       condition     = length(var.snapshot_namespaces) > 0
@@ -89,14 +101,15 @@ resource "helm_release" "recovery" {
 
   values = [yamlencode({
     snapshotClass = {
-      name   = local.recovery_snapshot_class
-      driver = local.recovery_provisioner
+      name           = local.recovery_snapshot_class
+      driver         = local.recovery_provisioner
+      deletionPolicy = "Delete"
     }
     schedule = {
       name        = local.recovery_schedule_name
       cron        = local.recovery_cron
       expires     = local.recovery_expires
-      namespaces  = var.snapshot_namespaces
+      namespaces  = distinct(var.snapshot_namespaces)
       claimLabels = var.snapshot_claim_labels
     }
   })]

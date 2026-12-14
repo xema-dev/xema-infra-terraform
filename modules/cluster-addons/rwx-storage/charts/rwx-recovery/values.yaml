@@ -3,6 +3,7 @@
 snapshotClass:
   name: xema-rwx-recovery
   driver: file.csi.azure.com
+  deletionPolicy: Delete
 schedule:
   name: recovery
   cron: "17 2 * * *"
