@@ -41,6 +41,10 @@ resource "azurerm_storage_account" "this" {
 
   lifecycle {
     precondition {
+      condition     = var.recovery_window_days == null || !var.versioning
+      error_message = "recovery_window_days cannot be combined with versioning = true: blob versioning keeps earlier versions with no end, so a deleted file would outlive the window. Soft delete already recovers deleted and overwritten objects without versioning."
+    }
+    precondition {
       condition     = var.network_rules == null || var.public_network_access_enabled
       error_message = "network_rules (VNet service endpoints) needs public_network_access_enabled = true: storage evaluates service-endpoint rules on its public endpoint."
     }
@@ -48,6 +52,21 @@ resource "azurerm_storage_account" "this" {
 
   blob_properties {
     versioning_enabled = var.versioning
+
+    # Opt-in only: absent (default) keeps no deleted data. Soft delete recovers a
+    # deleted or overwritten blob and a deleted container for this many days.
+    dynamic "delete_retention_policy" {
+      for_each = var.recovery_window_days == null ? [] : [var.recovery_window_days]
+      content {
+        days = delete_retention_policy.value
+      }
+    }
+    dynamic "container_delete_retention_policy" {
+      for_each = var.recovery_window_days == null ? [] : [var.recovery_window_days]
+      content {
+        days = container_delete_retention_policy.value
+      }
+    }
 
     # Opt-in only: no rules by default. Managed here, so an apply keeps them.
     dynamic "cors_rule" {

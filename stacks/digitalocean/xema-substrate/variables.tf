@@ -408,7 +408,7 @@ variable "extensions" {
     need a cloud resource of their own — keyed by a stable extension id the
     consumer chooses. Each value carries any subset of a CLOSED set of three
     claim kinds:
-      - object_buckets   : map(stable id => { name, acl?, versioning?, cors_rules? })
+      - object_buckets   : map(stable id => { name, acl?, versioning?, recovery_window_days?, cors_rules? })
       - managed_databases: map(stable id => { database, owner? })  (on the resolved cluster)
       - dns_records      : map(stable id => { name, type?, value, ttl? })  (requires enable_dns)
     Declare an extension here only when it needs a DEDICATED out-of-cluster
@@ -421,6 +421,8 @@ variable "extensions" {
       name       = string
       acl        = optional(string, "private")
       versioning = optional(bool, false)
+      # Days a deleted or overwritten object can be recovered; also the erasure delay. null = off.
+      recovery_window_days = optional(number)
       cors_rules = optional(list(object({
         allowed_origins = list(string)
         allowed_methods = list(string)

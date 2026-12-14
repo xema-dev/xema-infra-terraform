@@ -14,12 +14,13 @@ module "extension_bucket" {
   source   = "../../../modules/providers/azure/object-bucket"
   for_each = local.ext_buckets
 
-  name       = each.value.name
-  region     = var.region
-  acl        = each.value.acl
-  versioning = each.value.versioning
-  cors_rules = each.value.cors_rules
-  tags       = local.tags
+  name                 = each.value.name
+  region               = var.region
+  acl                  = each.value.acl
+  versioning           = each.value.versioning
+  recovery_window_days = each.value.recovery_window_days
+  cors_rules           = each.value.cors_rules
+  tags                 = local.tags
 }
 
 # One dedicated logical database per managed_databases claim, on the resolved

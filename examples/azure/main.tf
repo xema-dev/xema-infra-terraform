@@ -27,10 +27,11 @@ module "substrate" {
   tags            = var.tags
 
   # --- overrides for the four GLOBALLY-unique derived names (empty = derive) ---
-  operator_vault_name  = var.operator_vault_name
-  storage_account_name = var.storage_account_name
-  postgres_server_name = var.postgres_server_name
-  redis_cache_name     = var.redis_cache_name
+  operator_vault_name       = var.operator_vault_name
+  storage_account_name      = var.storage_account_name
+  blob_recovery_window_days = var.blob_recovery_window_days
+  postgres_server_name      = var.postgres_server_name
+  redis_cache_name          = var.redis_cache_name
 
   # --- enable / disable toggles ---
   # Greenfield (default): everything true → create cluster + DB + DNS + blob +

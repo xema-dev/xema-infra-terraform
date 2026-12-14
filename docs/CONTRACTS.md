@@ -418,6 +418,7 @@ A single object-storage bucket (for application/extension use, not Terraform sta
 | `region` | `string` | Bucket region. |
 | `acl` | `optional(string, "private")` | One of `private` \| `public-read` (validated). |
 | `versioning` | `optional(bool, false)` | Enable object versioning. |
+| `recovery_window_days` | `optional(number)` | Days a deleted or overwritten object (and, on Azure, a deleted container) can be recovered; gone after it, so also the erasure delay of an erased person's file. Whole number 1-365; null (default) keeps nothing deleted. Azure: soft delete, refused with `versioning = true` (versions have no end). DigitalOcean: turns versioning on and expires noncurrent versions. Does not protect against losing the account or bucket: keep a copy elsewhere. |
 | `cors_rules` | `optional(list(object({ allowed_origins, allowed_methods, allowed_headers?, exposed_headers?, max_age? })), [])` | Browser CORS rules for presigned PUT/GET; `[]` sets none. Origins `"*"` or `scheme://host[:port]`; upper-case methods within the provider's set (validated). Azure: at most 5 rules, and non-empty `allowed_headers`/`exposed_headers` per rule. |
 
 **Required outputs**
@@ -438,6 +439,13 @@ A single object-storage bucket (for application/extension use, not Terraform sta
   `<deployment_name without hyphens>blob` and takes `storage_account_name` to
   replace it, validated against the same rule. Extension-claimed buckets carry
   their own explicit `name` and need no override.
+- **Recovery** (`recovery_window_days`): blob and container soft delete. Restore one blob:
+  `az storage blob undelete --account-name <name> --container-name <c> --name <blob> --auth-mode login`
+  (an overwritten blob: `az storage blob list --include s` lists the earlier content as snapshots; copy one back with
+  `az storage blob copy start --account-name <name> --destination-container <c> --destination-blob <blob> --source-uri "<blob-url>?snapshot=<time>" --auth-mode login`). Restore a container:
+  `az storage container restore --account-name <name> --name <c> --deleted-version <v> --auth-mode login`
+  (`az storage container list --include-deleted` shows the version). The number is the erasure delay.
+  Deleting the account is not recoverable here; keep a copy elsewhere.
 - Blob **containers** are optional (`containers = set(string)`): the platform
   ensures its own `${prefix}-${logical}` containers at boot, so pre-creating
   them here is only needed when the runtime identity may not create containers.
@@ -454,6 +462,11 @@ during bootstrap, typically with local state, then the backend points at it. Kep
 separate from `object-bucket` because its lifecycle and access policy differ (it
 holds state, must be private + versioned + locked). See
 [CONVENTIONS.md § State & secrets](CONVENTIONS.md).
+
+**DigitalOcean specifics** (`providers/digitalocean/object-bucket`): Spaces has no soft delete, so
+`recovery_window_days` enables versioning and expires noncurrent versions after that many days (restore
+with `aws s3api list-object-versions` and `copy-object --copy-source "<bucket>/<key>?versionId=<id>"`;
+a deleted key by removing its delete marker). A deleted bucket is not recoverable.
 
 **Azure specifics** (`providers/azure/state-bucket`): a storage account plus one
 private, versioned **container** (default `tfstate`); `backend_config_hint`

@@ -50,6 +50,12 @@ variable "storage_account_name" {
   default     = ""
 }
 
+variable "blob_recovery_window_days" {
+  description = "Days a deleted or overwritten blob and a deleted container can be recovered on the platform storage account; gone after it, so also the erasure delay. 1-365; null keeps nothing deleted."
+  type        = number
+  default     = null
+}
+
 variable "postgres_server_name" {
   description = "Flexible Server name (created server only). Empty derives \"<deployment_name>-pg\"."
   type        = string
@@ -464,6 +470,8 @@ variable "extensions" {
       name       = string
       acl        = optional(string, "private")
       versioning = optional(bool, false)
+      # Days a deleted or overwritten object can be recovered; also the erasure delay. null = off.
+      recovery_window_days = optional(number)
       cors_rules = optional(list(object({
         allowed_origins = list(string)
         allowed_methods = list(string)

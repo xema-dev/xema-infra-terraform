@@ -4,7 +4,21 @@ resource "digitalocean_spaces_bucket" "this" {
   acl    = var.acl
 
   versioning {
-    enabled = var.versioning
+    enabled = var.versioning || var.recovery_window_days != null
+  }
+
+  # Opt-in only: the window turns versioning on and ends every earlier version
+  # (a deleted or overwritten object) after that many days.
+  dynamic "lifecycle_rule" {
+    for_each = var.recovery_window_days == null ? [] : [var.recovery_window_days]
+    content {
+      id      = "recovery-window"
+      enabled = true
+
+      noncurrent_version_expiration {
+        days = lifecycle_rule.value
+      }
+    }
   }
 }
 

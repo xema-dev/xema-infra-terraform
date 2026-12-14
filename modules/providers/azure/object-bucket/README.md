@@ -30,6 +30,7 @@ module "bucket" {
 | `region` | yes | Azure location (e.g, "westeurope"). |
 | `acl` | no | Canned ACL: "private" (containers private, no anonymous access) or "public-read" (containers readable a... |
 | `versioning` | no | Enable blob versioning on the account. |
+| `recovery_window_days` | no | Opt-in soft delete in days (1-365; `null` = off): deleted or overwritten blobs and deleted containers are recoverable that long, then gone (the erasure delay). Refused with `versioning = true`. See "Recovery window". |
 | `containers` | no | Blob containers to pre-create. |
 | `replication` | no | Storage redundancy: one of "LRS", "ZRS", "GRS", "GZRS". |
 | `network_rules` | no | Opt-in VNet service-endpoint access, `{ virtual_network_subnet_ids }`; null (default) sets no rules. When set: `default_action = Deny`, `bypass = ["None"]`, only those subnets. Needs `public_network_access_enabled = true` and the `Microsoft.Storage` service endpoint on each subnet (not managed here). |
@@ -38,5 +39,23 @@ module "bucket" {
 | `shared_access_key_enabled` | no | Allow account-key (shared key) authentication — what the platform's blob-storage adapter uses today. |
 | `resource_group_name` | no | Existing resource group to create the account in. |
 | `tags` | no | Tags applied to every created resource. |
+
+## Recovery window
+
+`recovery_window_days` (default `null`, off) turns on blob and container soft delete: a deleted or overwritten blob and a deleted container can be recovered for that many days (1-365) and are gone after it. **The number is also the erasure delay**: an erased person's file is gone for good at the latest after it. It is refused together with `versioning = true`, because versions have no end and an erased file would outlive the window. An existing account is updated in place (blob properties are not a forcing change in the `azurerm` provider).
+
+```sh
+# one blob deleted
+az storage blob undelete --account-name <name> --container-name <c> --name <blob> --auth-mode login
+# one blob overwritten: earlier content is listed as snapshots, copy one back
+az storage blob list --account-name <name> --container-name <c> --include s --auth-mode login
+az storage blob copy start --account-name <name> --destination-container <c> --destination-blob <blob> \
+  --source-uri "https://<name>.blob.core.windows.net/<c>/<blob>?snapshot=<time>" --auth-mode login
+# one container deleted
+az storage container list --account-name <name> --include-deleted --auth-mode login
+az storage container restore --account-name <name> --name <c> --deleted-version <version> --auth-mode login
+```
+
+It does **not** protect against losing the storage account itself: keep a copy elsewhere.
 
 Outputs: `bucket`, `endpoint`, `account_name`, `account_id`, `primary_blob_endpoint`, `primary_access_key`, `container_names`, `resource_group_name`.
