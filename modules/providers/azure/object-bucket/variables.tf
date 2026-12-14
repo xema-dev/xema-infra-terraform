@@ -30,6 +30,24 @@ variable "versioning" {
   default     = false
 }
 
+variable "recovery_window_days" {
+  description = <<-EOT
+    Opt-in recovery window in days: null (default) keeps nothing deleted. When
+    set, a deleted or overwritten object, and a deleted container, can be recovered for this many days
+    and is gone after it, so the number is also the erasure delay of an erased
+    person's file. Whole number, 1-365. Azure soft delete; refused together with versioning = true,
+    because blob versioning keeps earlier versions with no end.
+    It does not protect against losing the account itself.
+  EOT
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.recovery_window_days == null || (try(var.recovery_window_days == floor(var.recovery_window_days), false) && try(var.recovery_window_days >= 1 && var.recovery_window_days <= 365, false))
+    error_message = "recovery_window_days must be null or a whole number of days from 1 to 365."
+  }
+}
+
 variable "containers" {
   description = "Blob containers to pre-create. Optional: the platform's blob-storage module ensures its own \"<prefix>-<logical>\" containers at boot, so list containers here only when the runtime identity may not create them."
   type        = set(string)

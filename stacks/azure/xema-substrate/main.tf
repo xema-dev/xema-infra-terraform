@@ -284,13 +284,14 @@ module "blob" {
   source = "../../../modules/providers/azure/object-bucket"
   count  = var.enable_object_storage ? 1 : 0
 
-  name        = local.blob_account_name
-  region      = var.region
-  acl         = "private"
-  versioning  = var.blob_versioning
-  cors_rules  = var.blob_cors_rules
-  replication = var.azure_sizing.blob_replication
-  containers  = local.blob_containers
+  name                 = local.blob_account_name
+  region               = var.region
+  acl                  = "private"
+  versioning           = var.blob_versioning
+  recovery_window_days = var.blob_recovery_window_days
+  cors_rules           = var.blob_cors_rules
+  replication          = var.azure_sizing.blob_replication
+  containers           = local.blob_containers
 
   # service_endpoint mode keeps the public endpoint ON (service endpoints need
   # it) and closes it with the network rules: deny, admit only the subnets.

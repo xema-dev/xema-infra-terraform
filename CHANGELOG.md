@@ -4,6 +4,10 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.33.0 — deleted files in object storage can be recovered for a set number of days
+
+No consumer change (minor): off by default; an existing account or bucket is updated in place when set, nothing is recreated. **Why:** nothing deleted from a deployment's object storage could be recovered, and an erased person's file needs a known end. **Now:** both `object-bucket` modules take `recovery_window_days` (whole number 1-365, default `null`). Azure sets blob and container soft delete; DigitalOcean enables versioning and expires noncurrent versions. The number is the recovery window and the erasure delay. On Azure it is refused with `versioning = true` (versions have no end). The Azure stack takes it for the platform account as `blob_recovery_window_days`, and extension `object_buckets` claims take `recovery_window_days`. It does not protect against losing the account or bucket: keep a copy elsewhere. **Adopt:** nothing; set the input to turn it on.
+
 ## v0.32.1 — the management runner's test carries no personal data
 
 No consumer change (patch). `providers/azure/management-runner`'s maintenance-window test used a real SSH public key

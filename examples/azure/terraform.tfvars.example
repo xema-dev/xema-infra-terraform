@@ -28,6 +28,7 @@ tags = {
 # only when Azure reports the derived name as already in use.
 # operator_vault_name = "acme-dev-kv-7f3a"   # 3-24 letters/digits/single hyphens, starts with a letter
 # storage_account_name = "acmedevblob7f3a"    # 3-24 lowercase letters/digits
+# blob_recovery_window_days = 30              # deleted/overwritten blobs recoverable this long, then gone (also the erasure delay)
 # postgres_server_name = "acme-dev-pg-7f3a"   # 3-63 lowercase letters/digits/hyphens
 # redis_cache_name     = "acme-dev-redis-7f3a"
 

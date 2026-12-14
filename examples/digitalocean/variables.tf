@@ -259,6 +259,8 @@ variable "extensions" {
       name       = string
       acl        = optional(string, "private")
       versioning = optional(bool, false)
+      # Days a deleted or overwritten object can be recovered; also the erasure delay. null = off.
+      recovery_window_days = optional(number)
       cors_rules = optional(list(object({
         allowed_origins = list(string)
         allowed_methods = list(string)

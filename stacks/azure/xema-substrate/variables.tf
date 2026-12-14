@@ -892,6 +892,12 @@ variable "blob_versioning" {
   default     = false
 }
 
+variable "blob_recovery_window_days" {
+  description = "Days a deleted or overwritten blob and a deleted container can be recovered on the platform storage account (soft delete); gone after it, so also the erasure delay. Whole number 1-365; null (default) keeps nothing deleted. Refused together with blob_versioning = true. Does not protect against losing the account itself."
+  type        = number
+  default     = null
+}
+
 variable "blob_cors_rules" {
   description = "Browser CORS rules on the platform storage account (see modules/providers/azure/object-bucket cors_rules; allowed_headers and exposed_headers must be non-empty on Azure). Default [] sets none."
   type = list(object({
@@ -1176,7 +1182,7 @@ variable "extensions" {
     need a cloud resource of their own — keyed by a stable extension id the
     consumer chooses. Each value carries any subset of a CLOSED set of three
     claim kinds:
-      - object_buckets   : map(stable id => { name, acl?, versioning?, cors_rules? })  (name = a storage account name)
+      - object_buckets   : map(stable id => { name, acl?, versioning?, recovery_window_days?, cors_rules? })  (name = a storage account name)
       - managed_databases: map(stable id => { database, owner? })  (on the resolved server)
       - dns_records      : map(stable id => { name, type?, value, ttl? })  (requires enable_dns)
     Declare an extension here only when it needs a DEDICATED out-of-cluster
@@ -1189,6 +1195,8 @@ variable "extensions" {
       name       = string
       acl        = optional(string, "private")
       versioning = optional(bool, false)
+      # Days a deleted or overwritten object can be recovered; also the erasure delay. null = off.
+      recovery_window_days = optional(number)
       cors_rules = optional(list(object({
         allowed_origins = list(string)
         allowed_methods = list(string)

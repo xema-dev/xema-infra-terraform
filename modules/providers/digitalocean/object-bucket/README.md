@@ -24,6 +24,22 @@ module "bucket" {
 | `region` | yes | DO Spaces region slug. |
 | `acl` | no | Canned ACL: one of "private" or "public-read". |
 | `versioning` | no | Enable object versioning on the bucket. |
+| `recovery_window_days` | no | Opt-in, 1-365 (`null` = off): enables versioning and expires noncurrent versions after that many days, so deleted or overwritten objects are recoverable that long, then gone (the erasure delay). See "Recovery window". |
 | `cors_rules` | no | Browser CORS rules for presigned PUT/GET, a list of `{ allowed_origins, allowed_methods, allowed_headers, exposed_headers, max_age }`; `[]` (default) creates no `digitalocean_spaces_bucket_cors_configuration`. Origins are `"*"` or `scheme://host[:port]` (no path); methods are upper-case, one of GET PUT DELETE POST HEAD. `max_age` 0 leaves the preflight cache unset. |
+
+## Recovery window
+
+`recovery_window_days` (default `null`, off) turns versioning on and adds a lifecycle rule that expires noncurrent versions after that many days (1-365). A deleted or overwritten object can be restored until then and is gone after it. **The number is also the erasure delay**: an erased person's file is gone for good at the latest after it. `versioning = true` without the window keeps versions with no end, as before. An existing bucket is updated in place (only `region` forces a new bucket in the provider's `digitalocean_spaces_bucket`).
+
+```sh
+# list the versions of one key, then restore an earlier one by copying it over the key
+aws s3api list-object-versions --endpoint-url https://<region>.digitaloceanspaces.com --bucket <name> --prefix <key>
+aws s3api copy-object --endpoint-url https://<region>.digitaloceanspaces.com --bucket <name> --key <key> \
+  --copy-source "<name>/<key>?versionId=<id>"
+# a deleted object: remove its delete marker, the previous version is current again
+aws s3api delete-object --endpoint-url https://<region>.digitaloceanspaces.com --bucket <name> --key <key> --version-id <delete-marker-id>
+```
+
+Spaces has no soft delete for a whole bucket: **a deleted bucket cannot be recovered**, and losing the bucket or the account loses everything. Keep a copy elsewhere.
 
 Outputs: `bucket`, `endpoint`.

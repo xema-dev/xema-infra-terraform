@@ -23,6 +23,25 @@ variable "acl" {
   }
 }
 
+variable "recovery_window_days" {
+  description = <<-EOT
+    Opt-in recovery window in days: null (default) keeps nothing deleted. When
+    set, a deleted or overwritten object can be recovered for this many days
+    and is gone after it, so the number is also the erasure delay of an erased
+    person's file. Whole number, 1-365. Spaces has no soft delete: setting it turns versioning on and expires
+    noncurrent versions after this many days. Deleting the whole bucket is not
+    recoverable.
+    It does not protect against losing the bucket itself.
+  EOT
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.recovery_window_days == null || (try(var.recovery_window_days == floor(var.recovery_window_days), false) && try(var.recovery_window_days >= 1 && var.recovery_window_days <= 365, false))
+    error_message = "recovery_window_days must be null or a whole number of days from 1 to 365."
+  }
+}
+
 variable "versioning" {
   description = "Enable object versioning on the bucket."
   type        = bool
