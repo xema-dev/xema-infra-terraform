@@ -47,6 +47,9 @@ module "substrate" {
   enable_secrets_backend     = var.enable_secrets_backend
   enable_cache               = var.enable_cache
   enable_rwx_storage         = var.enable_rwx_storage
+  rwx_recovery_window_days   = var.rwx_recovery_window_days
+  rwx_snapshot_every_hours   = var.rwx_snapshot_every_hours
+  rwx_snapshot_namespaces    = var.rwx_snapshot_namespaces
   enable_workload_namespaces = var.enable_workload_namespaces
   enable_gateway_tls         = var.enable_gateway_tls
   enable_identity_realm      = var.enable_identity_realm

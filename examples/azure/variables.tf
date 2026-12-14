@@ -112,6 +112,24 @@ variable "enable_rwx_storage" {
   default     = true
 }
 
+variable "rwx_recovery_window_days" {
+  description = "Days snapshots of the shared-storage claims are kept; gone after it, so also the erasure delay. 1-190; null takes none. Needs rwx_snapshot_namespaces."
+  type        = number
+  default     = null
+}
+
+variable "rwx_snapshot_every_hours" {
+  description = "Hours between snapshots when rwx_recovery_window_days is set (1, 2, 3, 4, 6, 8, 12 or 24)."
+  type        = number
+  default     = 24
+}
+
+variable "rwx_snapshot_namespaces" {
+  description = "Namespaces whose shared-storage claims are snapshotted; each must be in workload_namespaces."
+  type        = list(string)
+  default     = []
+}
+
 variable "enable_workload_namespaces" {
   description = "Ensure the workload_namespaces roster exists."
   type        = bool

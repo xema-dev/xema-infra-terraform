@@ -302,6 +302,12 @@ variable "rwx_allow_volume_expansion" {
   default     = true
 }
 
+variable "rwx_recovery_window_days" {
+  description = "Scheduled snapshots of the RWX claims are not available on DigitalOcean: setting this to anything but null is refused at plan, naming why. It exists so the same tfvars key is understood on every cloud and a deployment can never believe it is protected here."
+  type        = number
+  default     = null
+}
+
 # ---------------------------------------------------------------------------
 # Workload namespaces (modules/cluster-addons/workload-namespaces)
 # ---------------------------------------------------------------------------

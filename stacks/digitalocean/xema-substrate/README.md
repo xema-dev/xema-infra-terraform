@@ -70,6 +70,7 @@ The `substrate` output is a non-secret map with the same keys as the Azure stack
 | `rwx_manage_provisioner_chart` | no | Install/manage the NFS provisioner Helm release. |
 | `rwx_storage_provisioner` | no | The provisioner field on the RWX StorageClass (must match the installed provisioner). |
 | `rwx_allow_volume_expansion` | no | Whether PVCs bound to the RWX StorageClass may be expanded (match the live class when importing). |
+| `rwx_recovery_window_days` | no | Must stay `null`: scheduled snapshots of the shared storage exist on Azure only, and any other value is refused at plan. |
 | `workload_namespaces` | yes | The roster of namespaces to ensure exist on the (created or consumed) cluster, by full name. |
 | `workload_namespace_labels` | no | Optional per-namespace labels, keyed by namespace name. |
 | `realm_name` | no | The single Keycloak realm this stack owns (e.g, "acme-prod"). |

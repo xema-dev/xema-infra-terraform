@@ -1,0 +1,8 @@
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: {{ .Values.snapshotClass.name | quote }}
+driver: {{ .Values.snapshotClass.driver | quote }}
+# Delete: expiring a VolumeSnapshot removes the snapshot in the storage account. Retain would keep it
+# for ever, past the recovery window.
+deletionPolicy: Delete

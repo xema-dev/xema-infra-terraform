@@ -141,6 +141,16 @@ output "storage_class_name" {
   value       = one(module.rwx_storage[*].storage_class_name)
 }
 
+output "rwx_recovery_window_days" {
+  description = "Days snapshots of the RWX claims are kept, which is also the erasure delay; null when none are taken."
+  value       = one(module.rwx_storage[*].recovery_window_days)
+}
+
+output "rwx_snapshot_age_command" {
+  description = "Read-only kubectl and jq command: per RWX claim, the age in hours of the newest ready snapshot and of the oldest one, \"missing\" when a claim has none; non-zero exit when no claim matches. Null when no snapshots are scheduled. Nobody is alerted unless the deployment schedules it."
+  value       = one(module.rwx_storage[*].snapshot_age_command)
+}
+
 # The two in-cluster resource names a consumer's manifests reference. Read from
 # the addon's outputs — never from the input — so they are null exactly when
 # the resource does not exist (gateway disabled; or, for the store, the secrets

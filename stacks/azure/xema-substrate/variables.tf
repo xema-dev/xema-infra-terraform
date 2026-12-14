@@ -1097,6 +1097,62 @@ variable "rwx_allow_volume_expansion" {
   default     = true
 }
 
+variable "rwx_recovery_window_days" {
+  description = <<-EOT
+    Days a snapshot of the shared-storage (RWX) claims is kept; null (the default) takes none. Whole number, 1 to 190.
+    It is also the erasure delay: a file deleted from the live share is gone from every snapshot at the latest after
+    this many days (a whole share deleted is the one exception, see the rwx-storage README). Needs enable_rwx_storage
+    and rwx_snapshot_namespaces. The snapshots are in the same storage account: they cover a deleted or damaged file, not
+    losing the account or region.
+  EOT
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.rwx_recovery_window_days == null ? true : (floor(var.rwx_recovery_window_days) == var.rwx_recovery_window_days && var.rwx_recovery_window_days >= 1 && var.rwx_recovery_window_days <= 190)
+    error_message = "rwx_recovery_window_days must be null (off) or a whole number of days from 1 to 190."
+  }
+}
+
+variable "rwx_snapshot_every_hours" {
+  description = "Hours between snapshots when rwx_recovery_window_days is set: one of 1, 2, 3, 4, 6, 8, 12, 24. The window in days * 24 / this must not exceed 190 (Azure keeps at most 200 snapshots per share)."
+  type        = number
+  default     = 24
+
+  validation {
+    condition     = contains([1, 2, 3, 4, 6, 8, 12, 24], var.rwx_snapshot_every_hours)
+    error_message = "rwx_snapshot_every_hours must be one of 1, 2, 3, 4, 6, 8, 12, 24."
+  }
+}
+
+variable "rwx_snapshot_namespaces" {
+  description = "Namespaces whose RWX claims are snapshotted (one schedule each). Required when rwx_recovery_window_days is set; each must be in workload_namespaces when this stack creates them. Claims elsewhere are not protected."
+  type        = list(string)
+  default     = []
+}
+
+variable "snapscheduler_chart_repository" {
+  description = "Helm repository of the snapscheduler chart (HTTPS or oci://), used only when rwx_recovery_window_days is set. Null keeps upstream (https://backube.github.io/helm-charts/). Set to the in-network registry when the cluster cannot reach the internet; the copy must be unmodified."
+  type        = string
+  default     = null
+}
+
+variable "snapscheduler_chart_version" {
+  description = "Pinned snapscheduler chart version. Null keeps the module default (3.5.0)."
+  type        = string
+  default     = null
+}
+
+variable "snapscheduler_images" {
+  description = "Image overrides for snapscheduler, keyed by component (controller, rbac_proxy); each entry is { repository, tag, digest } and the digest (sha256:<64 hex>) is required, validated by the module. Empty keeps the chart's images."
+  type = map(object({
+    repository = string
+    tag        = string
+    digest     = string
+  }))
+  default = {}
+}
+
 # ---------------------------------------------------------------------------
 # Workload namespaces (modules/cluster-addons/workload-namespaces)
 # ---------------------------------------------------------------------------

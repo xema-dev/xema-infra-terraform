@@ -579,7 +579,10 @@ These work against any conformant Kubernetes cluster / Keycloak and are reused b
 every cloud's stack:
 
 - **`cluster-addons/rwx-storage`** — a ReadWriteMany `StorageClass` backed by an
-  NFS provisioner, installed via the `helm` + `kubernetes` providers.
+  NFS provisioner, installed via the `helm` + `kubernetes` providers. With
+  `recovery_window_days` set (Azure Files only, off by default) it also installs
+  snapscheduler and schedules CSI snapshots of the claims; outputs
+  `recovery_window_days`, `snapshot_class_name` and `snapshot_age_command`.
 - **`cluster-addons/workload-namespaces`** — a roster of namespaces that must
   exist before anything applies workloads. The roster is a required input; the
   module knows nothing about who lives in a namespace.
@@ -657,6 +660,8 @@ that cloud; a consumer branches on `null`, never on which cloud it is on.
 | `cluster_resource_group_name` | `string` | the cluster's resource group | created/derived | `null` |
 | `oidc_issuer_url` | `string` | the cluster's OIDC issuer for federated identities (`""` when no cluster facts were needed) | cluster | `null` |
 | `storage_class_name` | `string` | the ReadWriteMany StorageClass | rwx addon | rwx addon |
+| `rwx_recovery_window_days` | `number` | days RWX snapshots are kept (also the erasure delay); `null` when none are scheduled | rwx addon | not offered (input refused) |
+| `rwx_snapshot_age_command` | `string` | read-only `kubectl` + `jq` command: per RWX claim, age in hours of the newest ready snapshot and of the oldest, `"missing"` for none; `null` when none are scheduled | rwx addon | not offered |
 | `namespaces` | `set(string)` | the roster ensured on the cluster — exactly `workload_namespaces`; carries NO roles, which namespace plays which part is the consumer's own knowledge | namespaces addon | namespaces addon |
 | `postgres_host` / `postgres_port` | `string` / `number` | the created server | managed postgres | managed postgres |
 | `postgres_app_role` | `string` | the application role the stack created | managed postgres | `null` (roles are a flat input, `postgres_roles`) |

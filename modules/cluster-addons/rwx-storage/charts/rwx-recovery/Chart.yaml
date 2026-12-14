@@ -1,0 +1,5 @@
+apiVersion: v2
+name: rwx-recovery
+description: The VolumeSnapshotClass and one SnapshotSchedule per namespace rendered from values by cluster-addons/rwx-storage. Not published; installed from the module directory.
+type: application
+version: 0.1.0

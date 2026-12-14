@@ -1,0 +1,11 @@
+# Every value is set by cluster-addons/rwx-storage from its Terraform inputs.
+# These defaults exist only so `helm lint` renders the shape; the module always overrides them.
+snapshotClass:
+  name: xema-rwx-recovery
+  driver: file.csi.azure.com
+schedule:
+  name: recovery
+  cron: "17 2 * * *"
+  expires: 335h
+  namespaces: []
+  claimLabels: {}
