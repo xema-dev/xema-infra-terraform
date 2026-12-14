@@ -4,9 +4,21 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
-## v0.33.0 — deleted files in object storage can be recovered for a set number of days
+## v0.35.0 — deleted files in object storage can be recovered for a set number of days
 
 No consumer change (minor): off by default; an existing account or bucket is updated in place when set, nothing is recreated. **Why:** nothing deleted from a deployment's object storage could be recovered, and an erased person's file needs a known end. **Now:** both `object-bucket` modules take `recovery_window_days` (whole number 1-365, default `null`). Azure sets blob and container soft delete; DigitalOcean enables versioning and expires noncurrent versions. The number is the recovery window and the erasure delay. On Azure it is refused with `versioning = true` (versions have no end). The Azure stack takes it for the platform account as `blob_recovery_window_days`, and extension `object_buckets` claims take `recovery_window_days`. It does not protect against losing the account or bucket: keep a copy elsewhere. **Adopt:** nothing; set the input to turn it on.
+
+## v0.34.0 — the Azure stack refuses a Postgres `max_connections` below what the deployment needs
+
+Consumer change only if you want the check; a plan may now be refused. **Why:** a created server whose `max_connections` is lower than the deployment's connection demand fails at run time, not at plan. **Now:** `stacks/azure/xema-substrate` takes `postgres_required_connections` (default `null`, checks nothing; the value comes from the deploy tool's `postgres-tfvars` command). When it is set, managed Postgres is enabled and `postgres_parameters` sets a numeric `max_connections` below it, the plan is refused with both numbers; the stack knows no SKU default, so an unset `max_connections` is never refused. The release also adds `cluster_auto_scaler_profile` (default `null`, no plan difference) and sizing guidance in the stack README. **Adopt:** nothing; to check, pass `postgres_required_connections`, and raise `max_connections` or the SKU if the plan refuses.
+
+## v0.33.1 — the tenant role keeps the memberships it gains at run time
+
+A consumer may see a plan difference once. **Why:** `postgres-tenancy` roles are granted the per-database roles by org-database-pool at run time; the provider reads them back, and a later plan revoked them (error 2BP01 while objects depend on them). **Now:** `postgresql_role.this` ignores `roles` after create, so a plan never revokes those memberships; password and `connection_limit` stay managed. **Adopt:** nothing. A plan on an existing root may show the state update once as the lifecycle takes effect; it changes no membership.
+
+## v0.33.0 — the pool administrator keeps the memberships it gains at run time
+
+A consumer using `scoped_pool_admin` may see plan differences. **Why:** PostgreSQL 16 gives the pool admin ADMIN membership of every role the pool creates, and any update of the provider's role resource revoked them all. **Now:** `postgres-tenancy` creates the pool admin once and ignores `roles`, `password` and `connection_limit` afterwards, so it never updates; it grants it no role and a check warns if it holds `pg_signal_backend`. A new `psql` step sets the password (read from its environment, never argv) and the connection limit in one transaction, and is replaced when the password or the limit changes. **Adopt:** nothing to change. `psql` must still be on the PATH of the apply host; expect the fence step to be replaced once on the first apply.
 
 ## v0.32.1 — the management runner's test carries no personal data
 
