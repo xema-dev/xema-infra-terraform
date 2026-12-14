@@ -40,6 +40,14 @@ aws s3api copy-object --endpoint-url https://<region>.digitaloceanspaces.com --b
 aws s3api delete-object --endpoint-url https://<region>.digitaloceanspaces.com --bucket <name> --key <key> --version-id <delete-marker-id>
 ```
 
+Unsetting the window (back to `null`) removes the expiry rule and only suspends versioning (a Spaces bucket can never return to unversioned), so noncurrent versions that have not yet expired then stay with no end. Wait out the window before unsetting it, or delete them:
+
+```sh
+aws s3api list-object-versions --endpoint-url https://<region>.digitaloceanspaces.com --bucket <name> \
+  --query 'Versions[?IsLatest==`false`].[Key,VersionId]' --output text
+aws s3api delete-object --endpoint-url https://<region>.digitaloceanspaces.com --bucket <name> --key <key> --version-id <id>
+```
+
 Spaces has no soft delete for a whole bucket: **a deleted bucket cannot be recovered**, and losing the bucket or the account loses everything. Keep a copy elsewhere.
 
 Outputs: `bucket`, `endpoint`.
