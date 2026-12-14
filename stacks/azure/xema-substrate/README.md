@@ -63,6 +63,8 @@ Main inputs. All are in [`variables.tf`](variables.tf).
 | `network` | when the stack creates anything in the VNet | the foundation's `network` output |
 | `platform_databases` | yes | unprefixed logical database names; each becomes `<deployment_name as _>_<name>` |
 | `workload_namespaces` | yes | full namespace names (DNS-1123) |
+| `rwx_recovery_window_days`, `rwx_snapshot_every_hours`, `rwx_snapshot_namespaces` | no (off) | scheduled snapshots of the shared-storage (RWX) claims, kept for the days given, which is also the erasure delay; refused unless `enable_rwx_storage` and every namespace is in `workload_namespaces`. Read the [`rwx-storage` README](../../../modules/cluster-addons/rwx-storage/README.md) for what it does and does not recover. Output `rwx_snapshot_age_command` is the read-only check to schedule |
+| `snapscheduler_chart_repository`, `snapscheduler_chart_version`, `snapscheduler_images` | no | where the snapshot operator (snapscheduler 3.5.0, upstream and unmodified, AGPL-3.0) comes from; same shape as `external_secrets_*`, an image override needs a digest |
 | `enable_cluster`, `enable_managed_postgres`, `enable_dns`, `enable_object_storage`, `enable_secrets_backend`, `enable_rwx_storage`, `enable_workload_namespaces`, `enable_gateway_tls`, `enable_identity_realm` | no (default `true`) | gate each area; a disabled area is consumed, never destroyed |
 | `enable_cache`, `enable_container_registry`, `enable_deployer_identity` | no (default `false`) | optional areas |
 | `cluster_name`, `cluster_resource_group_name` | consume mode | the existing cluster to read |

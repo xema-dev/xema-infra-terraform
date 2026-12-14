@@ -1,0 +1,17 @@
+{{- range (required "schedule.namespaces is required" .Values.schedule.namespaces) }}
+---
+apiVersion: snapscheduler.backube/v1
+kind: SnapshotSchedule
+metadata:
+  name: {{ $.Values.schedule.name | quote }}
+  namespace: {{ . | quote }}
+spec:
+  claimSelector:
+    matchLabels:
+      {{- toYaml (required "schedule.claimLabels is required" $.Values.schedule.claimLabels) | nindent 6 }}
+  schedule: {{ $.Values.schedule.cron | quote }}
+  retention:
+    expires: {{ $.Values.schedule.expires | quote }}
+  snapshotTemplate:
+    snapshotClassName: {{ $.Values.snapshotClass.name | quote }}
+{{- end }}

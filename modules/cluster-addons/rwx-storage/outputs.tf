@@ -12,3 +12,18 @@ output "namespace" {
   description = "Namespace the NFS provisioner release is installed into; null when manage_provisioner_chart = false."
   value       = one(helm_release.this[*].namespace)
 }
+
+output "recovery_window_days" {
+  description = "Days snapshots are kept, which is also the erasure delay; null when no recovery window is set."
+  value       = var.recovery_window_days
+}
+
+output "snapshot_class_name" {
+  description = "Name of the VolumeSnapshotClass (deletionPolicy Delete) the schedules use; null when no recovery window is set."
+  value       = local.recovery_enabled ? local.recovery_snapshot_class : null
+}
+
+output "snapshot_age_command" {
+  description = "A read-only kubectl and jq command. It prints, per claim, newest_ready_hours (age of the newest ready snapshot) and oldest_hours (age of the oldest snapshot), each \"missing\" when the claim has no snapshot. It exits non-zero when no claim matches or kubectl fails. Null when no recovery window is set. Nobody is alerted unless the deployment schedules it."
+  value       = local.recovery_age_command
+}

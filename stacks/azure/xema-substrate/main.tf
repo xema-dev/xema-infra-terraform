@@ -41,6 +41,14 @@ resource "terraform_data" "input_guards" {
       error_message = "key_vault_secrets has a key named \"${var.postgres_admin_password_secret_name}\", which is postgres_admin_password_secret_name — the secret this stack writes the created server's admin password to. Rename one of them."
     }
     precondition {
+      condition     = var.rwx_recovery_window_days == null || var.enable_rwx_storage
+      error_message = "rwx_recovery_window_days is set but enable_rwx_storage = false: this stack does not manage the StorageClass, so it cannot schedule snapshots of its claims. Enable it, or leave rwx_recovery_window_days null."
+    }
+    precondition {
+      condition     = var.rwx_recovery_window_days == null || !var.enable_workload_namespaces || alltrue([for ns in var.rwx_snapshot_namespaces : contains(var.workload_namespaces, ns)])
+      error_message = "rwx_snapshot_namespaces has a namespace that is not in workload_namespaces, which this stack creates: ${jsonencode([for ns in var.rwx_snapshot_namespaces : ns if !contains(var.workload_namespaces, ns)])}. Snapshotting a namespace that does not exist fails at apply."
+    }
+    precondition {
       condition     = !var.enable_deployer_identity || var.deployer_namespace != ""
       error_message = "enable_deployer_identity = true requires deployer_namespace: the namespace a deployment declares is a fact about the deployment, and the substrate refuses to invent one from deployment_name or from a directory."
     }
@@ -478,6 +486,17 @@ module "rwx_storage" {
   storage_class_parameters  = var.rwx_storage_class_parameters
   is_default_class          = var.rwx_is_default_class
   allow_volume_expansion    = var.rwx_allow_volume_expansion
+
+  # Scheduled snapshots: off unless rwx_recovery_window_days is set. The snapshot label is the one
+  # the claims carry from the storage driver; the namespaces must exist before the schedules.
+  recovery_window_days           = var.rwx_recovery_window_days
+  snapshot_every_hours           = var.rwx_snapshot_every_hours
+  snapshot_namespaces            = var.rwx_snapshot_namespaces
+  snapshot_claim_labels          = { "xema.io/driver" = "azure_files" }
+  namespaces_ready               = one(module.workload_namespaces[*].namespaces)
+  snapscheduler_chart_repository = var.snapscheduler_chart_repository
+  snapscheduler_chart_version    = var.snapscheduler_chart_version
+  snapscheduler_images           = var.snapscheduler_images
 }
 
 # Pods resolve through the node's resolvers; on a VNet with custom DNS those

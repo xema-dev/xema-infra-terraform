@@ -95,6 +95,10 @@ resource "terraform_data" "input_guards" {
       condition     = !var.enable_deployer_identity || var.deployer_namespace != ""
       error_message = "enable_deployer_identity = true requires deployer_namespace: the namespace a deployment declares is a fact about the deployment, and the substrate refuses to invent one from deployment_name or from a directory."
     }
+    precondition {
+      condition     = var.rwx_recovery_window_days == null
+      error_message = "rwx_recovery_window_days is not available on DigitalOcean: the default RWX provisioner (openebs.io/nfsrwx) keeps each share on its own block volume whose snapshots are only crash-consistent and limited to 25, and no restore of a share has been proved here. Snapshots are scheduled on Azure Files only. Leave rwx_recovery_window_days null; the deployment has no scheduled recovery of its shared storage on this cloud."
+    }
   }
 }
 
