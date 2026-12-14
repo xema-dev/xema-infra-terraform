@@ -56,6 +56,14 @@ az storage container list --account-name <name> --include-deleted --auth-mode lo
 az storage container restore --account-name <name> --name <c> --deleted-version <version> --auth-mode login
 ```
 
+**An account that ever ran with `versioning = true` keeps its old versions.** Switching versioning off (or never setting it here) does not delete the versions already stored, and soft delete does not end them: they stay with no end, so the erasure delay does not hold for them. Per Microsoft's documentation, after versioning is disabled the versions can still be listed, read and deleted by version id, and deleting a previous version only soft-deletes it, so it is permanently gone after the delete plus this window. Before relying on the number, list and delete them:
+
+```sh
+az storage blob list --account-name <name> --container-name <c> --include v --auth-mode login \
+  --query "[?versionId!=null && isCurrentVersion!=true].[name,versionId]" -o tsv
+az storage blob delete --account-name <name> --container-name <c> --name <blob> --version-id <versionId> --auth-mode login
+```
+
 It does **not** protect against losing the storage account itself: keep a copy elsewhere.
 
 Outputs: `bucket`, `endpoint`, `account_name`, `account_id`, `primary_blob_endpoint`, `primary_access_key`, `container_names`, `resource_group_name`.

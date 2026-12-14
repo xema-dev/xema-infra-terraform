@@ -455,6 +455,11 @@ A single object-storage bucket (for application/extension use, not Terraform sta
 
 ---
 
+**DigitalOcean specifics** (`providers/digitalocean/object-bucket`): Spaces has no soft delete, so
+`recovery_window_days` enables versioning and expires noncurrent versions after that many days (restore
+with `aws s3api list-object-versions` and `copy-object --copy-source "<bucket>/<key>?versionId=<id>"`;
+a deleted key by removing its delete marker). A deleted bucket is not recoverable.
+
 ## `state-bucket` (bootstrap-only)
 
 A bucket dedicated to holding Terraform state for a deployment. Created **once**
@@ -462,11 +467,6 @@ during bootstrap, typically with local state, then the backend points at it. Kep
 separate from `object-bucket` because its lifecycle and access policy differ (it
 holds state, must be private + versioned + locked). See
 [CONVENTIONS.md § State & secrets](CONVENTIONS.md).
-
-**DigitalOcean specifics** (`providers/digitalocean/object-bucket`): Spaces has no soft delete, so
-`recovery_window_days` enables versioning and expires noncurrent versions after that many days (restore
-with `aws s3api list-object-versions` and `copy-object --copy-source "<bucket>/<key>?versionId=<id>"`;
-a deleted key by removing its delete marker). A deleted bucket is not recoverable.
 
 **Azure specifics** (`providers/azure/state-bucket`): a storage account plus one
 private, versioned **container** (default `tfstate`); `backend_config_hint`
