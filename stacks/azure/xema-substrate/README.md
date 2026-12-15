@@ -46,7 +46,7 @@ For `deployment_name = "acme-dev"` (3-20 characters, lowercase, single hyphens):
 | storage account | `acmedevblob` (hyphens removed) |
 | Keycloak realm, blob container prefix | `acme-dev` |
 | databases | `acme_dev_<name>` for each name in `platform_databases` |
-| roles | `acme_dev` (app), `acme_dev_provisioner` (CREATEDB; omitted with `postgres_provisioner_role = "disabled"`) |
+| roles | `acme_dev` (app), `acme_dev_provisioner` (CREATEDB; omitted with `postgres_provisioner_role = "disabled"`), `acme_dev_org_provisioner` (LOGIN CREATEDB CREATEROLE; only with `postgres_org_provisioner_role = "enabled"`, its password in `postgres_role_passwords`, for the deploy-secrets group `postgres-org-provisioner` key `password`) |
 | namespaces | not derived; `workload_namespaces` is passed by full name |
 
 `environment` (`dev` or `prod`) decides irreversible settings, such as the backup retention window. Four names are unique across all Azure tenants and can be overridden when taken: `operator_vault_name`, `storage_account_name`, `postgres_server_name`, `redis_cache_name` (and `secret_store_boundaries.<b>.vault_name` for boundary vaults).

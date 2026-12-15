@@ -116,3 +116,26 @@ run "installation_without_a_marker_is_refused" {
 
   expect_failures = [terraform_data.ownership_contract]
 }
+
+run "an_org_provisioner_is_a_role_with_createdb_createrole_a_password_and_the_marker" {
+  command = plan
+
+  variables {
+    roles          = ["acme_dev", "acme_dev_org_provisioner"]
+    connect_grants = { acme_dev = ["acme_dev_app"], acme_dev_org_provisioner = ["acme_dev_app"] }
+    role_options   = { acme_dev_org_provisioner = { create_database = true, create_role = true, connection_limit = 7 } }
+  }
+
+  assert {
+    condition = (
+      postgresql_role.this["acme_dev_org_provisioner"].login
+      && postgresql_role.this["acme_dev_org_provisioner"].create_database
+      && postgresql_role.this["acme_dev_org_provisioner"].create_role
+      && postgresql_role.this["acme_dev_org_provisioner"].connection_limit == 7
+      && !postgresql_role.this["acme_dev"].create_role
+      && length(random_password.role) == 2
+      && terraform_data.role_marker["acme_dev_org_provisioner"].input.sql == "COMMENT ON ROLE \"acme_dev_org_provisioner\" IS 'xema-deploy:managed deployment=acme-dev'"
+    )
+    error_message = "the org provisioner must be LOGIN CREATEDB CREATEROLE with its own generated password and the ownership comment; the app role must not get CREATEROLE."
+  }
+}

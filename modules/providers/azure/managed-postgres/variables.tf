@@ -161,9 +161,10 @@ variable "roles" {
 }
 
 variable "role_options" {
-  description = "Optional per-role settings keyed by role name: create_database (CREATEDB), connection_limit (-1 = unlimited). A role absent from this map gets the defaults."
+  description = "Optional per-role settings keyed by role name: create_database (CREATEDB), create_role (CREATEROLE), connection_limit (-1 = unlimited). A role absent from this map gets the defaults."
   type = map(object({
     create_database  = optional(bool, false)
+    create_role      = optional(bool, false)
     connection_limit = optional(number, -1)
   }))
   default = {}

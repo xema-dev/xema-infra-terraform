@@ -52,7 +52,7 @@ Role passwords are generated. Read them with `terraform output -json role_passwo
 | `databases` | yes | The databases to ensure, by full name. |
 | `connecting_role` | yes | The role the root's postgresql provider connects as — its `username`. |
 | `roles` | yes | The login roles to ensure, by full name. |
-| `role_options` | no | Optional per-role settings keyed by role name: create_database (CREATEDB), connection_limit (-1 = unlimited). |
+| `role_options` | no | Optional per-role settings keyed by role name: create_database (CREATEDB), create_role (CREATEROLE), connection_limit (-1 = unlimited). |
 | `connect_grants` | no | Which roles may reach which databases, as `role => set(database)`. |
 | `database_owners` | no | The role that OWNS each database, as `database => role`. |
 | `extensions` | no | The PostgreSQL extensions each database must carry, as `database => set(extension)`. |

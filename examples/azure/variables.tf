@@ -527,6 +527,12 @@ variable "postgres_extensions" {
   default     = []
 }
 
+variable "postgres_org_provisioner_role" {
+  description = "\"enabled\" creates `<deployment>_org_provisioner` (LOGIN CREATEDB CREATEROLE), the role of the deployment's secret-inputs.yaml#postgres.orgProvisionerRole; its generated password is in postgres_role_passwords. Default \"disabled\": nothing. See the stack's postgres_org_provisioner_role."
+  type        = string
+  default     = "disabled"
+}
+
 variable "postgres_required_connections" {
   description = "Connections the deployment needs the created Postgres server to allow, from xema-deploy's postgres-tfvars command (see README). Null (default) checks nothing. When set, a plan whose postgres_parameters.max_connections is below it is refused."
   type        = number
