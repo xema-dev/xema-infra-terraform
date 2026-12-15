@@ -56,8 +56,21 @@ locals {
   postgres_provisioner_enabled = var.postgres_provisioner_role == "enabled"
   postgres_app_role            = local.pg
   postgres_provisioner_role    = local.postgres_provisioner_enabled ? "${local.pg}_provisioner" : null
-  postgres_roles               = compact([local.postgres_app_role, local.postgres_provisioner_role])
-  postgres_role_options        = local.postgres_provisioner_enabled ? { (local.postgres_provisioner_role) = { create_database = true } } : {}
+
+  # The org-database-pool's own provisioner (var.postgres_org_provisioner_role =
+  # "enabled"; default "disabled"): `<deployment>_org_provisioner`, LOGIN
+  # CREATEDB CREATEROLE, the role xema-deploy's secret-inputs.yaml#postgres.
+  # orgProvisionerRole names. Its generated password is in postgres_role_passwords.
+  # The connection limit is xema-deploy's ORG_PROVISIONER_CONNECTION_LIMIT
+  # (scripts/lib/postgres-connection-cap.mjs).
+  postgres_org_provisioner_enabled = var.postgres_org_provisioner_role == "enabled"
+  postgres_org_provisioner_role    = local.postgres_org_provisioner_enabled ? "${local.pg}_org_provisioner" : null
+
+  postgres_roles = compact([local.postgres_app_role, local.postgres_provisioner_role, local.postgres_org_provisioner_role])
+  postgres_role_options = merge(
+    local.postgres_provisioner_enabled ? { (local.postgres_provisioner_role) = { create_database = true } } : {},
+    local.postgres_org_provisioner_enabled ? { (local.postgres_org_provisioner_role) = { create_database = true, create_role = true, connection_limit = 7 } } : {},
+  )
   postgres_connect_grants = {
     for r in local.postgres_roles : r => local.postgres_databases
   }

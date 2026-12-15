@@ -783,6 +783,17 @@ variable "postgres_provisioner_role" {
   }
 }
 
+variable "postgres_org_provisioner_role" {
+  description = "Whether to create the org-database-pool's provisioner, `<deployment>_org_provisioner`: LOGIN CREATEDB CREATEROLE NOSUPERUSER, the role the deployment's `secret-inputs.yaml#postgres.orgProvisionerRole` names, carrying the installation's ownership marker. \"disabled\" (default) creates nothing. \"enabled\" creates it with a generated password, listed in `postgres_role_passwords` (route it to the deploy-secrets group `postgres-org-provisioner`, key `password`) and in `postgres_roles`."
+  type        = string
+  default     = "disabled"
+
+  validation {
+    condition     = contains(["enabled", "disabled"], var.postgres_org_provisioner_role)
+    error_message = "postgres_org_provisioner_role must be \"enabled\" or \"disabled\"."
+  }
+}
+
 variable "existing_postgres_server_id" {
   description = "Resource id of an existing Flexible Server to host extension-claimed databases when enable_managed_postgres = false."
   type        = string

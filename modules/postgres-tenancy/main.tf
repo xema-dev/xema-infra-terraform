@@ -103,6 +103,7 @@ resource "postgresql_role" "this" {
   login            = true
   password         = random_password.role[each.value].result
   create_database  = try(var.role_options[each.value].create_database, false)
+  create_role      = try(var.role_options[each.value].create_role, false)
   connection_limit = try(var.role_options[each.value].connection_limit, -1)
 
   # The module creates the role and never manages its memberships:

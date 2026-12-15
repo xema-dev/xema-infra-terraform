@@ -105,6 +105,32 @@ run "managed_postgres_marks_every_role" {
   }
 }
 
+run "org_provisioner_enabled_creates_its_role_marked_and_with_a_password" {
+  command = plan
+
+  variables {
+    postgres_org_provisioner_role = "enabled"
+  }
+
+  assert {
+    condition = (
+      toset(keys(module.postgres[0].role_ownership_markers)) == toset(["acme_dev", "acme_dev_provisioner", "acme_dev_org_provisioner"])
+      && module.postgres[0].role_ownership_markers["acme_dev_org_provisioner"] == "xema-deploy:managed deployment=acme-dev"
+      && contains(keys(nonsensitive(module.postgres[0].role_passwords)), "acme_dev_org_provisioner")
+    )
+    error_message = "enabled, the org provisioner is a marked role with a generated password, beside the app and provisioner roles."
+  }
+}
+
+run "org_provisioner_disabled_creates_nothing" {
+  command = plan
+
+  assert {
+    condition     = !contains(keys(nonsensitive(module.postgres[0].role_passwords)), "acme_dev_org_provisioner")
+    error_message = "by default no org provisioner role or password is created."
+  }
+}
+
 run "consumed_postgres_marks_every_role" {
   command = plan
 
