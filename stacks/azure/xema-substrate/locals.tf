@@ -223,3 +223,19 @@ locals {
     }
   }
 }
+
+locals {
+  # Azure Files NFS adds a Microsoft.Storage service endpoint to the subnets it is given; with no
+  # subnet named it tries every subnet of the vnet (AzureBastionSubnet refuses). Name the node
+  # subnet, from the id of the subnet the cluster uses:
+  # /subscriptions/<s>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<subnet>.
+  # The caller's rwx_storage_class_parameters win, so an override stays possible. StorageClass
+  # parameters are immutable: a change replaces the class (same name; bound claims are unaffected).
+  rwx_node_subnet_parts = var.network == null ? [] : split("/", var.network.aks_subnet_id)
+  rwx_node_subnet_parameters = length(local.rwx_node_subnet_parts) == 11 ? {
+    vnetResourceGroup = local.rwx_node_subnet_parts[4]
+    vnetName          = local.rwx_node_subnet_parts[8]
+    subnetName        = local.rwx_node_subnet_parts[10]
+  } : {}
+  rwx_storage_class_parameters = merge(local.rwx_node_subnet_parameters, var.rwx_storage_class_parameters)
+}

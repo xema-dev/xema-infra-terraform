@@ -149,3 +149,17 @@ run "zero_days_refused" {
 
   expect_failures = [var.rwx_recovery_window_days]
 }
+
+run "storage_class_names_the_node_subnet" {
+  command = plan
+
+  assert {
+    condition = (
+      module.rwx_storage[0].storage_class_parameters["vnetResourceGroup"] == "net-rg" &&
+      module.rwx_storage[0].storage_class_parameters["vnetName"] == "vnet" &&
+      module.rwx_storage[0].storage_class_parameters["subnetName"] == "aks" &&
+      module.rwx_storage[0].storage_class_parameters["protocol"] == "nfs"
+    )
+    error_message = "the StorageClass names the node subnet (vnetResourceGroup, vnetName, subnetName) so no other subnet is touched."
+  }
+}
