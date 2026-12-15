@@ -59,7 +59,7 @@ output "postgres_uri" {
 }
 
 output "postgres_role_passwords" {
-  description = "Generated passwords for the derived roles (app + provisioner), keyed by role — on the created server, or on the consumed one when this stack ensures its tenancy there; null otherwise."
+  description = "Generated passwords for the derived roles (app, provisioner and, when enabled, org provisioner), keyed by role — on the created server, or on the consumed one when this stack ensures its tenancy there; null otherwise."
   value       = var.enable_managed_postgres ? one(module.postgres[*].role_passwords) : one(module.postgres_tenancy[*].role_passwords)
   sensitive   = true
 }
