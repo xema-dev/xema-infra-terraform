@@ -155,7 +155,7 @@ variable "database_owners" {
 }
 
 variable "connect_grants" {
-  description = "Which roles may reach which databases, as `role => set(database)` (modules/postgres-tenancy § connect_grants): CONNECT, TEMPORARY, CREATE on one a role owns (database_owners), CONNECT on any other. A role absent from the map reaches nothing."
+  description = "Which roles may reach which databases, as `role => set(database)` (modules/postgres-tenancy § connect_grants): CONNECT, TEMPORARY, CREATE on one a role owns (database_owners), CONNECT on any other. A role absent from the map reaches nothing: BREAKING since v0.36.0, when every role used to get CONNECT on every database. To keep that, pass `{ for role in var.roles : role => var.databases }` (this module's own `roles` and `databases` values)."
   type        = map(set(string))
   default     = {}
 }
