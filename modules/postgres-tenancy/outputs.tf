@@ -38,3 +38,10 @@ output "pool_admin_role" {
   description = "The scoped plane's pool admin role (`<database>_pool_admin`, xema-deploy's POSTGRES_POOL_ADMIN_USER), or null when scoped_pool_admin is unset."
   value       = one(postgresql_role.pool_admin[*].name)
 }
+
+output "connect_grants" {
+  description = "The databases each role was granted, as `role => set(database)`: the module's `connect_grants`, by what it created."
+  value = {
+    for role in toset([for grant in postgresql_grant.connect : grant.role]) : role => toset([for grant in postgresql_grant.connect : grant.database if grant.role == role])
+  }
+}

@@ -68,3 +68,8 @@ output "private_dns_zone_id" {
   description = "Id of the private DNS zone; null when network_access = \"public\"."
   value       = one(azurerm_private_dns_zone.this[*].id)
 }
+
+output "connect_grants" {
+  description = "The databases each role was granted, as `role => set(database)` (modules/postgres-tenancy)."
+  value       = length(module.tenancy) > 0 ? module.tenancy[0].connect_grants : {}
+}

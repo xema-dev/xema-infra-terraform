@@ -59,6 +59,7 @@ module "postgres" {
 | `administrator_password` | no | Server administrator password, used when generate_administrator_password = false. |
 | `databases` | no | Logical databases to ensure exist on the server. |
 | `database_owners` | no | The role that OWNS each database, as `database => role` (both must be in `databases` / `roles`). |
+| `connect_grants` | no | Which roles may reach which databases, as `role => set(database)`; a role absent reaches nothing. |
 | `roles` | no | Logical login roles to ensure exist on the server, created through the cyrilgdn/postgresql provider (module... |
 | `ownership_marker` | with `roles` or `databases` | `xema-deploy:managed deployment=<installation>`, every role's comment ([`postgres-tenancy`](../../../postgres-tenancy)). `psql` must be on the PATH of the host running the apply. |
 | `role_ownership` | no | `"installation"` (default) or `"unowned"`. `"unowned"` is for roles that belong to no Xema installation: `ownership_marker` must then be null, no role is stamped and no `psql` runs. Unowned roles are never adopted by any installation. |

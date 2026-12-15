@@ -154,8 +154,14 @@ variable "database_owners" {
   default     = {}
 }
 
+variable "connect_grants" {
+  description = "Which roles may reach which databases, as `role => set(database)` (modules/postgres-tenancy § connect_grants): CONNECT, TEMPORARY, CREATE on one a role owns (database_owners), CONNECT on any other. A role absent from the map reaches nothing."
+  type        = map(set(string))
+  default     = {}
+}
+
 variable "roles" {
-  description = "Logical login roles to ensure exist on the server, created through the cyrilgdn/postgresql provider (modules/postgres-tenancy). Every role is granted CONNECT on every database in var.databases — CONNECT, TEMPORARY, CREATE on one it owns (database_owners); CONNECT is revoked from PUBLIC on each."
+  description = "Logical login roles to ensure exist on the server, created through the cyrilgdn/postgresql provider (modules/postgres-tenancy). Which database each role reaches is `connect_grants`; CONNECT is revoked from PUBLIC on each database."
   type        = set(string)
   default     = []
 }
