@@ -483,7 +483,7 @@ module "rwx_storage" {
   manage_provisioner_chart  = false
   storage_class_name        = var.rwx_storage_class_name
   storage_class_provisioner = "file.csi.azure.com"
-  storage_class_parameters  = var.rwx_storage_class_parameters
+  storage_class_parameters  = local.rwx_storage_class_parameters
   is_default_class          = var.rwx_is_default_class
   allow_volume_expansion    = var.rwx_allow_volume_expansion
 
