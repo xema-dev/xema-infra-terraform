@@ -71,8 +71,10 @@ locals {
     local.postgres_provisioner_enabled ? { (local.postgres_provisioner_role) = { create_database = true } } : {},
     local.postgres_org_provisioner_enabled ? { (local.postgres_org_provisioner_role) = { create_database = true, create_role = true, connection_limit = 7 } } : {},
   )
+  # The org provisioner reaches no platform database: the pool connects to the
+  # maintenance database as it, creates the org databases it then owns.
   postgres_connect_grants = {
-    for r in local.postgres_roles : r => local.postgres_databases
+    for r in compact([local.postgres_app_role, local.postgres_provisioner_role]) : r => local.postgres_databases
   }
   # ONE ownership rule, for a created server and a consumed one alike: the app
   # role OWNS every database it is given, so a migration running as it can
