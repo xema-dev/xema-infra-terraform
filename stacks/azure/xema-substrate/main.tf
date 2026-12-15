@@ -174,6 +174,7 @@ module "postgres" {
   database_owners = local.postgres_database_owners
   roles           = local.postgres_roles
   role_options    = local.postgres_role_options
+  connect_grants  = local.postgres_connect_grants
   tags            = local.tags
 
   # Every role carries the installation's marker; the psql step that writes it
