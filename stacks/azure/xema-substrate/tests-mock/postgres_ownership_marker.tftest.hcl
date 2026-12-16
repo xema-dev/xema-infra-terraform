@@ -299,3 +299,49 @@ run "required_connections_above_max_is_refused" {
 
   expect_failures = [terraform_data.postgres_ownership_marker]
 }
+
+run "extension_template_is_created_on_a_created_server" {
+  command = plan
+
+  variables {
+    platform_databases          = ["identity"]
+    postgres_extension_template = { name = "acme_dev_extension_template", extensions = ["pg_trgm"] }
+  }
+
+  assert {
+    condition = (
+      module.postgres[0].extension_template.name == "acme_dev_extension_template"
+      && toset(module.postgres[0].extension_template.extensions) == toset(["pg_trgm"])
+    )
+    error_message = "the roster's extension template must reach the tenancy module on a created server."
+  }
+}
+
+run "extension_template_is_created_on_a_consumed_server" {
+  command = plan
+
+  variables {
+    enable_managed_postgres                       = false
+    platform_databases                            = ["identity"]
+    postgres_extension_template                   = { name = "acme_dev_extension_template", extensions = ["pg_trgm"] }
+    existing_postgres_host                        = "pg.example"
+    existing_postgres_admin_login                 = "pgadmin"
+    existing_postgres_admin_password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/shared"
+  }
+
+  assert {
+    condition     = module.postgres_tenancy[0].extension_template.name == "acme_dev_extension_template"
+    error_message = "the roster's extension template must reach the tenancy module on a consumed server."
+  }
+}
+
+run "extension_template_of_another_deployment_is_refused" {
+  command = plan
+
+  variables {
+    platform_databases          = ["identity"]
+    postgres_extension_template = { name = "other_extension_template", extensions = [] }
+  }
+
+  expect_failures = [terraform_data.postgres_extension_template_name]
+}

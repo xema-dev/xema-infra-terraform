@@ -45,3 +45,13 @@ output "connect_grants" {
     for role in toset([for grant in postgresql_grant.connect : grant.role]) : role => toset([for grant in postgresql_grant.connect : grant.database if grant.role == role])
   }
 }
+
+output "extension_template" {
+  description = "The extension template database (`<application role>_extension_template`) and the extensions it carries, or null when extension_template is unset."
+  value = one([
+    for entry in postgresql_database.extension_template : {
+      name       = entry.name
+      extensions = toset([for ext in postgresql_extension.extension_template : ext.name])
+    }
+  ])
+}

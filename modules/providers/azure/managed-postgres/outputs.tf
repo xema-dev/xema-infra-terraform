@@ -73,3 +73,8 @@ output "connect_grants" {
   description = "The databases each role was granted, as `role => set(database)` (modules/postgres-tenancy)."
   value       = length(module.tenancy) > 0 ? module.tenancy[0].connect_grants : {}
 }
+
+output "extension_template" {
+  description = "The extension template database and the extensions it carries (modules/postgres-tenancy), or null when extension_template is unset."
+  value       = length(module.tenancy) > 0 ? module.tenancy[0].extension_template : null
+}

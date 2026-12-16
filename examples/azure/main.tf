@@ -100,6 +100,8 @@ module "substrate" {
   # From xema-deploy's postgres-tfvars command (README); null checks nothing.
   postgres_required_connections = var.postgres_required_connections
   postgres_scoped_pool_admin    = var.postgres_scoped_pool_admin
+  # From the deployment engine's roster (xema-deploy), like platform_databases; null creates none.
+  postgres_extension_template   = var.postgres_extension_template
   postgres_org_provisioner_role = var.postgres_org_provisioner_role
 
   # --- workload namespaces ---

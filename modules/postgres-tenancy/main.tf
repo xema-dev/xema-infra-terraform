@@ -553,3 +553,112 @@ resource "terraform_data" "pool_admin_fence" {
     postgresql_grant_role.connecting_role,
   ]
 }
+
+# ---------------------------------------------------------------------------
+# THE EXTENSION TEMPLATE the org database pool clones.
+#
+# The org provisioner (CREATEDB, no superuser, no ownership of anything here)
+# creates each org database as `CREATE DATABASE … TEMPLATE <template>`, which is
+# how a NOSUPERUSER role gets an untrusted extension into a new database. A role
+# that is neither superuser nor the owner can clone a database only when its
+# datistemplate is true, so IS_TEMPLATE is what makes the clone work; the
+# template's owner is `connecting_role` (a member of azure_pg_admin on Azure
+# Flexible Server), which may set it on a database it owns. PUBLIC has no
+# CONNECT: the template is cloned, never connected to. The extensions are
+# created in it by `connecting_role`, so only the server's allowlist
+# (`azure.extensions`) decides what a clone carries, and a clone's own
+# `CREATE EXTENSION IF NOT EXISTS` is a no-op.
+# ---------------------------------------------------------------------------
+
+locals {
+  extension_template_enabled = var.extension_template != null
+  extension_template_name    = local.extension_template_enabled ? var.extension_template.name : null
+}
+
+resource "terraform_data" "extension_template_contract" {
+  count = local.extension_template_enabled ? 1 : 0
+
+  input = local.extension_template_name
+
+  lifecycle {
+    precondition {
+      condition     = var.role_ownership == "installation" && var.ownership_marker != null && var.sql_connection != null && var.connecting_password != null
+      error_message = "extension_template needs role_ownership = \"installation\", ownership_marker, sql_connection and connecting_password: the template carries the installation's marker, written by psql."
+    }
+    precondition {
+      condition     = var.revoke_public_connect
+      error_message = "extension_template needs revoke_public_connect = true: the template is cloned, and no role may connect to it."
+    }
+    precondition {
+      condition     = !contains(var.databases, local.extension_template_name)
+      error_message = "extension_template.name is also in `databases`: the template is a database of its own, not one an application opens."
+    }
+  }
+}
+
+resource "postgresql_database" "extension_template" {
+  count = local.extension_template_enabled ? 1 : 0
+
+  name        = local.extension_template_name
+  template    = "template0"
+  is_template = true
+
+  # The owner stays connecting_role: it creates the extensions and sets the
+  # comment, and a template nobody else owns cannot be altered by a tenant.
+  depends_on = [terraform_data.extension_template_contract, postgresql_grant_role.connecting_role]
+
+  lifecycle {
+    ignore_changes = [encoding, lc_collate, lc_ctype]
+  }
+}
+
+resource "postgresql_extension" "extension_template" {
+  for_each = local.extension_template_enabled ? var.extension_template.extensions : toset([])
+
+  name     = each.value
+  database = postgresql_database.extension_template[0].name
+
+  drop_cascade = false
+}
+
+resource "postgresql_grant" "extension_template_revoke_public" {
+  count = local.extension_template_enabled ? 1 : 0
+
+  database    = postgresql_database.extension_template[0].name
+  role        = "public"
+  object_type = "database"
+  privileges  = []
+
+  # After the extensions, which connect to the template.
+  depends_on = [postgresql_extension.extension_template]
+}
+
+resource "terraform_data" "extension_template_marker" {
+  count = local.extension_template_enabled ? 1 : 0
+
+  input = {
+    database = postgresql_database.extension_template[0].name
+    comment  = var.ownership_marker
+    # Both parts are validated to grammars with no quote character.
+    sql = "COMMENT ON DATABASE \"${postgresql_database.extension_template[0].name}\" IS '${var.ownership_marker}'"
+  }
+
+  provisioner "local-exec" {
+    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the extension template ownership marker' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_TEMPLATE_MARKER_SQL\""
+    environment = {
+      PGHOST                   = try(var.sql_connection.host, "")
+      PGPORT                   = tostring(try(var.sql_connection.port, 5432))
+      PGDATABASE               = try(var.sql_connection.database, "postgres")
+      PGSSLMODE                = try(var.sql_connection.sslmode, "require")
+      PGUSER                   = var.connecting_role
+      PGPASSWORD               = var.connecting_password == null ? "" : var.connecting_password
+      XEMA_TEMPLATE_MARKER_SQL = self.input.sql
+    }
+  }
+
+  lifecycle {
+    replace_triggered_by = [postgresql_database.extension_template]
+  }
+
+  depends_on = [postgresql_grant.extension_template_revoke_public]
+}
