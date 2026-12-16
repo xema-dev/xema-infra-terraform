@@ -772,6 +772,23 @@ variable "postgres_scoped_pool_admin" {
   }
 }
 
+variable "postgres_extension_template" {
+  description = <<-EOT
+    The org database pool's extension template database
+    (modules/postgres-tenancy § extension_template): `{ name, extensions }`.
+    `name` is `<deployment>_extension_template` (the pool's
+    DB_POOL_BOOTSTRAP_EXTENSION_TEMPLATE), `extensions` what the template carries
+    (each in the server's `azure.extensions`). From the deployment engine's
+    roster (xema-deploy's `postgres_extension_template`); never typed. Null
+    (default): nothing. Needs `postgres_role_ownership = "installation"`.
+  EOT
+  type = object({
+    name       = string
+    extensions = optional(set(string), [])
+  })
+  default = null
+}
+
 variable "postgres_provisioner_role" {
   description = "Whether to create the second Postgres role, `<deployment>_provisioner`, with CREATEDB (for a consumer that provisions databases at runtime). \"enabled\" (default, the historical behaviour) creates it; \"disabled\" creates only the app role, and the `postgres_provisioner_role` entry of the `substrate` output is null and the role is absent from `postgres_roles` and `postgres_role_passwords`."
   type        = string

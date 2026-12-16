@@ -209,6 +209,15 @@ variable "scoped_pool_admin_password" {
   default     = null
 }
 
+variable "extension_template" {
+  description = "The org database pool's extension template database, passed to modules/postgres-tenancy (its README says what is created): `{ name, extensions }`, the name being `<application role>_extension_template`. Null (default): nothing is created."
+  type = object({
+    name       = string
+    extensions = optional(set(string), [])
+  })
+  default = null
+}
+
 variable "sql_host" {
   description = "The host the postgresql provider of the root connects to, which modules/postgres-tenancy's psql step (the ownership marker) connects to as administrator_login. Empty means the server's FQDN."
   type        = string

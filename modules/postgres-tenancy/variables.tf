@@ -269,3 +269,41 @@ variable "scoped_pool_admin_password" {
   sensitive   = true
   default     = null
 }
+
+variable "extension_template" {
+  description = <<-EOT
+    The deployment's EXTENSION TEMPLATE database, the one object the self-hosted
+    Postgres host door creates for the org database pool (xema-deploy
+    infra-recipes/host-tenancy/postgres/door.sh § 3). Default null: nothing is
+    created.
+
+    - `name`: `<application role>_extension_template`, the value of the pool's
+      DB_POOL_BOOTSTRAP_EXTENSION_TEMPLATE. The deployment engine states it
+      (xema-deploy's Terraform roster); this module never derives it.
+    - `extensions`: the extensions the template carries, created in it as
+      `connecting_role`. On Azure each must be in `azure.extensions`.
+
+    The template is created from template0, owned by `connecting_role`, marked
+    IS_TEMPLATE (a role with CREATEDB that does not own a database can clone it
+    only when it is a template, so this is what lets the org provisioner create
+    org databases), has CONNECT revoked from PUBLIC, and carries
+    `ownership_marker` as its comment (`xema installation import` reads it).
+    Needs role_ownership = "installation" and revoke_public_connect = true; the
+    comment is written by `psql`, like a role's.
+  EOT
+  type = object({
+    name       = string
+    extensions = optional(set(string), [])
+  })
+  default = null
+
+  validation {
+    condition     = var.extension_template == null ? true : can(regex("^[a-z_][a-z0-9_]{0,62}$", var.extension_template.name))
+    error_message = "extension_template.name must be lowercase alphanumerics and underscores, starting with a letter or underscore, at most 63 characters."
+  }
+
+  validation {
+    condition     = var.extension_template == null ? true : alltrue([for name in var.extension_template.extensions : can(regex("^[a-z][a-z0-9_-]*$", name))])
+    error_message = "extension_template.extensions must each be a lowercase extension name (letters, digits, underscores, hyphens)."
+  }
+}

@@ -555,6 +555,15 @@ variable "postgres_scoped_pool_admin" {
   default = null
 }
 
+variable "postgres_extension_template" {
+  description = "The org database pool's extension template database, `{ name, extensions }`, from the deployment engine's roster (`postgres_extension_template`). Null (default): nothing. See the stack's postgres_extension_template."
+  type = object({
+    name       = string
+    extensions = optional(set(string), [])
+  })
+  default = null
+}
+
 variable "manage_role_assignments" {
   description = "Externally managed RBAC mode when false: no role assignment is created; grant the required_role_assignments output elsewhere. Default true keeps the stack creating them."
   type        = bool

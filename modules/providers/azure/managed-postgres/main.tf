@@ -177,6 +177,9 @@ module "tenancy" {
   scoped_pool_admin          = var.scoped_pool_admin
   scoped_pool_admin_password = var.scoped_pool_admin_password
 
+  # The org database pool's extension template; null creates none.
+  extension_template = var.extension_template
+
   depends_on = [
     azurerm_postgresql_flexible_server.this,
     azurerm_postgresql_flexible_server_firewall_rule.this,

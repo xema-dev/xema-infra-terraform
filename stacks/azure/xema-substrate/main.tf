@@ -185,6 +185,8 @@ module "postgres" {
 
   scoped_pool_admin          = local.postgres_scoped_pool_admin
   scoped_pool_admin_password = local.postgres_pool_admin_password
+
+  extension_template = var.postgres_extension_template
 }
 
 # CONSUME MODE: the server already exists — another environment's, another
@@ -231,6 +233,8 @@ module "postgres_tenancy" {
 
   scoped_pool_admin          = local.postgres_scoped_pool_admin
   scoped_pool_admin_password = local.postgres_pool_admin_password
+
+  extension_template = var.postgres_extension_template
 }
 
 # The scoped plane's pool admin password, read from the deployment's vault where
@@ -641,4 +645,20 @@ module "assigned_roles" {
   enable_container_registry = var.enable_container_registry
   enable_dns                = var.enable_dns
   enable_secrets_backend    = var.enable_secrets_backend
+}
+
+# The template's name is the application role's, the one the org database pool
+# is configured with (xema-deploy's roster states both): a roster for another
+# deployment must not create a template this one's pool never reads.
+resource "terraform_data" "postgres_extension_template_name" {
+  count = var.postgres_extension_template == null ? 0 : 1
+
+  input = var.postgres_extension_template.name
+
+  lifecycle {
+    precondition {
+      condition     = var.postgres_extension_template.name == "${local.postgres_app_role}_extension_template"
+      error_message = "postgres_extension_template.name must be \"${local.postgres_app_role}_extension_template\" (the application role's template); the roster of another deployment was passed."
+    }
+  }
 }
