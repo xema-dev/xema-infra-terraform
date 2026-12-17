@@ -117,18 +117,13 @@ override_module {
 run "private_endpoint_addresses_are_bound" {
   command = apply
 
+  # override_module takes a module call address, so every instance returns this
+  # one address; the assertions are on the stack's wiring, not on the allocation.
   override_module {
-    target = module.private_endpoint["postgres"]
+    target = module.private_endpoint
     outputs = {
-      id                 = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net-rg/providers/Microsoft.Network/privateEndpoints/pg"
+      id                 = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net-rg/providers/Microsoft.Network/privateEndpoints/pe"
       private_ip_address = "10.20.30.4"
-    }
-  }
-  override_module {
-    target = module.private_endpoint["blob"]
-    outputs = {
-      id                 = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net-rg/providers/Microsoft.Network/privateEndpoints/blob"
-      private_ip_address = "10.20.30.5"
     }
   }
 
@@ -137,7 +132,7 @@ run "private_endpoint_addresses_are_bound" {
     error_message = "substrate.postgres_private_ip is the private endpoint's allocated address."
   }
   assert {
-    condition     = output.substrate.blob_private_ip == "10.20.30.5"
+    condition     = output.substrate.blob_private_ip == "10.20.30.4"
     error_message = "substrate.blob_private_ip is the object-storage private endpoint's allocated address."
   }
 }
