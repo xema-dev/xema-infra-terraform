@@ -20,7 +20,7 @@ terraform output -json \
 node tooling/bind/bind-outputs.mjs --from outputs.json --secret-inputs ... --externals ...
 ```
 
-`--secret-inputs` merges into the committed file: derived keys that are missing are added, everything else is preserved, and a key you declared with a different value is kept and reported. A file whose shape the merge cannot read is refused and left untouched.
+`--secret-inputs` merges into the committed file: derived keys that are missing are added, everything else is preserved, and a key you declared with a different value is kept and reported, except a key the stack output owns (`postgres.privateEndpointAddress`), which is replaced and reported. A file whose shape the merge cannot read is refused and left untouched.
 
 Run the deployment root's generator afterwards with `--externals` pointing at the externals file.
 
@@ -42,6 +42,7 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | Stack output | Goes to | Key |
 | --- | --- | --- |
 | `substrate.postgres_host`, `postgres_port` | secret-inputs | `postgres.directHost`, `postgres.directPort` |
+| `substrate.postgres_private_ip` | secret-inputs | `postgres.privateEndpointAddress`, the address Azure allocated to the Postgres private endpoint. The output owns this key: a different value already in the file is replaced and the report names both. Omitted when null (no private endpoint) |
 | `substrate.postgres_app_role` | secret-inputs | `postgres.role` |
 | `substrate.keycloak_url` and `realm_name` | secret-inputs | `keycloak.issuer` (`<url>/realms/<realm>`) |
 | `substrate.redis_host`, `redis_port` | secret-inputs | `redis.host`, `redis.port` |
@@ -51,6 +52,7 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | `substrate.blob_account`, `blob_endpoint` | secret-inputs | `objectStore.azureAccount`, `objectStore.azureBlobEndpoint` (one account may serve several deployments) |
 | `substrate.blob_container_prefix` | secret-inputs | `objectStore.blobContainerPrefix`, only when `--deployment` is the stack's own `deployment_name`. For another deployment of a shared substrate it is refused: declare that deployment's own prefix in its `secret-inputs.yaml` and pass `--consumed substrate.blob_container_prefix` |
 | `postgres_uri`, `kubeconfig_raw`, `blob_primary_access_key`, `substrate.gateway` | never written | operator steps |
+| `substrate.blob_private_ip` | ignored | no deployment reader yet |
 | `postgres_role_passwords` | ignored | role passwords are reconciled from the deployment's sealed secret |
 
 Every other stack output is ignored with a reason. An output the table does not know is refused by name, and a sensitive output is refused if it would land in the committed file. A root declares its own extra outputs as not-a-binding with an `xema_bind_root_local_outputs` output (a list of output names).

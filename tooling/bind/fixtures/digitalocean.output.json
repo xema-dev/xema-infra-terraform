@@ -25,7 +25,7 @@
       "secret_stores": null, "gateway": null, "operator_vault_name": null, "operator_vault_uri": null,
       "keycloak_url": "https://id.acme.example", "namespaces": ["acme-prod", "acme-infra"], "oidc_issuer_url": null,
       "postgres_app_role": null, "postgres_databases": ["acme_platform"], "postgres_host": "private-acme-pg-do-user-1-0.b.db.ondigitalocean.com",
-      "postgres_port": 25060, "postgres_provisioner_role": null, "realm_name": "acme-prod", "redis_host": null, "redis_port": null,
+      "postgres_port": 25060, "postgres_private_ip": null, "blob_private_ip": null, "postgres_provisioner_role": null, "realm_name": "acme-prod", "redis_host": null, "redis_port": null,
       "region": "fra1", "storage_class_name": "nfs-rwx-storage", "tenant_id": null
     }
   },

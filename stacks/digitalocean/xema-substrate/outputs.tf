@@ -126,10 +126,12 @@ output "substrate" {
     postgres_app_role         = null
     postgres_provisioner_role = null
     postgres_databases        = var.enable_managed_postgres ? var.platform_databases : null
+    postgres_private_ip       = null
 
     blob_account          = null
     blob_endpoint         = null
     blob_container_prefix = null
+    blob_private_ip       = null
 
     operator_vault_name = null
     operator_vault_uri  = null
