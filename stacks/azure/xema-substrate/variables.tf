@@ -772,6 +772,32 @@ variable "postgres_scoped_pool_admin" {
   }
 }
 
+variable "postgres_pooler_auth" {
+  description = <<-EOT
+    The pooler auth objects of a Terraform-provisioned database
+    (modules/postgres-tenancy § pooler_auth): the `postgres_pooler_auth` of
+    xema-deploy's Terraform roster (`terraform-roster.auto.tfvars.json`), passed
+    as it is. Null (default): nothing. Needs postgres_role_ownership =
+    "installation" and postgres_pooler_auth_password.
+  EOT
+  type = object({
+    auth_user        = string
+    owner            = string
+    database         = string
+    connection_limit = number
+    bootstrap_sql    = string
+    database_sql     = string
+  })
+  default = null
+}
+
+variable "postgres_pooler_auth_password" {
+  description = "The pooler auth_user's password, the value the deployment's secrets phase minted (the roster's `pooler_auth_password`). Required with postgres_pooler_auth."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
 variable "postgres_extension_template" {
   description = <<-EOT
     The org database pool's extension template database

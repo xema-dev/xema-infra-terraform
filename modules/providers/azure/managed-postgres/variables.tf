@@ -209,6 +209,26 @@ variable "scoped_pool_admin_password" {
   default     = null
 }
 
+variable "pooler_auth" {
+  description = "The pooler auth objects of the databases, passed to modules/postgres-tenancy (its variables.tf says what the object carries and what is created). Null (default): nothing is created."
+  type = object({
+    auth_user        = string
+    owner            = string
+    database         = string
+    connection_limit = number
+    bootstrap_sql    = string
+    database_sql     = string
+  })
+  default = null
+}
+
+variable "pooler_auth_password" {
+  description = "The pooler auth_user's password, the value the deployment's secrets phase minted. Required with pooler_auth. Never generated here."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
 variable "extension_template" {
   description = "The org database pool's extension template database, passed to modules/postgres-tenancy (its README says what is created): `{ name, extensions }`, the name being `<application role>_extension_template`. Null (default): nothing is created."
   type = object({

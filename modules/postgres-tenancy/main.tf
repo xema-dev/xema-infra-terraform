@@ -662,3 +662,83 @@ resource "terraform_data" "extension_template_marker" {
 
   depends_on = [postgresql_grant.extension_template_revoke_public]
 }
+
+# ---------------------------------------------------------------------------
+# POOLER AUTH OBJECTS. The host door creates them for a sql-bootstrap
+# deployment; for a server this module administers, xema-deploy's roster renders
+# the same SQL from the same definition (pooler_auth) and psql runs it here as
+# connecting_role: first on `postgres` (CREATE DATABASE cannot run in a
+# transaction block, so no --single-transaction), then in the auth database as
+# its owner. Every statement converges, so a re-run is a no-op.
+# The password is read from the step's environment by psql itself (a backtick
+# `\set`), so it is never in argv, in the SQL text or in the logs.
+# ---------------------------------------------------------------------------
+
+locals {
+  pooler_auth_enabled = var.pooler_auth != null
+  pooler_auth_prelude = "\\set pooler_auth_password `printf '%s' \"$XEMA_POOLER_AUTH_PASSWORD\"`"
+}
+
+resource "terraform_data" "pooler_auth" {
+  count = local.pooler_auth_enabled ? 1 : 0
+
+  input = {
+    host          = try(var.sql_connection.host, "")
+    port          = try(var.sql_connection.port, 5432)
+    database      = var.pooler_auth.database
+    owner         = var.pooler_auth.owner
+    bootstrap_sql = var.pooler_auth.bootstrap_sql
+    database_sql  = var.pooler_auth.database_sql
+  }
+
+  triggers_replace = {
+    bootstrap_sql_sha256 = sha256(var.pooler_auth.bootstrap_sql)
+    database_sql_sha256  = sha256(var.pooler_auth.database_sql)
+    password_sha256      = sha256(var.pooler_auth_password == null ? "" : var.pooler_auth_password)
+  }
+
+  provisioner "local-exec" {
+    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pooler auth objects' >&2; exit 127; }; printf '%s\\n%s\\n' \"$XEMA_POOLER_AUTH_PRELUDE\" \"$XEMA_POOLER_AUTH_BOOTSTRAP_SQL\" | PGDATABASE=postgres psql -X -q -v ON_ERROR_STOP=1 -f - && printf '%s\\nSET ROLE \"%s\";\\n%s\\n' \"$XEMA_POOLER_AUTH_PRELUDE\" \"$XEMA_POOLER_AUTH_OWNER\" \"$XEMA_POOLER_AUTH_DATABASE_SQL\" | PGDATABASE=\"$XEMA_POOLER_AUTH_DATABASE\" psql -X -q -v ON_ERROR_STOP=1 -f -"
+    environment = {
+      PGHOST                         = self.input.host
+      PGPORT                         = tostring(self.input.port)
+      PGSSLMODE                      = try(var.sql_connection.sslmode, "require")
+      PGUSER                         = var.connecting_role
+      PGPASSWORD                     = var.connecting_password == null ? "" : var.connecting_password
+      XEMA_POOLER_AUTH_PRELUDE       = local.pooler_auth_prelude
+      XEMA_POOLER_AUTH_PASSWORD      = var.pooler_auth_password
+      XEMA_POOLER_AUTH_BOOTSTRAP_SQL = self.input.bootstrap_sql
+      XEMA_POOLER_AUTH_DATABASE_SQL  = self.input.database_sql
+      XEMA_POOLER_AUTH_DATABASE      = self.input.database
+      XEMA_POOLER_AUTH_OWNER         = self.input.owner
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.role_ownership == "installation"
+      error_message = "pooler_auth needs role_ownership = \"installation\": the auth objects belong to the installation and are written by psql."
+    }
+    precondition {
+      condition     = var.sql_connection != null
+      error_message = "pooler_auth needs sql_connection: the auth objects are written by psql."
+    }
+    precondition {
+      condition     = nonsensitive(var.pooler_auth_password != null)
+      error_message = "pooler_auth needs pooler_auth_password: the auth_user's password the deployment's secrets phase minted."
+    }
+  }
+
+  depends_on = [
+    postgresql_grant_role.connecting_role,
+  ]
+}
+
+# A password with no pooler_auth to use it on is ignored; say so.
+check "pooler_auth_password_without_pooler_auth" {
+  assert {
+    condition     = var.pooler_auth != null || nonsensitive(var.pooler_auth_password == null)
+    error_message = "pooler_auth_password is set without pooler_auth: no pooler auth objects are created and the password is unused."
+  }
+}
+

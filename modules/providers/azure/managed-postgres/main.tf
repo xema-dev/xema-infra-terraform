@@ -177,6 +177,9 @@ module "tenancy" {
   scoped_pool_admin          = var.scoped_pool_admin
   scoped_pool_admin_password = var.scoped_pool_admin_password
 
+  pooler_auth          = var.pooler_auth
+  pooler_auth_password = var.pooler_auth_password
+
   # The org database pool's extension template; null creates none.
   extension_template = var.extension_template
 
