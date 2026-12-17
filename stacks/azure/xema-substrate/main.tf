@@ -186,6 +186,9 @@ module "postgres" {
   scoped_pool_admin          = local.postgres_scoped_pool_admin
   scoped_pool_admin_password = local.postgres_pool_admin_password
 
+  pooler_auth          = var.postgres_pooler_auth
+  pooler_auth_password = var.postgres_pooler_auth_password
+
   extension_template = var.postgres_extension_template
 }
 
@@ -233,6 +236,9 @@ module "postgres_tenancy" {
 
   scoped_pool_admin          = local.postgres_scoped_pool_admin
   scoped_pool_admin_password = local.postgres_pool_admin_password
+
+  pooler_auth          = var.postgres_pooler_auth
+  pooler_auth_password = var.postgres_pooler_auth_password
 
   extension_template = var.postgres_extension_template
 }

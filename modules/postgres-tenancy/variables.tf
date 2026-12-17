@@ -270,6 +270,51 @@ variable "scoped_pool_admin_password" {
   default     = null
 }
 
+variable "pooler_auth" {
+  description = <<-EOT
+    The pooler auth objects of a database this module provisions, the ones the
+    self-hosted Postgres host door creates for a sql-bootstrap deployment:
+    `<role>_pooler_auth`, its database and NOLOGIN owner, `xema_pooler.credentials`
+    and its writers, `pgbouncer.get_auth`. Default null: nothing is created.
+
+    xema-deploy's Terraform roster renders the SQL from the one definition the
+    door uses (never a second copy here):
+
+    - `auth_user`: the pooler's auth_user role.
+    - `owner`: the NOLOGIN role that owns the auth database; `database_sql`
+      runs after `SET ROLE <owner>`.
+    - `database`: the auth database, created by `bootstrap_sql`.
+    - `connection_limit`: the auth_user's CONNECTION LIMIT.
+    - `bootstrap_sql`: run on the `postgres` database, not in one transaction
+      (it holds CREATE DATABASE).
+    - `database_sql`: run in `database`.
+
+    Both scripts read the auth_user's password from the psql variable
+    `pooler_auth_password`, which this module sets from `pooler_auth_password`.
+    Needs role_ownership = "installation" and sql_connection.
+  EOT
+  type = object({
+    auth_user        = string
+    owner            = string
+    database         = string
+    connection_limit = number
+    bootstrap_sql    = string
+    database_sql     = string
+  })
+  default = null
+}
+
+variable "pooler_auth_password" {
+  description = <<-EOT
+    The auth_user's password, the value the deployment's secrets phase minted
+    and the pooler's userlist carries. REQUIRED with pooler_auth. It reaches
+    psql through the step's environment, never argv, and is not generated here.
+  EOT
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
 variable "extension_template" {
   description = <<-EOT
     The deployment's EXTENSION TEMPLATE database, the one object the self-hosted
