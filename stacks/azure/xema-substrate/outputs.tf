@@ -240,10 +240,16 @@ output "substrate" {
     postgres_app_role         = var.enable_managed_postgres || length(module.postgres_tenancy) > 0 ? local.postgres_app_role : null
     postgres_provisioner_role = var.enable_managed_postgres || length(module.postgres_tenancy) > 0 ? local.postgres_provisioner_role : null
     postgres_databases        = var.enable_managed_postgres || length(module.postgres_tenancy) > 0 ? local.postgres_databases : null
+    # The address Azure allocated to the Postgres private endpoint; null unless
+    # postgres_network_access = "private_endpoint" on a stack that has a network.
+    postgres_private_ip = contains(keys(module.private_endpoint), "postgres") ? module.private_endpoint["postgres"].private_ip_address : null
 
     blob_account          = one(module.blob[*].bucket)
     blob_endpoint         = one(module.blob[*].endpoint)
     blob_container_prefix = var.enable_object_storage ? local.blob_container_prefix : null
+    # The object-storage private endpoint's address; null when storage is not
+    # reached through a private endpoint.
+    blob_private_ip = contains(keys(module.private_endpoint), "blob") ? module.private_endpoint["blob"].private_ip_address : null
 
     operator_vault_name = var.enable_secrets_backend ? module.vault_names.operator : null
     operator_vault_uri  = one(module.secrets_backend[*].vault_uri)
