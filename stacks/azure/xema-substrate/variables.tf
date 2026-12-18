@@ -772,6 +772,22 @@ variable "postgres_scoped_pool_admin" {
   }
 }
 
+variable "postgres_role_options" {
+  description = <<-EOT
+    Per-role Postgres settings keyed by full role name (`<deployment>`,
+    `<deployment>_provisioner`, `<deployment>_org_provisioner`): create_database,
+    create_role, connection_limit (-1 = unlimited). The deployment states it
+    (xema-deploy's substrate roster). Merged over the stack's own options per
+    role and per attribute; null (default) keeps them as they are.
+  EOT
+  type = map(object({
+    create_database  = optional(bool)
+    create_role      = optional(bool)
+    connection_limit = optional(number)
+  }))
+  default = null
+}
+
 variable "postgres_pooler_auth" {
   description = <<-EOT
     The pooler auth objects of a Terraform-provisioned database
