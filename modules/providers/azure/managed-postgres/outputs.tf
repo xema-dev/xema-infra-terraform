@@ -43,6 +43,11 @@ output "administrator_password" {
   sensitive   = true
 }
 
+output "role_settings" {
+  description = "The create_database, create_role and connection_limit each login role is created with, keyed by role name."
+  value       = length(module.tenancy) > 0 ? module.tenancy[0].role_settings : {}
+}
+
 output "role_passwords" {
   description = "Generated passwords keyed by role name. Treat as credentials."
   value       = length(module.tenancy) > 0 ? module.tenancy[0].role_passwords : {}

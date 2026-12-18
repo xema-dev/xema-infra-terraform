@@ -67,10 +67,19 @@ locals {
   postgres_org_provisioner_role    = local.postgres_org_provisioner_enabled ? "${local.pg}_org_provisioner" : null
 
   postgres_roles = compact([local.postgres_app_role, local.postgres_provisioner_role, local.postgres_org_provisioner_role])
-  postgres_role_options = merge(
+  postgres_default_role_options = merge(
     local.postgres_provisioner_enabled ? { (local.postgres_provisioner_role) = { create_database = true } } : {},
     local.postgres_org_provisioner_enabled ? { (local.postgres_org_provisioner_role) = { create_database = true, create_role = true, connection_limit = 7 } } : {},
   )
+  # var.postgres_role_options is merged over the defaults per role and per
+  # attribute: a role or attribute it leaves unset (null) keeps its default.
+  postgres_stated_role_options = var.postgres_role_options == null ? {} : var.postgres_role_options
+  postgres_role_options = {
+    for role in toset(concat(keys(local.postgres_default_role_options), keys(local.postgres_stated_role_options))) : role => merge(
+      try(local.postgres_default_role_options[role], {}),
+      { for attr, value in try(local.postgres_stated_role_options[role], {}) : attr => value if value != null },
+    )
+  }
   # The org provisioner reaches no platform database: the pool connects to the
   # maintenance database as it, creates the org databases it then owns.
   postgres_connect_grants = {

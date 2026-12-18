@@ -8,6 +8,17 @@ output "roles" {
   value       = toset([for role in postgresql_role.this : role.name])
 }
 
+output "role_settings" {
+  description = "The create_database, create_role and connection_limit each login role is created with, keyed by role name."
+  value = {
+    for role in postgresql_role.this : role.name => {
+      create_database  = role.create_database
+      create_role      = role.create_role
+      connection_limit = role.connection_limit
+    }
+  }
+}
+
 output "role_passwords" {
   description = <<-EOT
     The generated password per role. A credential: route it into the secret
