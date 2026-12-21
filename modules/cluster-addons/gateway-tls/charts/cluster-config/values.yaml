@@ -19,6 +19,7 @@ gateway: null
 #   name: gateway
 #   namespace: gateway-system
 #   className: nginx
+#   accessLogFormat: '$request_method $uri $server_protocol "-"' # the NginxProxy access log line
 #   httpSectionName: http
 #   listeners: # one HTTPS listener per hostname
 #     - name: app

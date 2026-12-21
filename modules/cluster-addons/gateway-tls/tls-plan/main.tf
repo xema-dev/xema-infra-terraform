@@ -3,6 +3,11 @@
 # all. Kept apart from the add-on so every input-combination rule is testable without a provider
 # (or a mock) on Terraform 1.6 and OpenTofu.
 locals {
+  # The NGINX access log line of the Gateway's data plane (NginxProxy spec.logging.accessLog.format):
+  # method, path ($uri carries no query string, so a token or an email in a query never reaches the
+  # log) and protocol; the Referer is the literal "-" (a Referer can carry a query string).
+  access_log_format = "$request_method $uri $server_protocol \"-\""
+
   ngf = var.gateway_implementation == "nginx-gateway-fabric"
 
   # An HTTPS listener name (the parentRef sectionName), the module's listener keys and a
@@ -96,6 +101,11 @@ resource "terraform_data" "guard" {
       error_message = "The managed Secret name \"<gateway_name>-<listener>-tls\" exceeds 253 characters for: ${join(", ", local.invalid_managed_names)}."
     }
   }
+}
+
+output "access_log_format" {
+  description = "The NginxProxy access log format: method, path without query string, protocol, and Referer \"-\"."
+  value       = local.access_log_format
 }
 
 output "listeners" {

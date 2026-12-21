@@ -98,6 +98,7 @@ locals {
       routeNamespaces           = sort(tolist(var.route_namespaces))
       infrastructureAnnotations = var.gateway_infrastructure_annotations
       maxRequestBody            = "${var.max_request_body_mib}m"
+      accessLogFormat           = module.tls_plan.access_log_format
       dataPlane = {
         serviceType           = var.data_plane_service_type
         externalTrafficPolicy = var.data_plane_external_traffic_policy
