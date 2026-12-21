@@ -207,3 +207,63 @@ run "zero_retention_refused" {
 
   expect_failures = [var.immutable_audit]
 }
+
+run "audit_account_defaults_to_no_account_key" {
+  command = plan
+
+  variables {
+    versioning      = true
+    immutable_audit = { retention_days = 365 }
+  }
+
+  assert {
+    condition     = azurerm_storage_account.this.shared_access_key_enabled == false
+    error_message = "an audit account has the account key off when nothing is set."
+  }
+}
+
+run "other_accounts_keep_the_account_key" {
+  command = plan
+
+  assert {
+    condition     = azurerm_storage_account.this.shared_access_key_enabled == true
+    error_message = "an account without immutable_audit keeps the account key on by default."
+  }
+}
+
+run "other_accounts_may_turn_the_account_key_off" {
+  command = plan
+
+  variables {
+    shared_access_key_enabled = false
+  }
+
+  assert {
+    condition     = azurerm_storage_account.this.shared_access_key_enabled == false
+    error_message = "an explicit false is kept."
+  }
+}
+
+run "audit_account_with_explicit_key_refused" {
+  command = plan
+
+  variables {
+    versioning                = true
+    shared_access_key_enabled = true
+    immutable_audit           = { retention_days = 365 }
+  }
+
+  expect_failures = [azurerm_storage_account.this]
+}
+
+run "audit_account_public_read_refused" {
+  command = plan
+
+  variables {
+    versioning      = true
+    acl             = "public-read"
+    immutable_audit = { retention_days = 365 }
+  }
+
+  expect_failures = [azurerm_storage_account.this]
+}

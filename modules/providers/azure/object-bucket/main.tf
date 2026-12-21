@@ -26,6 +26,11 @@ locals {
     not_data_actions  = []
     assignable_scopes = [azurerm_storage_account.this.id]
   } : null
+  # An audit store needs no account key (the writer authenticates with its Entra
+  # identity), so the key is off unless the caller says otherwise; any other
+  # account keeps it on, as before.
+  shared_access_key_enabled = var.shared_access_key_enabled == null ? !local.immutable : var.shared_access_key_enabled
+
   create_audit_role = local.immutable ? var.immutable_audit.create_writer_role : false
 }
 
@@ -51,7 +56,7 @@ resource "azurerm_storage_account" "this" {
   https_traffic_only_enabled      = true
   allow_nested_items_to_be_public = local.public_read
   public_network_access_enabled   = var.public_network_access_enabled
-  shared_access_key_enabled       = var.shared_access_key_enabled
+  shared_access_key_enabled       = local.shared_access_key_enabled
 
   # Opt-in only: absent (default) leaves the account's rules as Azure sets them.
   dynamic "network_rules" {
@@ -67,6 +72,14 @@ resource "azurerm_storage_account" "this" {
     precondition {
       condition     = var.recovery_window_days == null || !var.versioning || local.immutable
       error_message = "recovery_window_days cannot be combined with versioning = true unless immutable_audit is set: blob versioning keeps earlier versions with no end, so a deleted file would outlive the window. Soft delete already recovers deleted and overwritten objects without versioning. An immutable audit store keeps its versions for the retention it states, not for the window."
+    }
+    precondition {
+      condition     = !local.immutable || local.public_read == false
+      error_message = "immutable_audit refuses acl = \"public-read\": an audit store is never readable anonymously."
+    }
+    precondition {
+      condition     = !local.immutable || var.shared_access_key_enabled != true
+      error_message = "immutable_audit refuses shared_access_key_enabled = true: the account key can read and write every blob outside Entra role assignments. Leave it unset (off for an audit store)."
     }
     precondition {
       condition     = !local.immutable || var.versioning

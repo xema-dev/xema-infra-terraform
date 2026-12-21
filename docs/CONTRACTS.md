@@ -418,7 +418,7 @@ A single object-storage bucket (for application/extension use, not Terraform sta
 | `region` | `string` | Bucket region. |
 | `acl` | `optional(string, "private")` | One of `private` \| `public-read` (validated). |
 | `versioning` | `optional(bool, false)` | Enable object versioning. |
-| `recovery_window_days` | `optional(number)` | Days a deleted or overwritten object (and, on Azure, a deleted container) can be recovered; gone after it, so also the erasure delay of an erased person's file. Whole number 1-365; null (default) keeps nothing deleted. Azure: soft delete, refused with `versioning = true` (versions have no end). DigitalOcean: turns versioning on and expires noncurrent versions. Does not protect against losing the account or bucket: keep a copy elsewhere. |
+| `recovery_window_days` | `optional(number)` | Days a deleted or overwritten object (and, on Azure, a deleted container) can be recovered; gone after it, so also the erasure delay of an erased person's file. Whole number 1-365; null (default) keeps nothing deleted. Azure: soft delete, refused with `versioning = true` (versions have no end) unless `immutable_audit` is set, which keeps versions for its own retention and allows the pair (`modules/providers/azure/object-bucket/main.tf`, first precondition). DigitalOcean: turns versioning on and expires noncurrent versions. Does not protect against losing the account or bucket: keep a copy elsewhere. |
 | `cors_rules` | `optional(list(object({ allowed_origins, allowed_methods, allowed_headers?, exposed_headers?, max_age? })), [])` | Browser CORS rules for presigned PUT/GET; `[]` sets none. Origins `"*"` or `scheme://host[:port]`; upper-case methods within the provider's set (validated). Azure: at most 5 rules, and non-empty `allowed_headers`/`exposed_headers` per rule. |
 
 **Required outputs**
@@ -439,6 +439,7 @@ A single object-storage bucket (for application/extension use, not Terraform sta
   `<deployment_name without hyphens>blob` and takes `storage_account_name` to
   replace it, validated against the same rule. Extension-claimed buckets carry
   their own explicit `name` and need no override.
+- **Immutable audit store** (Azure `object-bucket` input `immutable_audit = { retention_days, locked?, allow_protected_append_writes?, create_writer_role? }`, not an extension claim field): version-level immutability with a default retention on every blob version, on a new dedicated account; it needs `versioning = true`, refuses `acl = "public-read"` and an explicit `shared_access_key_enabled = true` (the key is off when unset), and defines the `<name>-audit-writer` role (or exports it as the `audit_writer_role` output when `create_writer_role = false`). See the module README, "Immutable audit store".
 - **Recovery** (`recovery_window_days`): blob and container soft delete. Restore one blob:
   `az storage blob undelete --account-name <name> --container-name <c> --name <blob> --auth-mode login`
   (an overwritten blob: `az storage blob list --include s` lists the earlier content as snapshots; copy one back with
