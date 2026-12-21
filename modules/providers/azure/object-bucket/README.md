@@ -30,7 +30,8 @@ module "bucket" {
 | `region` | yes | Azure location (e.g, "westeurope"). |
 | `acl` | no | Canned ACL: "private" (containers private, no anonymous access) or "public-read" (containers readable a... |
 | `versioning` | no | Enable blob versioning on the account. |
-| `recovery_window_days` | no | Opt-in soft delete in days (1-365; `null` = off): deleted or overwritten blobs and deleted containers are recoverable that long, then gone (the erasure delay). Refused with `versioning = true`. See "Recovery window". |
+| `recovery_window_days` | no | Opt-in soft delete in days (1-365; `null` = off): deleted or overwritten blobs and deleted containers are recoverable that long, then gone (the erasure delay). Refused with `versioning = true` unless `immutable_audit` is set. See "Recovery window". |
+| `immutable_audit` | no | Opt-in immutable audit store, `{ retention_days, locked, allow_protected_append_writes }`; null (default) sets none. See "Immutable audit store". |
 | `containers` | no | Blob containers to pre-create. |
 | `replication` | no | Storage redundancy: one of "LRS", "ZRS", "GRS", "GZRS". |
 | `network_rules` | no | Opt-in VNet service-endpoint access, `{ virtual_network_subnet_ids }`; null (default) sets no rules. When set: `default_action = Deny`, `bypass = ["None"]`, only those subnets. Needs `public_network_access_enabled = true` and the `Microsoft.Storage` service endpoint on each subnet (not managed here). |
@@ -40,9 +41,18 @@ module "bucket" {
 | `resource_group_name` | no | Existing resource group to create the account in. |
 | `tags` | no | Tags applied to every created resource. |
 
+## Immutable audit store
+
+`immutable_audit = { retention_days = 365 }` (default `null`, off) makes the account a WORM audit store: Azure version-level immutability with a default time-based retention of `retention_days` (1-146000) on every blob version, so a blob or version cannot be overwritten or deleted until its retention ends. It needs `versioning = true` (the module refuses otherwise) and may be combined with `recovery_window_days`. It lives in this module, not a second one, because it is one account setting plus one role on the same account.
+
+- **New account only.** Azure enables version-level immutability at account creation: adding `immutable_audit` to an existing account replaces it. Use a dedicated account; the policy covers every container in it. Do not combine with point-in-time restore (not set by this module), hierarchical namespace, NFS or SFTP.
+- **Unlocked by default** (`locked = false`): the policy can be shortened or removed, so a test environment can be torn down (delete its blobs, containers, then the account). `locked = true` cannot be reverted and Azure refuses it at creation: apply unlocked, check, then set it `true` (dev first, then prod). After that the retention can only be extended.
+- **Role.** `audit_writer_role_definition_id` is a custom role scoped to the account: action `containers/read`; data actions `blobs/read`, `blobs/write` and `blobs/immutableStorage/runAsSuperUser/action` (the only immutability data action Azure has, there is no setImmutabilityPolicy action; it sets a policy on a single blob version and can also clear an unlocked one). No delete and no `containers/write`: Terraform creates the container, and a client calling create-if-not-exists on an existing container may get 403 instead of 409. Creating the role needs `Microsoft.Authorization/roleDefinitions/write` on the account; assign it with `azurerm_role_assignment`.
+- `allow_protected_append_writes = true` lets a writer append blocks to an append blob under retention.
+
 ## Recovery window
 
-`recovery_window_days` (default `null`, off) turns on blob and container soft delete: a deleted or overwritten blob and a deleted container can be recovered for that many days (1-365) and are gone after it. **The number is also the erasure delay**: an erased person's file is gone for good at the latest after it. It is refused together with `versioning = true`, because versions have no end and an erased file would outlive the window. An existing account is updated in place (blob properties are not a forcing change in the `azurerm` provider).
+`recovery_window_days` (default `null`, off) turns on blob and container soft delete: a deleted or overwritten blob and a deleted container can be recovered for that many days (1-365) and are gone after it. **The number is also the erasure delay**: an erased person's file is gone for good at the latest after it. It is refused together with `versioning = true` (unless `immutable_audit` is set, which keeps versions for its own retention), because versions have no end and an erased file would outlive the window. Azure itself allows soft delete with versioning; the refusal protects the erasure delay. An existing account is updated in place (blob properties are not a forcing change in the `azurerm` provider).
 
 ```sh
 # one blob deleted

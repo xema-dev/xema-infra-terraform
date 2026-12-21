@@ -38,3 +38,8 @@ output "resource_group_name" {
   description = "Resource group holding the account (created or supplied)."
   value       = local.resource_group_name
 }
+
+output "audit_writer_role_definition_id" {
+  description = "Resource id of the audit-writer custom role (null unless immutable_audit is set). Assign it to the audit writer with azurerm_role_assignment at the account scope."
+  value       = one(azurerm_role_definition.audit_writer[*].role_definition_resource_id)
+}
