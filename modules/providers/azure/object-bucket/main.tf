@@ -8,13 +8,15 @@ locals {
   # blob version written to it (this module's containers included).
   immutable = var.immutable_audit != null
 
-  audit_data_actions = concat(
-    [
-      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
-      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
-    ],
-    local.immutable && var.immutable_audit.per_blob_policy ? ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action"] : [],
-  )
+  # The checkpoint writer puts blobs under a per-version policy, so it holds the
+  # one immutability data action Azure has; the container is made by Terraform,
+  # so there is no containers/write.
+  audit_actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
+  audit_data_actions = [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action",
+  ]
 }
 
 resource "azurerm_resource_group" "this" {
@@ -117,18 +119,18 @@ resource "azurerm_storage_container" "this" {
   container_access_type = local.public_read ? "blob" : "private"
 }
 
-# Least privilege for the writer of the audit store: read and write blob data.
-# No delete action: the role cannot remove a blob or a version, and the policy
+# Least privilege for the writer of the audit store: read and write blob data and
+# set a policy on a blob version. No delete action: the role cannot remove a blob or a version, and the policy
 # refuses it anyway until the retention ends.
 resource "azurerm_role_definition" "audit_writer" {
   count = local.immutable ? 1 : 0
 
   name        = "${var.name}-audit-writer"
   scope       = azurerm_storage_account.this.id
-  description = "Reads and writes blob data in the immutable audit store ${var.name}; cannot delete."
+  description = "Reads and writes blob data and sets blob version policies in the immutable audit store ${var.name}; cannot delete."
 
   permissions {
-    actions      = []
+    actions      = local.audit_actions
     data_actions = local.audit_data_actions
   }
 

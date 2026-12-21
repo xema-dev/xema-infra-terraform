@@ -3,7 +3,7 @@
 #
 # immutable_audit is opt-in: with it unset no policy and no role are planned; set,
 # the account carries a version-level default retention, versioning is required,
-# and the audit-writer role holds blob read and write only (never delete).
+# and the audit-writer role holds containers read and blob read, write and runAsSuperUser (never delete).
 
 mock_provider "azurerm" {
   # The role scope is validated as an ARM id, which the mock does not invent.
@@ -63,7 +63,7 @@ run "locked_is_opt_in" {
   }
 }
 
-run "role_reads_and_writes_without_delete" {
+run "role_has_no_delete_and_no_container_write" {
   command = plan
 
   variables {
@@ -73,31 +73,16 @@ run "role_reads_and_writes_without_delete" {
 
   assert {
     condition = (
-      azurerm_role_definition.audit_writer[0].name == "satest-audit-writer"
+      !anytrue([for a in setunion(azurerm_role_definition.audit_writer[0].permissions[0].actions, azurerm_role_definition.audit_writer[0].permissions[0].data_actions) : endswith(a, "/delete") || endswith(a, "containers/write")])
+      && azurerm_role_definition.audit_writer[0].name == "satest-audit-writer"
       && toset(azurerm_role_definition.audit_writer[0].permissions[0].data_actions) == toset([
         "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
         "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action",
       ])
-      && length(azurerm_role_definition.audit_writer[0].permissions[0].actions) == 0
+      && toset(azurerm_role_definition.audit_writer[0].permissions[0].actions) == toset(["Microsoft.Storage/storageAccounts/blobServices/containers/read"])
     )
-    error_message = "the role holds blob read and write data actions only."
-  }
-}
-
-run "per_blob_policy_adds_run_as_super_user" {
-  command = plan
-
-  variables {
-    versioning      = true
-    immutable_audit = { retention_days = 365, per_blob_policy = true }
-  }
-
-  assert {
-    condition = (
-      contains(azurerm_role_definition.audit_writer[0].permissions[0].data_actions, "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action")
-      && !anytrue([for a in azurerm_role_definition.audit_writer[0].permissions[0].data_actions : endswith(a, "/delete")])
-    )
-    error_message = "per_blob_policy adds runAsSuperUser and still no delete."
+    error_message = "the role holds containers read, and blob read, write and runAsSuperUser data actions."
   }
 }
 

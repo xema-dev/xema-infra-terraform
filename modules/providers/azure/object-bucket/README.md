@@ -31,7 +31,7 @@ module "bucket" {
 | `acl` | no | Canned ACL: "private" (containers private, no anonymous access) or "public-read" (containers readable a... |
 | `versioning` | no | Enable blob versioning on the account. |
 | `recovery_window_days` | no | Opt-in soft delete in days (1-365; `null` = off): deleted or overwritten blobs and deleted containers are recoverable that long, then gone (the erasure delay). Refused with `versioning = true` unless `immutable_audit` is set. See "Recovery window". |
-| `immutable_audit` | no | Opt-in immutable audit store, `{ retention_days, locked, allow_protected_append_writes, per_blob_policy }`; null (default) sets none. See "Immutable audit store". |
+| `immutable_audit` | no | Opt-in immutable audit store, `{ retention_days, locked, allow_protected_append_writes }`; null (default) sets none. See "Immutable audit store". |
 | `containers` | no | Blob containers to pre-create. |
 | `replication` | no | Storage redundancy: one of "LRS", "ZRS", "GRS", "GZRS". |
 | `network_rules` | no | Opt-in VNet service-endpoint access, `{ virtual_network_subnet_ids }`; null (default) sets no rules. When set: `default_action = Deny`, `bypass = ["None"]`, only those subnets. Needs `public_network_access_enabled = true` and the `Microsoft.Storage` service endpoint on each subnet (not managed here). |
@@ -47,7 +47,7 @@ module "bucket" {
 
 - **New account only.** Azure enables version-level immutability at account creation: adding `immutable_audit` to an existing account replaces it. Use a dedicated account; the policy covers every container in it. Do not combine with point-in-time restore (not set by this module), hierarchical namespace, NFS or SFTP.
 - **Unlocked by default** (`locked = false`): the policy can be shortened or removed, so a test environment can be torn down (delete its blobs, containers, then the account). `locked = true` cannot be reverted and Azure refuses it at creation: apply unlocked, check, then set it `true` (dev first, then prod). After that the retention can only be extended.
-- **Role.** `audit_writer_role_definition_id` is a custom role scoped to the account with the data actions `blobs/read` and `blobs/write`, and no delete. `per_blob_policy = true` adds `blobs/immutableStorage/runAsSuperUser/action`, the only action Azure requires to set or clear a policy on a single blob version (there is no separate setImmutabilityPolicy action; the built-in Storage Blob Data Owner holds it). The default account policy is inherited by new versions without it. Creating the role needs `Microsoft.Authorization/roleDefinitions/write` on the account; assign it with `azurerm_role_assignment`.
+- **Role.** `audit_writer_role_definition_id` is a custom role scoped to the account: action `containers/read`; data actions `blobs/read`, `blobs/write` and `blobs/immutableStorage/runAsSuperUser/action` (the only immutability data action Azure has, there is no setImmutabilityPolicy action; it sets a policy on a single blob version and can also clear an unlocked one). No delete and no `containers/write`: Terraform creates the container, and a client calling create-if-not-exists on an existing container may get 403 instead of 409. Creating the role needs `Microsoft.Authorization/roleDefinitions/write` on the account; assign it with `azurerm_role_assignment`.
 - `allow_protected_append_writes = true` lets a writer append blocks to an append blob under retention.
 
 ## Recovery window

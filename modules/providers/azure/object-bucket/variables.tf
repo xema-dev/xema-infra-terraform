@@ -54,24 +54,22 @@ variable "immutable_audit" {
     Opt-in immutable audit store: null (default) sets none. When set, the account
     gets Azure version-level immutability (WORM) with a default time-based
     retention of retention_days on every blob version, and a custom role
-    "<name>-audit-writer" is created at the account (blob data read and write; no
-    delete). Needs versioning = true. The account must be new: Azure enables
+    "<name>-audit-writer" is created at the account (read containers; blob data
+    read, write and immutableStorage/runAsSuperUser, the only immutability data
+    action Azure has; no delete, no containers/write). Needs versioning = true. The account must be new: Azure enables
     version-level immutability only at account creation, so an existing account
     is replaced. Dedicate the account to the audit data: the policy covers every
     container in it, and the account cannot be deleted until its containers are.
     locked = false (default) is the testing state: the policy can be shortened or
     removed, so a test environment can be torn down. locked = true cannot be
     undone and cannot be set at creation (Azure creates the policy Unlocked):
-    apply unlocked first, then set it true. per_blob_policy adds the
-    immutableStorage/runAsSuperUser data action, needed only to set or clear a
-    policy on a single blob version; it can also clear an unlocked one.
+    apply unlocked first, then set it true.
     Incompatible with point-in-time restore (this module sets none).
   EOT
   type = object({
     retention_days                = number
     locked                        = optional(bool, false)
     allow_protected_append_writes = optional(bool, false)
-    per_blob_policy               = optional(bool, false)
   })
   default = null
 
