@@ -11,12 +11,22 @@ locals {
   # The checkpoint writer puts blobs under a per-version policy, so it holds the
   # one immutability data action Azure has; the container is made by Terraform,
   # so there is no containers/write.
-  audit_actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
-  audit_data_actions = [
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action",
-  ]
+  # The one definition of the audit-writer role: the resource below and the
+  # audit_writer_role output both read it, so a root that defines the role itself
+  # holds exactly what this module would have created.
+  audit_role = local.immutable ? {
+    name    = "${var.name}-audit-writer"
+    actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
+    data_actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action",
+    ]
+    not_actions       = []
+    not_data_actions  = []
+    assignable_scopes = [azurerm_storage_account.this.id]
+  } : null
+  create_audit_role = local.immutable && var.immutable_audit.create_writer_role
 }
 
 resource "azurerm_resource_group" "this" {
@@ -123,16 +133,18 @@ resource "azurerm_storage_container" "this" {
 # set a policy on a blob version. No delete action: the role cannot remove a blob or a version, and the policy
 # refuses it anyway until the retention ends.
 resource "azurerm_role_definition" "audit_writer" {
-  count = local.immutable ? 1 : 0
+  count = local.create_audit_role ? 1 : 0
 
-  name        = "${var.name}-audit-writer"
+  name        = local.audit_role.name
   scope       = azurerm_storage_account.this.id
   description = "Reads and writes blob data and sets blob version policies in the immutable audit store ${var.name}; cannot delete."
 
   permissions {
-    actions      = local.audit_actions
-    data_actions = local.audit_data_actions
+    actions          = local.audit_role.actions
+    data_actions     = local.audit_role.data_actions
+    not_actions      = local.audit_role.not_actions
+    not_data_actions = local.audit_role.not_data_actions
   }
 
-  assignable_scopes = [azurerm_storage_account.this.id]
+  assignable_scopes = local.audit_role.assignable_scopes
 }

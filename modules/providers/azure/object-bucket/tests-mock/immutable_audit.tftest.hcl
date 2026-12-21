@@ -122,6 +122,54 @@ run "role_has_no_delete_and_no_container_write" {
     )
     error_message = "the role holds containers read, and blob read, write and runAsSuperUser data actions."
   }
+
+  assert {
+    condition = (
+      toset(output.audit_writer_role.data_actions) == toset(azurerm_role_definition.audit_writer[0].permissions[0].data_actions)
+      && toset(output.audit_writer_role.actions) == toset(azurerm_role_definition.audit_writer[0].permissions[0].actions)
+      && output.audit_writer_role.name == azurerm_role_definition.audit_writer[0].name
+    )
+    error_message = "the audit_writer_role output is what the role resource holds."
+  }
+}
+
+run "role_defined_elsewhere" {
+  command = plan
+
+  variables {
+    versioning      = true
+    immutable_audit = { retention_days = 365, create_writer_role = false }
+  }
+
+  assert {
+    condition     = length(azurerm_role_definition.audit_writer) == 0 && output.audit_writer_role_definition_id == null
+    error_message = "create_writer_role = false creates no role definition and no role id."
+  }
+
+  assert {
+    condition = (
+      output.audit_writer_role.name == "satest-audit-writer"
+      && toset(output.audit_writer_role.actions) == toset(["Microsoft.Storage/storageAccounts/blobServices/containers/read"])
+      && toset(output.audit_writer_role.data_actions) == toset([
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+        "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action",
+      ])
+      && length(output.audit_writer_role.not_actions) == 0
+      && length(output.audit_writer_role.not_data_actions) == 0
+      && output.audit_writer_role.assignable_scopes == [azurerm_storage_account.this.id]
+    )
+    error_message = "the output carries the role the module would have created."
+  }
+}
+
+run "default_has_no_role_output" {
+  command = plan
+
+  assert {
+    condition     = output.audit_writer_role == null
+    error_message = "without immutable_audit the role output is null."
+  }
 }
 
 run "immutable_with_recovery_window_allowed" {
