@@ -27,14 +27,14 @@ jobs:
 
       - name: Set up OpenTofu
         if: matrix.engine == 'opentofu'
-        uses: opentofu/setup-opentofu@v1
+        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1.0.8
         with:
           tofu_version: "1.13.12"
           tofu_wrapper: false
 
       - name: Set up Terraform
         if: matrix.engine == 'terraform'
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           # Latest stable; the highest floor any module declares (cluster-admin-bootstrap: >= 1.11) is below it.
           terraform_version: "1.17.3"

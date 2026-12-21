@@ -62,3 +62,9 @@ test('a customer-managed Gateway renders no NginxProxy', () => {
   assert.equal(values.gateway, null);
   assert.doesNotMatch(render(values), /^kind: NginxProxy$/m);
 });
+
+test('the chart refuses a gateway with no access log format', () => {
+  const values = moduleValues(NGF);
+  delete values.gateway.accessLogFormat;
+  assert.throws(() => render(values), (err) => /gateway\.accessLogFormat is required/.test(String(err.stderr)));
+});
