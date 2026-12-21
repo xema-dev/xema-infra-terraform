@@ -68,7 +68,8 @@ variable "immutable_audit" {
     the provider replaces a Locked account.
     create_writer_role = false creates no role here (the pipeline identity may lack
     Microsoft.Authorization write): define it in a privileged root from the
-    audit_writer_role output.
+    audit_writer_role output (when flipping an existing account from true, give the
+    external role a different name; see the README, "Immutable audit store").
     Incompatible with point-in-time restore (this module sets none).
   EOT
   type = object({
