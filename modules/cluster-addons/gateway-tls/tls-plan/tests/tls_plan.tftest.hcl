@@ -568,3 +568,15 @@ run "customer_gateway_section_invalid_name_refused" {
   }
   expect_failures = [terraform_data.guard]
 }
+
+run "access_log_has_no_query_string_and_no_referer" {
+  command = plan
+  assert {
+    condition     = output.access_log_format == "$request_method $uri $server_protocol \"-\""
+    error_message = "the access log is method, path ($uri, no query string), protocol and a literal Referer \"-\"."
+  }
+  assert {
+    condition     = !can(regex("\\$(args|query_string|request\\b|request_uri|http_referer|remote_addr)", output.access_log_format))
+    error_message = "the access log format must not carry the query string ($args, $query_string, $request, $request_uri), the Referer or the client address."
+  }
+}

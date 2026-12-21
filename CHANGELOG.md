@@ -4,6 +4,10 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.41.0 — the Gateway's access log carries no query string and no Referer
+
+A root using `modules/cluster-addons/gateway-tls` with `gateway_implementation = "nginx-gateway-fabric"` needs no change (minor): the next apply updates the Gateway's NginxProxy and the NGINX data plane picks up the new log format. **Why:** NGINX Gateway Fabric's default access log line carries the full request line (query string included), the client address, the Referer and the user agent, which can hold personal data (GDPR). **Now:** the NginxProxy sets `spec.logging.accessLog.format` to `$request_method $uri $server_protocol "-"`: method, path without query string, protocol, and a literal `-` for the Referer, for every install (needs NGF chart 2.3.0 or later; the pinned default is 2.7.2). A customer-managed Gateway is the customer's and is untouched. **Adopt:** nothing; log consumers that parsed the old default line must read the new four-field line.
+
 ## v0.40.0 — the Azure stack takes the deployment's Postgres role options
 
 A root using `stacks/azure/xema-substrate` needs no change (minor): off by default, a plan on an existing root shows nothing new. **Why:** the org provisioner's `connection_limit = 7` was fixed in the stack and the app role was unlimited, so a deployment could not size either to its pool. **Now:** the stack takes `postgres_role_options` (`map({ create_database, create_role, connection_limit })` keyed by full role name, default `null`), merged over the stack's own options per role and per attribute; a role or attribute it leaves unset keeps today's value (org provisioner `connection_limit` 7, the app role unlimited). `postgres-tenancy` and `managed-postgres` output `role_settings`, the settings each role is created with. **Adopt:** pass the `postgres_role_options` of xema-deploy's substrate roster; nothing else changes.

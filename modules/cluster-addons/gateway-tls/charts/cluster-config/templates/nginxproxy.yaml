@@ -5,6 +5,9 @@ metadata:
   name: {{ .name | quote }}
   namespace: {{ .namespace | quote }}
 spec:
+  logging:
+    accessLog:
+      format: {{ required "gateway.accessLogFormat is required" .accessLogFormat | quote }}
   kubernetes:
     service:
       type: {{ required "gateway.dataPlane.serviceType is required" .dataPlane.serviceType | quote }}

@@ -29,15 +29,22 @@ jobs:
         if: matrix.engine == 'opentofu'
         uses: opentofu/setup-opentofu@v1
         with:
-          tofu_version: "1.12.6"
+          tofu_version: "1.13.12"
           tofu_wrapper: false
 
       - name: Set up Terraform
         if: matrix.engine == 'terraform'
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.11.4"
+          # Latest stable; the highest floor any module declares (cluster-admin-bootstrap: >= 1.11) is below it.
+          terraform_version: "1.17.3"
           terraform_wrapper: false
+
+      - name: Share one provider plugin cache across the inits
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/tf-plugin-cache"
+          echo "TF_PLUGIN_CACHE_DIR=${RUNNER_TEMP}/tf-plugin-cache" >> "${GITHUB_ENV}"
 
       - name: tofu/terraform test (modules with tests/)
         run: |
