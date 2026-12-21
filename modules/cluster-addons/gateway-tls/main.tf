@@ -139,10 +139,15 @@ resource "helm_release" "nginx_gateway_fabric" {
   depends_on = [helm_release.gateway_api_crds]
 
   # The access log format the module sets on the NginxProxy (spec.logging.accessLog.format) exists
-  # from NGF 2.3.0. Only a chart this module installs needs it: a customer-managed Gateway's chart is not ours.
+  # from NGF 2.3.0 (a pre-release of 2.3.0 itself orders before it, so it is refused). Only a chart this module installs needs it: a customer-managed Gateway's chart is not ours.
   lifecycle {
     precondition {
-      condition     = can(regex("^v?([3-9]|[1-9][0-9]+)\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$", var.ngf_chart_version)) || can(regex("^v?2\\.([3-9]|[1-9][0-9]+)\\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$", var.ngf_chart_version))
+      condition = anytrue([
+        can(regex("^v?([3-9]|[1-9][0-9]+)\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$", var.ngf_chart_version)),
+        can(regex("^v?2\\.([4-9]|[1-9][0-9]+)\\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$", var.ngf_chart_version)),
+        can(regex("^v?2\\.3\\.[1-9][0-9]*(-[0-9A-Za-z][0-9A-Za-z.-]*)?$", var.ngf_chart_version)),
+        can(regex("^v?2\\.3\\.0$", var.ngf_chart_version)),
+      ])
       error_message = "ngf_chart_version must be 2.3.0 or later: the module sets the NginxProxy access log format (spec.logging.accessLog.format), which NGINX Gateway Fabric supports from 2.3.0. Got \"${var.ngf_chart_version}\"."
     }
   }
