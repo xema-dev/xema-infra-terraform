@@ -3,6 +3,18 @@ locals {
   resource_group_name   = local.create_resource_group ? azurerm_resource_group.this[0].name : var.resource_group_name
 
   public_read = var.acl == "public-read"
+
+  # Version-level immutability: the account's default policy, inherited by every
+  # blob version written to it (this module's containers included).
+  immutable = var.immutable_audit != null
+
+  audit_data_actions = concat(
+    [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+    ],
+    local.immutable && var.immutable_audit.per_blob_policy ? ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action"] : [],
+  )
 }
 
 resource "azurerm_resource_group" "this" {
@@ -41,12 +53,27 @@ resource "azurerm_storage_account" "this" {
 
   lifecycle {
     precondition {
-      condition     = var.recovery_window_days == null || !var.versioning
-      error_message = "recovery_window_days cannot be combined with versioning = true: blob versioning keeps earlier versions with no end, so a deleted file would outlive the window. Soft delete already recovers deleted and overwritten objects without versioning."
+      condition     = var.recovery_window_days == null || !var.versioning || local.immutable
+      error_message = "recovery_window_days cannot be combined with versioning = true unless immutable_audit is set: blob versioning keeps earlier versions with no end, so a deleted file would outlive the window. Soft delete already recovers deleted and overwritten objects without versioning. An immutable audit store keeps its versions for the retention it states, not for the window."
+    }
+    precondition {
+      condition     = !local.immutable || var.versioning
+      error_message = "immutable_audit needs versioning = true: Azure version-level immutability is built on blob versions."
     }
     precondition {
       condition     = var.network_rules == null || var.public_network_access_enabled
       error_message = "network_rules (VNet service endpoints) needs public_network_access_enabled = true: storage evaluates service-endpoint rules on its public endpoint."
+    }
+  }
+
+  # Opt-in only: absent (default) sets no policy. Azure creates it Unlocked;
+  # locked = true needs the account to exist already (a second apply).
+  dynamic "immutability_policy" {
+    for_each = local.immutable ? [var.immutable_audit] : []
+    content {
+      state                         = immutability_policy.value.locked ? "Locked" : "Unlocked"
+      period_since_creation_in_days = immutability_policy.value.retention_days
+      allow_protected_append_writes = immutability_policy.value.allow_protected_append_writes
     }
   }
 
@@ -88,4 +115,22 @@ resource "azurerm_storage_container" "this" {
   name                  = each.value
   storage_account_id    = azurerm_storage_account.this.id
   container_access_type = local.public_read ? "blob" : "private"
+}
+
+# Least privilege for the writer of the audit store: read and write blob data.
+# No delete action: the role cannot remove a blob or a version, and the policy
+# refuses it anyway until the retention ends.
+resource "azurerm_role_definition" "audit_writer" {
+  count = local.immutable ? 1 : 0
+
+  name        = "${var.name}-audit-writer"
+  scope       = azurerm_storage_account.this.id
+  description = "Reads and writes blob data in the immutable audit store ${var.name}; cannot delete."
+
+  permissions {
+    actions      = []
+    data_actions = local.audit_data_actions
+  }
+
+  assignable_scopes = [azurerm_storage_account.this.id]
 }

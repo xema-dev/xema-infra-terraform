@@ -36,7 +36,8 @@ variable "recovery_window_days" {
     set, a deleted or overwritten object, and a deleted container, can be recovered for this many days
     and is gone after it, so the number is also the erasure delay of an erased
     person's file. Whole number, 1-365. Azure soft delete; refused together with versioning = true,
-    because blob versioning keeps earlier versions with no end.
+    because blob versioning keeps earlier versions with no end. An immutable_audit
+    store is the exception: it keeps versions for its own retention.
     It does not protect against losing the account itself.
   EOT
   type        = number
@@ -45,6 +46,38 @@ variable "recovery_window_days" {
   validation {
     condition     = var.recovery_window_days == null || (try(var.recovery_window_days == floor(var.recovery_window_days), false) && try(var.recovery_window_days >= 1 && var.recovery_window_days <= 365, false))
     error_message = "recovery_window_days must be null or a whole number of days from 1 to 365."
+  }
+}
+
+variable "immutable_audit" {
+  description = <<-EOT
+    Opt-in immutable audit store: null (default) sets none. When set, the account
+    gets Azure version-level immutability (WORM) with a default time-based
+    retention of retention_days on every blob version, and a custom role
+    "<name>-audit-writer" is created at the account (blob data read and write; no
+    delete). Needs versioning = true. The account must be new: Azure enables
+    version-level immutability only at account creation, so an existing account
+    is replaced. Dedicate the account to the audit data: the policy covers every
+    container in it, and the account cannot be deleted until its containers are.
+    locked = false (default) is the testing state: the policy can be shortened or
+    removed, so a test environment can be torn down. locked = true cannot be
+    undone and cannot be set at creation (Azure creates the policy Unlocked):
+    apply unlocked first, then set it true. per_blob_policy adds the
+    immutableStorage/runAsSuperUser data action, needed only to set or clear a
+    policy on a single blob version; it can also clear an unlocked one.
+    Incompatible with point-in-time restore (this module sets none).
+  EOT
+  type = object({
+    retention_days                = number
+    locked                        = optional(bool, false)
+    allow_protected_append_writes = optional(bool, false)
+    per_blob_policy               = optional(bool, false)
+  })
+  default = null
+
+  validation {
+    condition     = var.immutable_audit == null || (try(var.immutable_audit.retention_days == floor(var.immutable_audit.retention_days), false) && try(var.immutable_audit.retention_days >= 1 && var.immutable_audit.retention_days <= 146000, false))
+    error_message = "immutable_audit.retention_days must be a whole number of days from 1 to 146000."
   }
 }
 
