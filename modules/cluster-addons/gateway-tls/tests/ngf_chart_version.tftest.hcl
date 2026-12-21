@@ -61,10 +61,25 @@ run "fourth_component_is_refused" {
   expect_failures = [var.ngf_chart_version]
 }
 
-run "prerelease_at_the_floor_is_accepted" {
+run "prerelease_of_the_floor_is_refused" {
   command = plan
   variables {
     ngf_chart_version = "2.3.0-rc.1"
+  }
+  expect_failures = [helm_release.nginx_gateway_fabric]
+}
+
+run "prerelease_above_the_floor_is_accepted" {
+  command = plan
+  variables {
+    ngf_chart_version = "2.3.1-rc.1"
+  }
+}
+
+run "prerelease_of_a_later_minor_is_accepted" {
+  command = plan
+  variables {
+    ngf_chart_version = "2.4.0-rc.1"
   }
 }
 
