@@ -59,14 +59,14 @@ jobs:
             bin: terraform
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: ./.github/actions/gitleaks
         if: matrix.engine == 'opentofu'
 
       - name: Set up OpenTofu
         if: matrix.engine == 'opentofu'
-        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1.0.8
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: "1.13.12"
           tofu_wrapper: false
@@ -144,7 +144,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Self-contained (node builtins only): no install, nothing to lock.
       - name: Setup Node.js
@@ -160,7 +160,7 @@ jobs:
         run: node tooling/check-engine-profile.mjs
 
       - name: Set up TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4.1.1
 
       - name: tflint (recursive)
         run: tflint --recursive --no-color
