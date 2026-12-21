@@ -49,17 +49,55 @@ run "renders_unlocked_policy_and_versioning" {
   }
 }
 
-run "locked_is_opt_in" {
+run "append_writes_pass_through_unlocked" {
   command = plan
 
   variables {
     versioning      = true
-    immutable_audit = { retention_days = 30, locked = true, allow_protected_append_writes = true }
+    immutable_audit = { retention_days = 30, allow_protected_append_writes = true }
   }
 
   assert {
-    condition     = azurerm_storage_account.this.immutability_policy[0].state == "Locked" && azurerm_storage_account.this.immutability_policy[0].allow_protected_append_writes
-    error_message = "locked = true renders Locked, and append writes pass through."
+    condition     = azurerm_storage_account.this.immutability_policy[0].state == "Unlocked" && azurerm_storage_account.this.immutability_policy[0].allow_protected_append_writes
+    error_message = "allow_protected_append_writes renders with locked = false too."
+  }
+}
+
+# The provider (not this mock) refuses Locked on a create at plan time
+# ("initial value of immutability_policy.0.state can be either Disabled or
+# Unlocked") and updates Unlocked to Locked in place, so the module only has to
+# keep the account and role unchanged apart from the state. The mock does not run
+# the provider's checks: this proves the module's side of the second apply.
+run "unlocked_first" {
+  command = apply
+
+  variables {
+    versioning      = true
+    immutable_audit = { retention_days = 30 }
+  }
+
+  assert {
+    condition     = azurerm_storage_account.this.immutability_policy[0].state == "Unlocked"
+    error_message = "the first apply is Unlocked."
+  }
+}
+
+run "then_locked_changes_only_the_state" {
+  command = plan
+
+  variables {
+    versioning      = true
+    immutable_audit = { retention_days = 30, locked = true }
+  }
+
+  assert {
+    condition = (
+      azurerm_storage_account.this.immutability_policy[0].state == "Locked"
+      && azurerm_storage_account.this.immutability_policy[0].period_since_creation_in_days == 30
+      && azurerm_storage_account.this.name == "satest"
+      && azurerm_role_definition.audit_writer[0].name == "satest-audit-writer"
+    )
+    error_message = "locking changes the policy state of the same account; its name, retention and role stay."
   }
 }
 

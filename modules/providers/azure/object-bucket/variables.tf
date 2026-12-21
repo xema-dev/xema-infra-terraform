@@ -62,8 +62,10 @@ variable "immutable_audit" {
     container in it, and the account cannot be deleted until its containers are.
     locked = false (default) is the testing state: the policy can be shortened or
     removed, so a test environment can be torn down. locked = true cannot be
-    undone and cannot be set at creation (Azure creates the policy Unlocked):
-    apply unlocked first, then set it true.
+    undone and cannot be set at creation (the azurerm provider refuses it at
+    plan, as Azure creates the policy Unlocked): apply unlocked first, then set
+    it true, which updates the account in place. Never set it back to false:
+    the provider replaces a Locked account.
     Incompatible with point-in-time restore (this module sets none).
   EOT
   type = object({
