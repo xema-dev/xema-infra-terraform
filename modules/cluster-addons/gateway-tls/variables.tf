@@ -52,10 +52,9 @@ variable "ngf_chart_version" {
   nullable    = false
   default     = "2.7.2"
 
-  # The access log format the module sets on the NginxProxy (spec.logging.accessLog.format) exists from NGF 2.3.0.
   validation {
-    condition     = can(regex("^v?([3-9]|[1-9][0-9]+)\\.[0-9]+\\.[0-9]+", var.ngf_chart_version)) || can(regex("^v?2\\.([3-9]|[1-9][0-9]+)\\.[0-9]+", var.ngf_chart_version))
-    error_message = "ngf_chart_version must be 2.3.0 or later: the module sets the NginxProxy access log format (spec.logging.accessLog.format), which NGINX Gateway Fabric supports from 2.3.0. Got \"${var.ngf_chart_version}\"."
+    condition     = can(regex("^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$", var.ngf_chart_version))
+    error_message = "ngf_chart_version must be a chart version such as 2.7.2 (optionally with a v prefix and a -prerelease suffix). Got \"${var.ngf_chart_version}\"."
   }
 }
 

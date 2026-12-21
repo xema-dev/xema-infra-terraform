@@ -134,9 +134,9 @@ variable "network_rules" {
 }
 
 variable "shared_access_key_enabled" {
-  description = "Allow account-key (shared key) authentication — what the platform's blob-storage adapter uses today. Disable only once every consumer authenticates with Entra identities."
+  description = "Allow account-key (shared key) authentication — what the platform's blob-storage adapter uses today. null (default) means true, except for an immutable_audit account, where it means false (the writer uses its Entra identity); true with immutable_audit is refused. Disable elsewhere only once every consumer authenticates with Entra identities."
   type        = bool
-  default     = true
+  default     = null
 }
 
 variable "resource_group_name" {

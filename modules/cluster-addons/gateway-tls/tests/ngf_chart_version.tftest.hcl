@@ -34,7 +34,7 @@ run "version_2_2_x_is_refused" {
   variables {
     ngf_chart_version = "2.2.9"
   }
-  expect_failures = [var.ngf_chart_version]
+  expect_failures = [helm_release.nginx_gateway_fabric]
 }
 
 run "version_1_x_is_refused" {
@@ -42,5 +42,38 @@ run "version_1_x_is_refused" {
   variables {
     ngf_chart_version = "1.6.2"
   }
+  expect_failures = [helm_release.nginx_gateway_fabric]
+}
+
+run "trailing_junk_is_refused" {
+  command = plan
+  variables {
+    ngf_chart_version = "2.3.0junk"
+  }
   expect_failures = [var.ngf_chart_version]
+}
+
+run "fourth_component_is_refused" {
+  command = plan
+  variables {
+    ngf_chart_version = "2.3.0.1"
+  }
+  expect_failures = [var.ngf_chart_version]
+}
+
+run "prerelease_at_the_floor_is_accepted" {
+  command = plan
+  variables {
+    ngf_chart_version = "2.3.0-rc.1"
+  }
+}
+
+run "customer_managed_gateway_may_name_an_older_chart" {
+  command = plan
+  variables {
+    gateway_implementation = "customer-managed"
+    customer_gateway       = { name = "g", namespace = "n", http_section_name = "http", https_section_names = ["https"] }
+    listeners              = {}
+    ngf_chart_version      = "2.2.0"
+  }
 }
