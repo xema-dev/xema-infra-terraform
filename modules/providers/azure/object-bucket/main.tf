@@ -26,7 +26,7 @@ locals {
     not_data_actions  = []
     assignable_scopes = [azurerm_storage_account.this.id]
   } : null
-  create_audit_role = local.immutable && var.immutable_audit.create_writer_role
+  create_audit_role = local.immutable ? var.immutable_audit.create_writer_role : false
 }
 
 resource "azurerm_resource_group" "this" {
