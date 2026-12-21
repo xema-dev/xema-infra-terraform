@@ -69,11 +69,17 @@ jobs:
         with:
           node-version-file: .node-version
 
-      # The gateway-tls chart test renders the chart with helm.
+      # The gateway-tls chart test reads the module's values with tofu and renders the chart with helm.
       - name: Install helm
-        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
           version: v3.22.0
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "1.13.12"
+          tofu_wrapper: false
 
       - name: node --test
         run: node --test tooling/check-engine-profile.test.mjs tooling/check-assigned-roles.test.mjs tooling/gateway-tls-nginxproxy.test.mjs 'tooling/bind/*.test.mjs'
