@@ -40,6 +40,11 @@ output "resource_group_name" {
 }
 
 output "audit_writer_role_definition_id" {
-  description = "Resource id of the audit-writer custom role (null unless immutable_audit is set). Assign it to the audit writer with azurerm_role_assignment at the account scope."
+  description = "Resource id of the audit-writer custom role (null unless the module creates it: immutable_audit set and create_writer_role true). Assign it to the audit writer with azurerm_role_assignment at the account scope."
   value       = one(azurerm_role_definition.audit_writer[*].role_definition_resource_id)
+}
+
+output "audit_writer_role" {
+  description = "The audit-writer role this module defines or would define (null unless immutable_audit is set): name, actions, data_actions, not_actions, not_data_actions and assignable_scopes. A root with the rights to create role definitions uses it when create_writer_role is false."
+  value       = local.audit_role
 }

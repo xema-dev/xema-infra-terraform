@@ -66,11 +66,15 @@ variable "immutable_audit" {
     plan, as Azure creates the policy Unlocked): apply unlocked first, then set
     it true, which updates the account in place. Never set it back to false:
     the provider replaces a Locked account.
+    create_writer_role = false creates no role here (the pipeline identity may lack
+    Microsoft.Authorization write): define it in a privileged root from the
+    audit_writer_role output.
     Incompatible with point-in-time restore (this module sets none).
   EOT
   type = object({
     retention_days                = number
     locked                        = optional(bool, false)
+    create_writer_role            = optional(bool, true)
     allow_protected_append_writes = optional(bool, false)
   })
   default = null
