@@ -179,6 +179,7 @@ module "tenancy" {
 
   pooler_auth          = var.pooler_auth
   pooler_auth_password = var.pooler_auth_password
+  pooler_auth_grants   = var.pooler_auth_grants
 
   # The org database pool's extension template; null creates none.
   extension_template = var.extension_template

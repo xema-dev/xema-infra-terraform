@@ -4,6 +4,10 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## Unreleased — a deployment grants its own login creators on the pooler auth database
+
+A root using `stacks/azure/xema-substrate` needs no change (minor): off by default, a plan on an existing root shows nothing new (a root with `postgres_pooler_auth` set plans nothing new either). **Why:** the pooler's apply granted only the creators that existed when it last ran, so a deployment applied later had its logins refused at the pooler. **Now:** `modules/postgres-tenancy`, `providers/azure/managed-postgres` (`pooler_auth_grants`) and the Azure stack (`postgres_pooler_auth_grants`) take `{ owner, database, sql }` and run it in the deployment's own apply, after its roles, pool admin and `pooler_auth`; a missing auth database or creator is printed as a `WARN` line in the apply. `pooler_auth` now waits for the roles and the pool admin, and prints its own warnings the same way. **Adopt:** pass the `postgres_pooler_auth_grants` of xema-deploy's Terraform roster when it carries one.
+
 ## Unreleased — the create_writer_role flip is documented in an order that works
 
 No consumer change (documentation only). **Why:** the v0.44.0 text told an existing account flipping `create_writer_role` from true to false to define the external role first from the `audit_writer_role` output, but that name is the module's own role name, so the two conflict. **Now:** the module README ("Immutable audit store") gives the order: define the external role under another name (for example `<name>-audit-writer-external`) in the privileged root, assign it, confirm the writer works, remove the module role's assignment, then flip; for false to true, flip, assign the module's role, confirm, then remove the external assignment and role. It also shows the output passed to the privileged root as an input and that its lists go in the `permissions` block with a `scope`. **Adopt:** nothing; an account already flipped by the old order should follow the README.

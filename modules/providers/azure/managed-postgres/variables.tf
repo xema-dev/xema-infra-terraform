@@ -229,6 +229,16 @@ variable "pooler_auth_password" {
   default     = null
 }
 
+variable "pooler_auth_grants" {
+  description = "The grants of the deployment's own login creators on the pooler auth database, passed to modules/postgres-tenancy (its variables.tf says what the object carries). Null (default): nothing."
+  type = object({
+    owner    = string
+    database = string
+    sql      = string
+  })
+  default = null
+}
+
 variable "extension_template" {
   description = "The org database pool's extension template database, passed to modules/postgres-tenancy (its README says what is created): `{ name, extensions }`, the name being `<application role>_extension_template`. Null (default): nothing is created."
   type = object({

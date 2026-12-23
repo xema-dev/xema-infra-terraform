@@ -86,4 +86,4 @@ jobs:
           tofu_wrapper: false
 
       - name: node --test
-        run: node --test tooling/check-engine-profile.test.mjs tooling/check-assigned-roles.test.mjs tooling/gateway-tls-nginxproxy.test.mjs 'tooling/bind/*.test.mjs'
+        run: node --test tooling/check-engine-profile.test.mjs tooling/check-assigned-roles.test.mjs tooling/gateway-tls-nginxproxy.test.mjs tooling/postgres-tenancy-pooler-grants.test.mjs 'tooling/bind/*.test.mjs'

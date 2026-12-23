@@ -672,11 +672,21 @@ resource "terraform_data" "extension_template_marker" {
 # its owner. Every statement converges, so a re-run is a no-op.
 # The password is read from the step's environment by psql itself (a backtick
 # `\set`), so it is never in argv, in the SQL text or in the logs.
+#
+# WARNINGS ARE PRINTED BY A SECOND PROVISIONER. Terraform suppresses all output
+# of a local-exec whose configuration holds a sensitive value (PGPASSWORD), so
+# the psql step writes what the server warns about to a file named after the
+# step's own id, and a provisioner that reads no sensitive value prints it.
 # ---------------------------------------------------------------------------
 
 locals {
   pooler_auth_enabled = var.pooler_auth != null
   pooler_auth_prelude = "\\set pooler_auth_password `printf '%s' \"$XEMA_POOLER_AUTH_PASSWORD\"`"
+
+  # Shell text; each provisioner appends its own self.id. NOTICEs are silenced
+  # in the SQL sessions, so on success the file holds warnings only.
+  psql_warnings_file_prefix = "$${TMPDIR:-/tmp}/xema-postgres-tenancy-warnings."
+  psql_quiet_notices        = "SET client_min_messages = warning;"
 }
 
 resource "terraform_data" "pooler_auth" {
@@ -698,7 +708,16 @@ resource "terraform_data" "pooler_auth" {
   }
 
   provisioner "local-exec" {
-    command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pooler auth objects' >&2; exit 127; }; printf '%s\\n%s\\n' \"$XEMA_POOLER_AUTH_PRELUDE\" \"$XEMA_POOLER_AUTH_BOOTSTRAP_SQL\" | PGDATABASE=postgres psql -X -q -v ON_ERROR_STOP=1 -f - && printf '%s\\nSET ROLE \"%s\";\\n%s\\n' \"$XEMA_POOLER_AUTH_PRELUDE\" \"$XEMA_POOLER_AUTH_OWNER\" \"$XEMA_POOLER_AUTH_DATABASE_SQL\" | PGDATABASE=\"$XEMA_POOLER_AUTH_DATABASE\" psql -X -q -v ON_ERROR_STOP=1 -f -"
+    command = <<-EOT
+      command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pooler auth objects' >&2; exit 127; }
+      warnings="${local.psql_warnings_file_prefix}${self.id}"
+      status=0
+      {
+        printf '%s\n%s\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_AUTH_PRELUDE" "$XEMA_POOLER_AUTH_BOOTSTRAP_SQL" | PGDATABASE=postgres psql -X -q -v ON_ERROR_STOP=1 -f - &&
+        printf '%s\n%s\nSET ROLE "%s";\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_AUTH_PRELUDE" "$XEMA_POOLER_AUTH_OWNER" "$XEMA_POOLER_AUTH_DATABASE_SQL" | PGDATABASE="$XEMA_POOLER_AUTH_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -f -
+      } 2>"$warnings" || status=$?
+      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; rm -f "$warnings"; exit "$status"; fi
+    EOT
     environment = {
       PGHOST                         = self.input.host
       PGPORT                         = tostring(self.input.port)
@@ -711,7 +730,17 @@ resource "terraform_data" "pooler_auth" {
       XEMA_POOLER_AUTH_DATABASE_SQL  = self.input.database_sql
       XEMA_POOLER_AUTH_DATABASE      = self.input.database
       XEMA_POOLER_AUTH_OWNER         = self.input.owner
+      XEMA_PSQL_QUIET_NOTICES        = local.psql_quiet_notices
     }
+  }
+
+  # No sensitive value here: this output is shown.
+  provisioner "local-exec" {
+    command = <<-EOT
+      warnings="${local.psql_warnings_file_prefix}${self.id}"
+      if [ -s "$warnings" ]; then sed 's/^/WARN postgres-tenancy: /' "$warnings"; fi
+      rm -f "$warnings"
+    EOT
   }
 
   lifecycle {
@@ -729,8 +758,11 @@ resource "terraform_data" "pooler_auth" {
     }
   }
 
+  # The SQL grants the creators that exist, so they are made first.
   depends_on = [
     postgresql_grant_role.connecting_role,
+    postgresql_role.this,
+    postgresql_role.pool_admin,
   ]
 }
 
@@ -742,3 +774,90 @@ check "pooler_auth_password_without_pooler_auth" {
   }
 }
 
+
+# ---------------------------------------------------------------------------
+# POOLER AUTH GRANTS. A deployment behind a pooler makes its own login creators,
+# in its own apply, so the same apply grants them CONNECT, USAGE and EXECUTE on
+# the pooler's auth database. xema-deploy's roster renders the SQL
+# (pooler_auth_grants), never a second copy here; it warns about a creator that
+# does not exist. When the auth database itself does not exist yet, the step
+# warns and succeeds: the pooler's own apply grants these creators, which exist
+# by then.
+# ---------------------------------------------------------------------------
+
+resource "terraform_data" "pooler_auth_grants" {
+  count = var.pooler_auth_grants == null ? 0 : 1
+
+  input = {
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
+    database = var.pooler_auth_grants.database
+    owner    = var.pooler_auth_grants.owner
+    sql      = var.pooler_auth_grants.sql
+  }
+
+  # A new or replaced role starts with no grant; its id is unknown in the plan,
+  # which replaces this step. Not replace_triggered_by: that refuses a resource
+  # with no instance, and most deployments have no pool admin.
+  triggers_replace = {
+    database   = var.pooler_auth_grants.database
+    owner      = var.pooler_auth_grants.owner
+    sql_sha256 = sha256(var.pooler_auth_grants.sql)
+    roles      = jsonencode({ for name, role in postgresql_role.this : name => role.id })
+    pool_admin = jsonencode(postgresql_role.pool_admin[*].id)
+  }
+
+  provisioner "local-exec" {
+    command = <<-EOT
+      command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it grants the login creators on the pooler auth database' >&2; exit 127; }
+      warnings="${local.psql_warnings_file_prefix}${self.id}"
+      status=0
+      found=$(printf '%s\n' "SELECT 1 FROM pg_database WHERE datname = :'auth_database';" | PGDATABASE=postgres psql -X -q -t -A -v ON_ERROR_STOP=1 -v auth_database="$XEMA_POOLER_GRANTS_DATABASE" -f - 2>"$warnings") || status=$?
+      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; rm -f "$warnings"; exit "$status"; fi
+      if [ -z "$found" ]; then
+        printf 'the auth database %s does not exist yet; the apply of the pooler itself will grant these login creators\n' "$XEMA_POOLER_GRANTS_DATABASE" >"$warnings"
+        exit 0
+      fi
+      printf '%s\nSET ROLE "%s";\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_GRANTS_OWNER" "$XEMA_POOLER_GRANTS_SQL" | PGDATABASE="$XEMA_POOLER_GRANTS_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -f - 2>"$warnings" || status=$?
+      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; rm -f "$warnings"; exit "$status"; fi
+    EOT
+    environment = {
+      PGHOST                      = self.input.host
+      PGPORT                      = tostring(self.input.port)
+      PGSSLMODE                   = try(var.sql_connection.sslmode, "require")
+      PGUSER                      = var.connecting_role
+      PGPASSWORD                  = var.connecting_password == null ? "" : var.connecting_password
+      XEMA_POOLER_GRANTS_DATABASE = self.input.database
+      XEMA_POOLER_GRANTS_OWNER    = self.input.owner
+      XEMA_POOLER_GRANTS_SQL      = self.input.sql
+      XEMA_PSQL_QUIET_NOTICES     = local.psql_quiet_notices
+    }
+  }
+
+  # No sensitive value here: this output is shown.
+  provisioner "local-exec" {
+    command = <<-EOT
+      warnings="${local.psql_warnings_file_prefix}${self.id}"
+      if [ -s "$warnings" ]; then sed 's/^/WARN postgres-tenancy: /' "$warnings"; fi
+      rm -f "$warnings"
+    EOT
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.role_ownership == "installation"
+      error_message = "pooler_auth_grants needs role_ownership = \"installation\": it grants the roles of an installation, by psql."
+    }
+    precondition {
+      condition     = var.sql_connection != null
+      error_message = "pooler_auth_grants needs sql_connection: the grants are written by psql."
+    }
+  }
+
+  depends_on = [
+    postgresql_grant_role.connecting_role,
+    postgresql_role.this,
+    postgresql_role.pool_admin,
+    terraform_data.pooler_auth,
+  ]
+}

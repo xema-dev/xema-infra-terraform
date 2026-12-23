@@ -188,6 +188,7 @@ module "postgres" {
 
   pooler_auth          = var.postgres_pooler_auth
   pooler_auth_password = var.postgres_pooler_auth_password
+  pooler_auth_grants   = var.postgres_pooler_auth_grants
 
   extension_template = var.postgres_extension_template
 }
@@ -239,6 +240,7 @@ module "postgres_tenancy" {
 
   pooler_auth          = var.postgres_pooler_auth
   pooler_auth_password = var.postgres_pooler_auth_password
+  pooler_auth_grants   = var.postgres_pooler_auth_grants
 
   extension_template = var.postgres_extension_template
 }
