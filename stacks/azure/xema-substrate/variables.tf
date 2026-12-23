@@ -814,6 +814,22 @@ variable "postgres_pooler_auth_password" {
   default     = null
 }
 
+variable "postgres_pooler_auth_grants" {
+  description = <<-EOT
+    The grants of this deployment's own login creators on the pooler auth
+    database (modules/postgres-tenancy § pooler_auth_grants): the
+    `postgres_pooler_auth_grants` of xema-deploy's Terraform roster, passed as
+    it is. Null (default): nothing. Needs postgres_role_ownership =
+    "installation".
+  EOT
+  type = object({
+    owner    = string
+    database = string
+    sql      = string
+  })
+  default = null
+}
+
 variable "postgres_extension_template" {
   description = <<-EOT
     The org database pool's extension template database

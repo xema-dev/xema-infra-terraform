@@ -315,6 +315,32 @@ variable "pooler_auth_password" {
   default     = null
 }
 
+variable "pooler_auth_grants" {
+  description = <<-EOT
+    The grants a deployment behind a pooler gives its own login creators on
+    that pooler's auth database (CONNECT, USAGE, EXECUTE). Default null: nothing.
+
+    xema-deploy's Terraform roster renders it (never a second copy here):
+
+    - `owner`: the NOLOGIN role that owns the auth database; `sql` runs after
+      `SET ROLE <owner>`, so connecting_role must be a member of it.
+    - `database`: the auth database, where `sql` runs.
+    - `sql`: the GRANTs for this deployment's creators only; it raises a WARNING
+      for one that does not exist.
+
+    Runs after the roles, the pool admin and pooler_auth, and again when the SQL
+    changes or a role or the pool admin is replaced. When `database` does not
+    exist yet, the apply warns and succeeds: the pooler's own apply grants these
+    creators. Needs role_ownership = "installation" and sql_connection.
+  EOT
+  type = object({
+    owner    = string
+    database = string
+    sql      = string
+  })
+  default = null
+}
+
 variable "extension_template" {
   description = <<-EOT
     The deployment's EXTENSION TEMPLATE database, the one object the self-hosted
