@@ -330,8 +330,11 @@ variable "pooler_auth_grants" {
 
     Runs after the roles, the pool admin and pooler_auth, and again when the SQL
     changes or a role or the pool admin is replaced. When `database` does not
-    exist yet, the apply warns and succeeds: the pooler's own apply grants these
-    creators. Needs role_ownership = "installation" and sql_connection.
+    exist yet, the apply warns and succeeds. The apply of the pooler's owner
+    grants these creators later only if this deployment is listed in that
+    owner's `secret-inputs.yaml#pgbouncer.tenants`; otherwise it grants nothing
+    and revokes the marked roles it does not list. Needs role_ownership =
+    "installation" and sql_connection.
   EOT
   type = object({
     owner    = string

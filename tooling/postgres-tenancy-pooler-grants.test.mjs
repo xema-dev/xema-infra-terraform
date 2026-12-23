@@ -1,12 +1,24 @@
-// What an operator sees from the pooler auth steps of modules/postgres-tenancy:
-// a real `tofu apply` of the module with a stub `psql` on PATH. With no roles
-// and no databases the postgresql provider manages nothing, so no server is
-// reached. `tofu test` cannot prove this: it does not show provisioner output.
+// The behaviour of the pooler auth steps of modules/postgres-tenancy, with a
+// stub `psql` on PATH. What an operator sees, and the order of the two steps,
+// come from a real `tofu apply`: with no roles and no databases the postgresql
+// provider manages nothing, so no server is reached, and `tofu test` shows no
+// provisioner output. What a replaced role does comes from `tofu plan
+// -refresh=false` with the real provider over a state that already holds the
+// roles: a mock provider keeps the id through a replacement, so it cannot show
+// it.
 //
 //   node --test tooling/postgres-tenancy-pooler-grants.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -18,19 +30,40 @@ const work = mkdtempSync(join(tmpdir(), 'pooler-grants-'));
 const bin = join(work, 'bin');
 const root = join(work, 'root');
 const scratch = join(work, 'tmp');
+const calls = join(work, 'psql.log');
+const replaceRoot = join(work, 'replace');
 
 const stubPsql = `#!/bin/sh
 sql=$(cat)
+call() { [ -z "$STUB_LOG" ] || echo "$1 umask=$(umask)" >>"$STUB_LOG"; }
 case "$sql" in
-  *pg_database*) [ -n "$STUB_DATABASE_MISSING" ] || echo 1 ;;
+  *pg_database*) call grants; [ -n "$STUB_DATABASE_MISSING" ] || echo 1 ;;
+  *auth-objects*)
+    # Slow, so a grant step that does not wait for this one overtakes it.
+    [ -z "$STUB_SLOW_AUTH" ] || sleep 5
+    call auth
+    echo 'psql:<stdin>:3: WARNING:  login creator acme_dev does not exist' >&2 ;;
   *)
+    call grants
+    if [ -n "$STUB_SIGNAL" ]; then kill -s TERM "$PPID"; exit 0; fi
     if [ -n "$STUB_ERROR" ]; then echo "psql:<stdin>:2: ERROR:  $STUB_ERROR" >&2; exit 3; fi
     echo 'psql:<stdin>:3: WARNING:  login creator acme_dev does not exist' >&2 ;;
 esac
 `;
 
-function rootModule(sql, extra = '') {
+function rootModule(sql, extra = '', managed = []) {
   return `
+terraform {
+  required_providers {
+    postgresql = { source = "cyrilgdn/postgresql" }
+  }
+}
+
+provider "postgresql" {
+  host      = "db.internal.example"
+  superuser = false
+}
+
 module "tenancy" {
   source = ${JSON.stringify(moduleDir)}
 
@@ -38,8 +71,8 @@ module "tenancy" {
   connecting_password = ${JSON.stringify(password)}
   sql_connection      = { host = "db.internal.example" }
   ownership_marker    = "xema-deploy:managed deployment=acme-dev"
-  databases           = []
-  roles               = []
+  databases           = ${JSON.stringify(managed.map((role) => `${role}_biomes`))}
+  roles               = ${JSON.stringify(managed)}
 
   pooler_auth_grants = {
     owner    = "acme_dev_pooler_auth_owner"
@@ -51,8 +84,8 @@ ${extra}
 `;
 }
 
-function tofu(args, env = {}) {
-  const run = spawnSync('tofu', [`-chdir=${root}`, ...args, '-no-color'], {
+function tofu(args, env = {}, dir = root) {
+  const run = spawnSync('tofu', [`-chdir=${dir}`, ...args, '-no-color'], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, TMPDIR: scratch, ...env },
   });
@@ -60,10 +93,26 @@ function tofu(args, env = {}) {
   return { status: run.status, output: `${run.stdout}${run.stderr}` };
 }
 
+const poolerAuth = `
+  pooler_auth = {
+    auth_user        = "acme_dev_pooler_auth"
+    owner            = "acme_dev_pooler_auth_owner"
+    database         = "acme_dev_pooler_auth"
+    connection_limit = 3
+    bootstrap_sql    = "SELECT 'auth-objects';"
+    database_sql     = "SELECT 'auth-objects';"
+  }
+  pooler_auth_password = ${JSON.stringify(password)}
+`;
+
+const leftovers = () => readdirSync(scratch).filter((name) => name.startsWith('xema-'));
+
 function apply(sql, env, extra) {
   writeFileSync(join(root, 'main.tf'), rootModule(sql, extra));
   return tofu(['apply', '-auto-approve', '-input=false'], env);
 }
+
+after(() => rmSync(work, { recursive: true, force: true }));
 
 describe('postgres-tenancy pooler auth steps', () => {
   before(() => {
@@ -75,17 +124,12 @@ describe('postgres-tenancy pooler auth steps', () => {
     assert.equal(init.status, 0, init.output);
   });
 
-  after(() => rmSync(work, { recursive: true, force: true }));
-
   it('prints a skipped creator as a WARN line and leaves no file behind', () => {
     const run = apply('SELECT 1;');
     assert.equal(run.status, 0, run.output);
     assert.match(run.output, /WARN postgres-tenancy: .*WARNING: {2}login creator acme_dev does not exist/);
     assert.ok(!run.output.includes(password));
-    assert.deepEqual(
-      readdirSync(scratch).filter((name) => name.startsWith('xema-')),
-      [],
-    );
+    assert.deepEqual(leftovers(), []);
   });
 
   it('runs no step when nothing changed', () => {
@@ -109,24 +153,91 @@ describe('postgres-tenancy pooler auth steps', () => {
     assert.ok(!run.output.includes(password));
   });
 
-  it('prints the warnings of the pooler auth objects too', () => {
-    const run = apply(
-      'SELECT 4;',
-      {},
-      `
-  pooler_auth = {
-    auth_user        = "acme_dev_pooler_auth"
-    owner            = "acme_dev_pooler_auth_owner"
-    database         = "acme_dev_pooler_auth"
-    connection_limit = 3
-    bootstrap_sql    = "SELECT 1;"
-    database_sql     = "SELECT 1;"
-  }
-  pooler_auth_password = ${JSON.stringify(password)}
-`,
-    );
+  it('runs the auth objects before the grants and prints its warnings, from owner-only files', () => {
+    const run = apply('SELECT 4;', { STUB_LOG: calls, STUB_SLOW_AUTH: '1' }, poolerAuth);
     assert.equal(run.status, 0, run.output);
     assert.match(run.output, /module\.tenancy\.terraform_data\.pooler_auth\[0\] \(local-exec\): WARN postgres-tenancy:/);
     assert.ok(!run.output.includes(password));
+    const lines = readFileSync(calls, 'utf8').trim().split('\n');
+    // Bootstrap and database SQL, then the existence check and the grants.
+    assert.deepEqual(
+      lines.map((line) => line.split(' ')[0]),
+      ['auth', 'auth', 'grants', 'grants'],
+    );
+    for (const line of lines) assert.match(line, / umask=0?077$/);
+    assert.deepEqual(leftovers(), []);
+  });
+
+  it('removes the warnings file when the step is signalled', () => {
+    const run = apply('SELECT 5;', { STUB_SIGNAL: '1' });
+    assert.notEqual(run.status, 0, run.output);
+    assert.match(run.output, /signal: terminated/);
+    assert.deepEqual(leftovers(), []);
+  });
+
+});
+
+// The grant step's state comes from a real apply with no roles; the roles and the
+// pool admin are then written into it as a server would have left them.
+describe('postgres-tenancy pooler grant step', () => {
+  const admin = 'acme_dev_biomes_pool_admin';
+  const withRoles = rootModule(
+    'SELECT 1;',
+    `
+  database_owners            = { acme_dev_biomes = "acme_dev" }
+  scoped_pool_admin          = { database = "acme_dev_biomes" }
+  scoped_pool_admin_password = ${JSON.stringify(password)}
+`,
+    ['acme_dev'],
+  );
+
+  function run(args) {
+    const result = tofu(args, {}, replaceRoot);
+    assert.equal(result.status, 0, result.output);
+    return result.output;
+  }
+
+  function grantStepActions(...replace) {
+    run(['plan', '-refresh=false', '-input=false', '-out=plan', ...replace.map((address) => `-replace=${address}`)]);
+    const plan = JSON.parse(run(['show', '-json', 'plan']));
+    return plan.resource_changes.find((entry) => entry.address === 'module.tenancy.terraform_data.pooler_auth_grants[0]')
+      .change.actions;
+  }
+
+  before(() => {
+    mkdirSync(replaceRoot);
+    writeFileSync(join(replaceRoot, 'main.tf'), rootModule('SELECT 1;'));
+    run(['init', '-input=false']);
+    run(['apply', '-auto-approve', '-input=false']);
+
+    const statePath = join(replaceRoot, 'terraform.tfstate');
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    const step = state.resources.find((resource) => resource.name === 'pooler_auth_grants');
+    const triggers = step.instances[0].attributes.triggers_replace.value;
+    triggers.roles = JSON.stringify({ acme_dev: 'acme_dev' });
+    triggers.pool_admin = JSON.stringify([admin]);
+    const role = (name, index, resource) => ({
+      module: 'module.tenancy',
+      mode: 'managed',
+      type: 'postgresql_role',
+      name: resource,
+      provider: 'provider["registry.opentofu.org/cyrilgdn/postgresql"]',
+      instances: [{ index_key: index, schema_version: 0, attributes: { id: name, name } }],
+    });
+    state.resources.push(role('acme_dev', 'acme_dev', 'this'), role(admin, 0, 'pool_admin'));
+    writeFileSync(statePath, JSON.stringify(state));
+    writeFileSync(join(replaceRoot, 'main.tf'), withRoles);
+  });
+
+  it('is left alone while its roles stay', () => {
+    assert.deepEqual(grantStepActions(), ['no-op']);
+  });
+
+  it('is replaced when a role is replaced', () => {
+    assert.deepEqual(grantStepActions('module.tenancy.postgresql_role.this["acme_dev"]'), ['delete', 'create']);
+  });
+
+  it('is replaced when the pool admin is replaced', () => {
+    assert.deepEqual(grantStepActions('module.tenancy.postgresql_role.pool_admin[0]'), ['delete', 'create']);
   });
 });
