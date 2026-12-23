@@ -687,6 +687,16 @@ locals {
   # in the SQL sessions, so on success the file holds warnings only.
   psql_warnings_file_prefix = "$${TMPDIR:-/tmp}/xema-postgres-tenancy-warnings."
   psql_quiet_notices        = "SET client_min_messages = warning;"
+
+  # Follows the `warnings=` line of every step that touches the file: owner-only,
+  # and removed when the step fails or is signalled. A successful psql step
+  # leaves it for the provisioner that prints it, which removes it. The signal
+  # is raised again, so the step ends as it would without the trap.
+  psql_warnings_guard = <<-EOT
+    umask 077
+    trap '[ "$?" -eq 0 ] || rm -f "$warnings"' EXIT
+    for signal in HUP INT TERM; do trap "rm -f \"\$warnings\"; trap - $signal; kill -s $signal \$\$" "$signal"; done
+  EOT
 }
 
 resource "terraform_data" "pooler_auth" {
@@ -711,12 +721,13 @@ resource "terraform_data" "pooler_auth" {
     command = <<-EOT
       command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pooler auth objects' >&2; exit 127; }
       warnings="${local.psql_warnings_file_prefix}${self.id}"
+      ${local.psql_warnings_guard}
       status=0
       {
         printf '%s\n%s\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_AUTH_PRELUDE" "$XEMA_POOLER_AUTH_BOOTSTRAP_SQL" | PGDATABASE=postgres psql -X -q -v ON_ERROR_STOP=1 -f - &&
         printf '%s\n%s\nSET ROLE "%s";\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_AUTH_PRELUDE" "$XEMA_POOLER_AUTH_OWNER" "$XEMA_POOLER_AUTH_DATABASE_SQL" | PGDATABASE="$XEMA_POOLER_AUTH_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -f -
       } 2>"$warnings" || status=$?
-      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; rm -f "$warnings"; exit "$status"; fi
+      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
     EOT
     environment = {
       PGHOST                         = self.input.host
@@ -738,6 +749,7 @@ resource "terraform_data" "pooler_auth" {
   provisioner "local-exec" {
     command = <<-EOT
       warnings="${local.psql_warnings_file_prefix}${self.id}"
+      ${local.psql_warnings_guard}
       if [ -s "$warnings" ]; then sed 's/^/WARN postgres-tenancy: /' "$warnings"; fi
       rm -f "$warnings"
     EOT
@@ -781,8 +793,10 @@ check "pooler_auth_password_without_pooler_auth" {
 # the pooler's auth database. xema-deploy's roster renders the SQL
 # (pooler_auth_grants), never a second copy here; it warns about a creator that
 # does not exist. When the auth database itself does not exist yet, the step
-# warns and succeeds: the pooler's own apply grants these creators, which exist
-# by then.
+# warns and succeeds. The apply of the pooler's owner grants these creators
+# later ONLY when this deployment is listed in that owner's
+# secret-inputs.yaml#pgbouncer.tenants; for one it does not list it grants
+# nothing, and revokes the marked roles.
 # ---------------------------------------------------------------------------
 
 resource "terraform_data" "pooler_auth_grants" {
@@ -811,15 +825,16 @@ resource "terraform_data" "pooler_auth_grants" {
     command = <<-EOT
       command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it grants the login creators on the pooler auth database' >&2; exit 127; }
       warnings="${local.psql_warnings_file_prefix}${self.id}"
+      ${local.psql_warnings_guard}
       status=0
       found=$(printf '%s\n' "SELECT 1 FROM pg_database WHERE datname = :'auth_database';" | PGDATABASE=postgres psql -X -q -t -A -v ON_ERROR_STOP=1 -v auth_database="$XEMA_POOLER_GRANTS_DATABASE" -f - 2>"$warnings") || status=$?
-      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; rm -f "$warnings"; exit "$status"; fi
+      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
       if [ -z "$found" ]; then
-        printf 'the auth database %s does not exist yet; the apply of the pooler itself will grant these login creators\n' "$XEMA_POOLER_GRANTS_DATABASE" >"$warnings"
+        printf 'the auth database %s does not exist yet; the apply of the pooler owner grants these login creators only if its secret-inputs.yaml#pgbouncer.tenants lists this deployment\n' "$XEMA_POOLER_GRANTS_DATABASE" >"$warnings"
         exit 0
       fi
       printf '%s\nSET ROLE "%s";\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_GRANTS_OWNER" "$XEMA_POOLER_GRANTS_SQL" | PGDATABASE="$XEMA_POOLER_GRANTS_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -f - 2>"$warnings" || status=$?
-      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; rm -f "$warnings"; exit "$status"; fi
+      if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
     EOT
     environment = {
       PGHOST                      = self.input.host
@@ -838,6 +853,7 @@ resource "terraform_data" "pooler_auth_grants" {
   provisioner "local-exec" {
     command = <<-EOT
       warnings="${local.psql_warnings_file_prefix}${self.id}"
+      ${local.psql_warnings_guard}
       if [ -s "$warnings" ]; then sed 's/^/WARN postgres-tenancy: /' "$warnings"; fi
       rm -f "$warnings"
     EOT
