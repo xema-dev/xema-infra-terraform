@@ -58,13 +58,13 @@ state is a DECLARATION the consumer makes, never something inferred:
 
 | capability | EXISTING (bind to yours) | MANAGED by this module set | MANAGED in-cluster (deployment root's `infra.yaml`) | NOT REQUIRED |
 | --- | --- | --- | --- | --- |
-| kubernetes | `enable_cluster = false`, `cluster_name` reads it | `providers/<cloud>/cluster` (DOKS, AKS) | — (it is the cluster) | never |
+| kubernetes | `enable_cluster = false`, `cluster_name` reads it | `providers/<cloud>/cluster` (DOKS, AKS, UpCloud Kubernetes) | — (it is the cluster) | never |
 | postgres | `enable_managed_postgres = false` (+ `existing_database_cluster_id` for extension claims); `infra.yaml#postgres.provider: external` | `providers/<cloud>/managed-postgres`, databases from the REQUIRED `platform_databases` roster | `postgres.provider: self-hosted` chart | never |
-| redis | `infra.yaml#redis.provider: external` | `providers/azure/cache` (Azure only; DigitalOcean: no module — bind or self-host) | `redis.provider: self-hosted` (valkey chart) | never |
-| object-store | `infra.yaml#minio.provider: external` | `providers/<cloud>/object-bucket` — per EXTENSION claim on DigitalOcean, the platform account + extension claims on Azure | `minio.provider: self-hosted` chart | never |
+| redis | `infra.yaml#redis.provider: external` | `providers/azure/cache` (Azure only; DigitalOcean and UpCloud: no module — bind or self-host) | `redis.provider: self-hosted` (valkey chart) | never |
+| object-store | `infra.yaml#minio.provider: external` | `providers/<cloud>/object-bucket` — platform `buckets` and EXTENSION claims on DigitalOcean, platform `buckets` on UpCloud, the platform account + extension claims on Azure | `minio.provider: self-hosted` chart | never |
 | etcd | `infra.yaml#etcd.provider: external` (scoped by an etcd namespace per deployment) | **no module** — no cloud here offers it managed | `etcd.provider: self-hosted` chart — the normal answer | never |
 | temporal | `infra.yaml#temporal.provider: external` | **no module** | `temporal.provider: self-hosted` chart | `temporal.provider: disabled` — every workflow service fails fast |
-| dns / gateway | `enable_dns = false` (DNS at your registrar or another zone owner); ingress edge already present in the cluster | `providers/<cloud>/dns` for the zone; `cluster-addons/gateway-tls` for the edge (Gateway API CRDs + NGINX Gateway Fabric + Gateway + cert-manager; or a customer-managed Gateway; wired by the Azure stack today) | — | never |
+| dns / gateway | `enable_dns = false` (DNS at your registrar or another zone owner; the UpCloud stack manages none); ingress edge already present in the cluster | `providers/<cloud>/dns` for the zone; `cluster-addons/gateway-tls` for the edge (Gateway API CRDs + NGINX Gateway Fabric + Gateway + cert-manager; or a customer-managed Gateway; wired by the Azure stack today) | — | never |
 | secret-authority | the deployment root's own generator + an operator-held externals file (the DigitalOcean shape today) | `providers/azure/secrets-backend` (Key Vault) with `cluster-addons/external-secrets`'s per-boundary `SecretStore`s; `cluster-addons/secrets` for operator-provided values as plain Secrets | — | never |
 | identity-realm | `enable_identity_realm = false`; `infra.yaml#keycloak.provider: external` | `identity-realm` — the REALM inside a Keycloak the consumer already runs (`keycloak_url`); this module set does not install Keycloak | `keycloak.provider: self-hosted` chart installs the server | never |
 
@@ -303,6 +303,18 @@ Provisions the managed Kubernetes cluster and its node pools.
   `^[a-z][a-z0-9]{0,11}$`. The default pool cannot carry taints (an AKS rule);
   put tainted pools in additional pools.
 
+**DigitalOcean specifics** (`providers/digitalocean/cluster`)
+
+- Optional `running` (default `true`; `false` sets every pool to 0 nodes, not yet proven on a live cluster), `api_allowed_addresses` (empty sets no firewall) and `ha` (`null` leaves it unset; cannot be turned off).
+- A VPC of your own comes from `providers/digitalocean/network`.
+
+**UpCloud specifics** (`providers/upcloud/cluster`)
+
+- Needs OpenTofu or Terraform 1.11 or later in the root. There are **no** `endpoint`, `kubeconfig_raw` or `cluster_ca_certificate` outputs: the root reads them with `ephemeral "upcloud_kubernetes_cluster"`, so they are never saved; `token` is `""`.
+- `control_plane_plan` and `api_allowed_addresses` are required; a `/0` range is refused.
+- `running = false` sets the node groups to 0 nodes; `min_nodes` / `max_nodes` are not applied (no autoscaler); a changed `kubernetes_version` is not applied by a plan.
+- `providers/upcloud/network` makes the private network (`vpc_id`).
+
 ---
 
 ## `managed-postgres`
@@ -368,6 +380,17 @@ Provisions a managed Postgres instance/cluster plus logical databases and roles.
   TEMPORARY, CREATE` on one it owns) and `CONNECT` is revoked from `PUBLIC`.
   Per-role `create_database` / `connection_limit` come from the optional
   `role_options` map.
+
+**DigitalOcean specifics** (`providers/digitalocean/managed-postgres`)
+
+- Optional `storage_size_mib`; `trusted_sources` (empty creates no database firewall); `tenancy` (`null` creates databases and roles through the API; set, they are created over SQL by `postgres-tenancy` and the root configures the `postgresql` provider with database `defaultdb`, with `psql` on the applying machine).
+
+**UpCloud specifics** (`providers/upcloud/managed-postgres`)
+
+- `storage_gib` is required; `backup_tier` defaults to `regular`. PostgreSQL 16 or later.
+- Databases and roles are always created over SQL (`postgres-tenancy`); the server has no `postgres` database (use `defaultdb`).
+- Private by default; `public_allowed_addresses` opens listed addresses, never a `/0` range.
+- Deletion is refused while `termination_protection` is `true`; deleting a database erases its backups.
 
 ---
 
@@ -460,6 +483,10 @@ A single object-storage bucket (for application/extension use, not Terraform sta
 `recovery_window_days` enables versioning and expires noncurrent versions after that many days (restore
 with `aws s3api list-object-versions` and `copy-object --copy-source "<bucket>/<key>?versionId=<id>"`;
 a deleted key by removing its delete marker). A deleted bucket is not recoverable.
+
+**UpCloud specifics** (`providers/upcloud/object-bucket`): a bucket in a Managed Object Storage
+service (`service_uuid`). Buckets are private; `acl = "public-read"`, `versioning`, `recovery_window_days`
+and `cors_rules` are refused. A deleted bucket or object cannot be recovered.
 
 ## `state-bucket` (bootstrap-only)
 
@@ -657,36 +684,41 @@ stack's separate `sensitive` outputs, read on purpose. A key is `null` when its
 area is disabled (`enable_* = false`), consumed elsewhere, or not modelled on
 that cloud; a consumer branches on `null`, never on which cloud it is on.
 
-| Key | Type | Meaning | Azure | DigitalOcean |
-| --- | --- | --- | --- | --- |
-| `deployment_name` | `string` | the one name the stack derives from | derived | `null` (nothing derived) |
-| `environment` | `string` | `dev \| prod` | input | `null` (no environment axis) |
-| `region` | `string` | cloud region | input | input |
-| `tenant_id` | `string` | identity tenant of the secrets reader identity | secrets backend | `null` |
-| `cluster_name` | `string` | the created or consumed cluster's name | derived/override | input, `null` when `""` |
-| `cluster_resource_group_name` | `string` | the cluster's resource group | created/derived | `null` |
-| `oidc_issuer_url` | `string` | the cluster's OIDC issuer for federated identities (`""` when no cluster facts were needed) | cluster | `null` |
-| `storage_class_name` | `string` | the ReadWriteMany StorageClass | rwx addon | rwx addon |
-| `namespaces` | `set(string)` | the roster ensured on the cluster — exactly `workload_namespaces`; carries NO roles, which namespace plays which part is the consumer's own knowledge | namespaces addon | namespaces addon |
-| `postgres_host` / `postgres_port` | `string` / `number` | the created server | managed postgres | managed postgres |
-| `postgres_app_role` | `string` | the application role the stack created | managed postgres | `null` (roles are a flat input, `postgres_roles`) |
-| `postgres_provisioner_role` | `string` | the role that may CREATE databases at runtime; `null` when the Azure stack's `postgres_provisioner_role = "disabled"` | managed postgres | `null` |
-| `postgres_databases` | `set(string)` | the databases ensured on the created server — `platform_databases` after that stack's naming rule (Azure prefixes `<deployment_name>_`; DigitalOcean uses the names verbatim) | managed postgres | managed postgres |
-| `postgres_private_ip` | `string` | the address Azure allocated to the Postgres private endpoint; `null` unless `postgres_network_access = "private_endpoint"`. The binder writes it to `secret-inputs.yaml` `postgres.privateEndpointAddress` and owns that key (a different value is replaced and reported) | private endpoint | `null` |
-| `blob_account` / `blob_endpoint` / `blob_container_prefix` | `string` | the platform object-storage account, its endpoint, the container prefix. The prefix is the stack's OWN deployment's (`<deployment_name>` unless `blob_container_prefix` is set); a shared substrate's other deployments do not bind it | object storage | `null` (no platform bucket; extension buckets are the separate `extension_buckets` output) |
-| `blob_private_ip` | `string` | the address Azure allocated to the object-storage private endpoint; `null` when storage has none. No deployment reads it yet (the binder ignores it) | private endpoint | `null` |
-| `operator_vault_name` / `operator_vault_uri` | `string` | the operator vault: break-glass/infra secrets, never projected into the cluster | secrets backend | `null` |
-| `secret_store_name` | `string` | the namespaced `SecretStore` every `ExternalSecret` names | secrets backend | `null` |
-| `secret_stores` | `map(object)` | per secret trust boundary (the Azure stack's `secret_store_boundaries`, one vault each): its identity client id, namespaces and vault id | secrets backend | `null` |
-| `redis_host` / `redis_port` | `string` / `number` | the managed cache (TLS port) | cache | `null` |
-| `kubelet_identity_object_id` | `string` | object id of the cluster's kubelet identity, for role assignments (e.g. a registry pull grant) | cluster (created or read) | `null` |
-| `container_registry_login_server` / `container_registry_id` | `string` | the container registry's host and resource id (the scope a consumer grants `AcrPush` to its own CI principal on) | container registry | `null` |
-| `dns_zone` | `string` | the managed zone apex | dns | dns |
-| `dns_name_servers` | `list(string)` | delegate the apex to these | dns | `null` (DigitalOcean's are fixed) |
-| `gateway` | `object({ parent_refs = map({ name, namespace, section_name }), cluster_issuer_name })` | the Gateway listeners the consumer's `HTTPRoute` objects attach to (`parent_refs`, keyed by listener) and the issuer its managed listener certificates come from | gateway addon | `null` |
-| `keycloak_url` / `realm_name` | `string` | the identity realm and where it lives | identity realm | identity realm |
+| Key | Type | Meaning | Azure | DigitalOcean | UpCloud |
+| --- | --- | --- | --- | --- | --- |
+| `deployment_name` | `string` | the one name the stack derives from | derived | input, `null` when `""` | input |
+| `environment` | `string` | `dev \| prod` | input | `null` (no environment axis) | `null` |
+| `region` | `string` | cloud region | input | input | input |
+| `tenant_id` | `string` | identity tenant of the secrets reader identity | secrets backend | `null` | `null` |
+| `cluster_name` | `string` | the created or consumed cluster's name | derived/override | input, else `deployment_name`; `null` when both are `""` | `deployment_name` |
+| `cluster_resource_group_name` | `string` | the cluster's resource group | created/derived | `null` | `null` |
+| `oidc_issuer_url` | `string` | the cluster's OIDC issuer for federated identities (`""` when no cluster facts were needed) | cluster | `null` | `null` |
+| `storage_class_name` | `string` | the ReadWriteMany StorageClass | rwx addon | rwx addon | rwx addon |
+| `namespaces` | `set(string)` | the roster ensured on the cluster — exactly `workload_namespaces`; carries NO roles, which namespace plays which part is the consumer's own knowledge | namespaces addon | namespaces addon | namespaces addon |
+| `postgres_host` / `postgres_port` | `string` / `number` | the created server | managed postgres | managed postgres | managed postgres (private host) |
+| `postgres_app_role` | `string` | the application role the stack created | managed postgres | `null` (roles are a flat input, `postgres_roles`) | `null` (flat input `postgres_roles`) |
+| `postgres_provisioner_role` | `string` | the role that may CREATE databases at runtime; `null` when the Azure stack's `postgres_provisioner_role = "disabled"` | managed postgres | `null` | `null` |
+| `postgres_databases` | `set(string)` | the databases ensured on the created server — `platform_databases` after that stack's naming rule (Azure prefixes `<deployment_name>_`; DigitalOcean uses the names verbatim) | managed postgres | managed postgres | managed postgres (names verbatim) |
+| `postgres_private_ip` | `string` | the address Azure allocated to the Postgres private endpoint; `null` unless `postgres_network_access = "private_endpoint"`. The binder writes it to `secret-inputs.yaml` `postgres.privateEndpointAddress` and owns that key (a different value is replaced and reported) | private endpoint | `null` | `null` |
+| `blob_account` / `blob_endpoint` / `blob_container_prefix` | `string` | the platform object-storage account, its endpoint, the container prefix. The prefix is the stack's OWN deployment's (`<deployment_name>` unless `blob_container_prefix` is set); a shared substrate's other deployments do not bind it | object storage | `blob_endpoint` is the Spaces S3 endpoint when `buckets` is set; account and prefix `null` | `blob_endpoint` is the S3 endpoint when `buckets` is set; account and prefix `null` |
+| `blob_private_ip` | `string` | the address Azure allocated to the object-storage private endpoint; `null` when storage has none. No deployment reads it yet (the binder ignores it) | private endpoint | `null` | `null` |
+| `operator_vault_name` / `operator_vault_uri` | `string` | the operator vault: break-glass/infra secrets, never projected into the cluster | secrets backend | `null` | `null` |
+| `secret_store_name` | `string` | the namespaced `SecretStore` every `ExternalSecret` names | secrets backend | `null` | `null` |
+| `secret_stores` | `map(object)` | per secret trust boundary (the Azure stack's `secret_store_boundaries`, one vault each): its identity client id, namespaces and vault id | secrets backend | `null` | `null` |
+| `redis_host` / `redis_port` | `string` / `number` | the managed cache (TLS port) | cache | `null` | `null` |
+| `kubelet_identity_object_id` | `string` | object id of the cluster's kubelet identity, for role assignments (e.g. a registry pull grant) | cluster (created or read) | `null` | not output |
+| `container_registry_login_server` / `container_registry_id` | `string` | the container registry's host and resource id (the scope a consumer grants `AcrPush` to its own CI principal on) | container registry | `null` | not output |
+| `dns_zone` | `string` | the managed zone apex | dns | dns | `null` (no DNS) |
+| `dns_name_servers` | `list(string)` | delegate the apex to these | dns | `null` (DigitalOcean's are fixed) | `null` |
+| `gateway` | `object({ parent_refs = map({ name, namespace, section_name }), cluster_issuer_name })` | the Gateway listeners the consumer's `HTTPRoute` objects attach to (`parent_refs`, keyed by listener) and the issuer its managed listener certificates come from | gateway addon | `null` | `null` |
+| `keycloak_url` / `realm_name` | `string` | the identity realm and where it lives | identity realm | identity realm | `null` (no realm) |
 
-Adding a key is a change to BOTH stacks in the same commit — a consumer must be
+`cluster_identity` is an object only with `enable_deployer_identity = true`
+(on UpCloud also only with `cluster_endpoint` set), else `null`. The DigitalOcean
+and UpCloud stacks also output `buckets`, `blob_endpoint` and the sensitive
+`blob_access_key_id` / `blob_secret_access_key`.
+
+Adding a key is a change to EVERY stack in the same commit — a consumer must be
 able to read the same shape on every cloud, and a key present on one stack only
 is a cloud leaking into the contract. A new cloud's stack exposes the same map,
 filling what it models and `null` for the rest.

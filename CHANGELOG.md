@@ -4,6 +4,16 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.47.0 — UpCloud substrate, and pause, API firewall, database and bucket inputs on DigitalOcean
+
+No root has to change (minor): every new input is off by default.
+
+A root on `stacks/digitalocean/xema-substrate` or the DigitalOcean modules: the `digitalocean/digitalocean` provider floor is now `>= 2.115`, and the stack and `providers/digitalocean/managed-postgres` also require `cyrilgdn/postgresql` and `hashicorp/random`, so run `init -upgrade` once. New and optional: `deployment_name`, `running`, `api_allowed_addresses`, `cluster_ha`, `create_vpc`, `postgres_storage_gib`, `postgres_allowed_addresses`, `postgres_sql_tenancy` (and its inputs), `buckets`; the module `providers/digitalocean/network`. With `buckets`, the stack outputs `blob_endpoint`, the key outputs and `substrate.blob_endpoint`. `running = false` is not yet proven on a live cluster.
+
+New: `stacks/upcloud/xema-substrate` and `modules/providers/upcloud/` (network, cluster, managed-postgres, object-bucket). Needs OpenTofu or Terraform 1.11 or later and `psql`.
+
+`tooling/bind`: an S3 `substrate.blob_endpoint` (no `blob_account`) is now an operator step and is never written as `objectStore.azureBlobEndpoint`; `blob_access_key_id` and `blob_secret_access_key` are operator steps.
+
 ## v0.46.0 — the postgresql provider's sessions ignore a database's search_path
 
 A root using `modules/postgres-tenancy`, `providers/azure/managed-postgres` or `stacks/azure/xema-substrate` adds one step per database and needs `psql` wherever it has a SQL connection (minor); extensions and grants do not move or change. **Why:** the provider signs in to each database as the admin to grant in it and to create extensions, and calls built-ins unqualified, so a database's owner could set a `search_path` that ran its own functions as the admin. **Now:** before any grant or extension, `psql` runs `ALTER ROLE <connecting role> IN DATABASE <database> SET search_path = pg_catalog`, which the owner cannot override, in every managed database, the extension template and the stack's extension databases, and creates the declared extensions there (in `public`, or the schema the control file names); the `postgresql_extension` resources keep their addresses and state. It runs again when a database is replaced, its extensions or the SQL connection change, or a release changes the statements. **The first plan and apply after the upgrade still refresh the existing grants and extensions, and make any grant change of that apply, before the pin exists**; to close that window, run the statement yourself in each database first. **Limits:** an owner with `CREATEDB` can recreate its database without the pin, and a pin removed outside Terraform is not detected. **Adopt:**
