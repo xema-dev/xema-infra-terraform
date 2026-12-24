@@ -4,19 +4,23 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
-## Unreleased — every psql step of postgres-tenancy ignores the database's search_path
+## v0.45.0 — a deployment grants its own login creators on the pooler auth database
+
+No root has to change (minor): every new input is off by default and an existing root plans nothing new.
+
+### Every psql step of postgres-tenancy ignores the database's search_path
 
 A root using `modules/postgres-tenancy` or `stacks/azure/xema-substrate` needs no change (patch): only the steps' environment changes, so an existing root plans nothing new and a step that already ran does not run again. **Why:** the `scoped_pool_admin` step connects to the application database as `connecting_role` and called `hashtext` and `pg_advisory_xact_lock` by unqualified name. The database's owner can set a `search_path` on it, so a function of the same name created by that owner could run in the administrator's session. **Now:** that step starts with `search_path=pg_catalog`, as the pooler auth steps already do, and so do the role marker, the server version check and the extension template marker.
 
-## Unreleased — the Azure stack warns about Postgres inputs it does not apply
+### The Azure stack warns about Postgres inputs it does not apply
 
 A root using `stacks/azure/xema-substrate` needs no change (patch). **Why:** with `enable_managed_postgres = false` and an empty `platform_databases` the stack manages no tenancy, so `postgres_scoped_pool_admin`, `postgres_pooler_auth`, `postgres_pooler_auth_grants` and `postgres_extension_template` were ignored without a word. **Now:** the plan prints a warning that names them. Nothing else changes.
 
-## Unreleased — a deployment grants its own login creators on the pooler auth database
+### A deployment grants its own login creators on the pooler auth database
 
 A root using `stacks/azure/xema-substrate` needs no change (minor): off by default, a plan on an existing root shows nothing new (a root with `postgres_pooler_auth` set plans nothing new either). **Why:** the pooler's apply granted only the creators that existed when it last ran, so a deployment applied later had its logins refused at the pooler. **Now:** `modules/postgres-tenancy`, `providers/azure/managed-postgres` (`pooler_auth_grants`) and the Azure stack (`postgres_pooler_auth_grants`) take `{ owner, database, sql }` and run it in the deployment's own apply, after its roles, pool admin and `pooler_auth`; a missing auth database or creator is printed as a `WARN` line in the apply. `pooler_auth` now waits for the roles and the pool admin, and prints its own warnings the same way. Both steps start every session with `search_path=pg_catalog`, so nothing set on a database or role can shadow a name. **Adopt:** pass the `postgres_pooler_auth_grants` of xema-deploy's Terraform roster when it carries one.
 
-## Unreleased — the create_writer_role flip is documented in an order that works
+### The create_writer_role flip is documented in an order that works
 
 No consumer change (documentation only). **Why:** the v0.44.0 text told an existing account flipping `create_writer_role` from true to false to define the external role first from the `audit_writer_role` output, but that name is the module's own role name, so the two conflict. **Now:** the module README ("Immutable audit store") gives the order: define the external role under another name (for example `<name>-audit-writer-external`) in the privileged root, assign it, confirm the writer works, remove the module role's assignment, then flip; for false to true, flip, assign the module's role, confirm, then remove the external assignment and role. It also shows the output passed to the privileged root as an input and that its lists go in the `permissions` block with a `scope`. **Adopt:** nothing; an account already flipped by the old order should follow the README.
 
