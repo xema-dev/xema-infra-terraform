@@ -4,7 +4,7 @@ A UpCloud Managed PostgreSQL service, with roles and databases created over SQL 
 
 The root configures the `cyrilgdn/postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, `database = "defaultdb"` and `superuser = false`. Do not use port 5432 or a database named `postgres`: UpCloud serves neither.
 
-The machine that applies needs `psql` and a route to the database: put its address in `public_allowed_addresses`, or run it inside the private network.
+The machine that applies needs `psql` and a route to the database: put its address in `public_allowed_addresses`, or run it inside the private network. With public addresses set, `sql_host` and `sql_port` are those of the public primary.
 
 | Input | Required | Description |
 | --- | --- | --- |

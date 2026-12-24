@@ -8,7 +8,10 @@ mock_provider "upcloud" {
       service_username = "upadmin"
       service_password = "mock"
       service_uri      = "postgres://upadmin:mock@private-db.example:11550/defaultdb"
-      components       = []
+      components = [
+        { component = "pg", route = "dynamic", usage = "primary", host = "pg-dynamic-primary.example", port = 11561 },
+        { component = "pg", route = "dynamic", usage = "replica", host = "pg-dynamic-replica.example", port = 11562 },
+      ]
     }
   }
 }

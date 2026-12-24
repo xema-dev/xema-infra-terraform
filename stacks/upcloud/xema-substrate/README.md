@@ -1,6 +1,6 @@
 # stacks/upcloud/xema-substrate
 
-The substrate of one Xema installation on UpCloud: private network, Managed Kubernetes, Managed PostgreSQL with its roles and databases, object storage with one key limited to its buckets, the shared-storage class and the workload namespaces. It returns the same `substrate` map as the other stacks ([`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract)).
+The substrate of one Xema installation on UpCloud: private network, Managed Kubernetes, Managed PostgreSQL with its roles and databases, object storage with one key limited to its buckets, the shared-storage class and the workload namespaces. It returns the `substrate` map ([`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract)).
 
 Requires OpenTofu or Terraform 1.11 or later, and `psql` on the machine that applies.
 
@@ -40,6 +40,7 @@ Size names, plan names, regions and the account's rights are not checked by `val
 - **Credentials.** Cluster credentials are read with an ephemeral resource on every run and are never saved. For a deployer kubeconfig, set `cluster_endpoint` and `cluster_ca_certificate_b64` (both non-secret) once the cluster exists; while empty, `substrate.cluster_identity` is `null`.
 - **Pause.** `running = false` sets the node groups to 0 nodes. The control plane, database, disks, load balancers and object storage stay, and stay billed.
 - **Database access.** Private by default. SQL steps need a route: `postgres_allowed_addresses`, or run inside the private network. `substrate.postgres_host` is always the private host.
+- **State.** Database admin and role passwords and the bucket secret key are stored in Terraform state: protect the state backend (private, encrypted, restricted access).
 - **Database names** are used verbatim, as on DigitalOcean.
 - **Buckets** are private; no versioning, expiry or CORS. A deleted object cannot be recovered.
 - **Delete.** The database refuses deletion until `postgres_termination_protection = false`, and deleting it erases its backups: take your own dump first. Before `destroy`, delete the cluster's LoadBalancer services and persistent volumes; the storage class keeps disks otherwise.

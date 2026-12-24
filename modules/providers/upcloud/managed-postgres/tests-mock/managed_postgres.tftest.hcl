@@ -8,7 +8,16 @@ mock_provider "upcloud" {
       service_username = "upadmin"
       service_password = "mock"
       service_uri      = "postgres://upadmin:mock@private-db.example:11550/defaultdb"
-      components       = [{ component = "pg", route = "public", host = "public-db.example", port = 11551, usage = "primary" }]
+      components = [
+        { component = "pg", route = "dynamic", usage = "primary", host = "pg-dynamic-primary.example", port = 11551 },
+        { component = "pg", route = "dynamic", usage = "replica", host = "pg-dynamic-replica.example", port = 11552 },
+        { component = "pg", route = "public", usage = "primary", host = "pg-public-primary.example", port = 11553 },
+        { component = "pg", route = "public", usage = "replica", host = "pg-public-replica.example", port = 11554 },
+        { component = "pgbouncer", route = "dynamic", usage = "primary", host = "pgbouncer-dynamic-primary.example", port = 11555 },
+        { component = "pgbouncer", route = "dynamic", usage = "replica", host = "pgbouncer-dynamic-replica.example", port = 11556 },
+        { component = "pgbouncer", route = "public", usage = "primary", host = "pgbouncer-public-primary.example", port = 11557 },
+        { component = "pgbouncer", route = "public", usage = "replica", host = "pgbouncer-public-replica.example", port = 11558 },
+      ]
     }
   }
 }
@@ -40,8 +49,8 @@ run "allowed_public_addresses_use_the_public_route" {
   }
 
   assert {
-    condition     = output.sql_host == "public-db.example" && output.sql_port == 11551 && output.host == "private-db.example"
-    error_message = "SQL goes through the public route, while the host output stays private."
+    condition     = output.sql_host == "pg-public-primary.example" && output.sql_port == 11553 && output.host == "private-db.example"
+    error_message = "SQL goes through the public primary, while the host output stays private."
   }
 }
 

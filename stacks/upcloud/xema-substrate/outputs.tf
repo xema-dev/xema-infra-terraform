@@ -73,8 +73,8 @@ output "deployer_kubeconfig" {
   sensitive   = true
 }
 
-# The BINDING CONTRACT (docs/CONTRACTS.md): the same keys as every cloud's
-# stack; null where this stack does not model the fact. Non-secret only.
+# The BINDING CONTRACT (docs/CONTRACTS.md): one meaning per key on every
+# cloud; null where this stack does not model the fact. Non-secret only.
 output "substrate" {
   description = "Non-secret facts a consumer binds to, with the cross-cloud key shape of docs/CONTRACTS.md."
   value = {

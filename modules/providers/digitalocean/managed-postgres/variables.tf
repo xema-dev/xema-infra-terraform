@@ -75,6 +75,8 @@ variable "tenancy" {
     cyrilgdn/postgresql provider (outputs sql_host, sql_port,
     administrator_login, administrator_password; database "defaultdb"), and the
     machine that applies needs `psql` and a route to `sql_host`.
+    Setting it on an existing cluster DELETES its databases and users unless you
+    first take them out of state: see the module README.
   EOT
   type = object({
     ownership_marker = optional(string)

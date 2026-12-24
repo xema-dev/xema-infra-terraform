@@ -21,13 +21,33 @@ Consume: set `enable_cluster`, `enable_managed_postgres` and `enable_dns` to `fa
 
 When your identity service reconciles the realm's clients, roles and mappers on boot, leave `realm_clients`, `realm_roles` and `realm_protocol_mappers` empty.
 
+## Switching an existing cluster to SQL tenancy
+
+Setting `postgres_sql_tenancy = true` on a cluster this stack already filled **deletes its databases and users** unless you first take them out of state. A new cluster needs nothing. Follow the order and the warnings in the [module README](../../../modules/providers/digitalocean/managed-postgres/README.md#switching-an-existing-cluster-to-tenancy), with these addresses (`module.substrate` is your module call):
+
+```sh
+# 1. back up the databases, then:
+terraform state rm 'module.substrate.module.postgres[0].digitalocean_database_db.this'
+terraform state rm 'module.substrate.module.postgres[0].digitalocean_database_user.this'
+# 2. set postgres_sql_tenancy and its inputs, then per database and per role:
+terraform import 'module.substrate.module.postgres[0].module.tenancy[0].postgresql_database.this["app_core"]' app_core
+terraform import 'module.substrate.module.postgres[0].module.tenancy[0].postgresql_role.this["app"]' app
+# 3. plan; apply only a plan that destroys no database or user.
+```
+
+Extension-claimed databases and users are not affected.
+
+## State
+
+Database admin and role passwords and the bucket secret key are stored in Terraform state: protect the state backend (private, encrypted, restricted access).
+
 ## Extension claims
 
 `extensions` is a map keyed by an extension id. Each value may carry `object_buckets`, `managed_databases` and `dns_records`. `managed_databases` land on the created Postgres cluster or on `existing_database_cluster_id`; `dns_records` need `enable_dns`. See [`docs/extensions.md`](../../../docs/extensions.md).
 
 ## Outputs
 
-The `substrate` output is a non-secret map with the same keys as the Azure stack, described in [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract). Keys this stack does not model are `null`. Credentials are separate sensitive outputs (`postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `realm_client_secrets`, `kubeconfig_raw`).
+The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract). Keys this stack does not model are `null`; `kubelet_identity_object_id` and the `container_registry_*` keys are not output. Credentials are separate sensitive outputs (`postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `realm_client_secrets`, `kubeconfig_raw`).
 
 ## Configuration
 
@@ -40,7 +60,7 @@ The `substrate` output is a non-secret map with the same keys as the Azure stack
 | `create_vpc` / `network_cidr` | no | Create a VPC for the cluster and database. |
 | `postgres_storage_gib` | no | Database storage; `null` keeps the size's storage. |
 | `postgres_allowed_addresses` | no | `null` (default): no database firewall. A list: the created cluster plus these addresses. |
-| `postgres_sql_tenancy` | no | Default `false`. `true` creates databases and roles over SQL with `postgres_database_owners`, `postgres_connect_grants`, `postgres_role_options`, `postgres_ownership_marker` (required) and `postgres_extension_template`; needs `psql` and a route to the database. |
+| `postgres_sql_tenancy` | no | Default `false`. `true` creates databases and roles over SQL with `postgres_database_owners`, `postgres_connect_grants`, `postgres_role_options`, `postgres_ownership_marker` (required) and `postgres_extension_template`; needs `psql` and a route to the database. **On an existing cluster it deletes the databases and users** unless you first take them out of state: see [Switching to SQL tenancy](#switching-an-existing-cluster-to-sql-tenancy). |
 | `buckets` | no | Logical bucket names, created as `<deployment_name>-<name>` with one Spaces key limited to them. Needs the Spaces credentials. |
 | `object_storage_region` | no | Spaces region; empty uses `region`. |
 | `enable_cluster` | no | Create the DOKS cluster. |

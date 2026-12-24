@@ -679,7 +679,8 @@ every cloud's stack:
 
 Every stack exposes ONE output, `substrate`, and it is the only thing a consumer
 needs to read to bind itself to the substrate: a map of non-secret facts with
-the SAME key shape on every cloud. Credentials are never in it — they are the
+one meaning per key on every cloud (the DigitalOcean and UpCloud stacks do not
+output the registry and kubelet identity keys). Credentials are never in it — they are the
 stack's separate `sensitive` outputs, read on purpose. A key is `null` when its
 area is disabled (`enable_* = false`), consumed elsewhere, or not modelled on
 that cloud; a consumer branches on `null`, never on which cloud it is on.
@@ -706,8 +707,8 @@ that cloud; a consumer branches on `null`, never on which cloud it is on.
 | `secret_store_name` | `string` | the namespaced `SecretStore` every `ExternalSecret` names | secrets backend | `null` | `null` |
 | `secret_stores` | `map(object)` | per secret trust boundary (the Azure stack's `secret_store_boundaries`, one vault each): its identity client id, namespaces and vault id | secrets backend | `null` | `null` |
 | `redis_host` / `redis_port` | `string` / `number` | the managed cache (TLS port) | cache | `null` | `null` |
-| `kubelet_identity_object_id` | `string` | object id of the cluster's kubelet identity, for role assignments (e.g. a registry pull grant) | cluster (created or read) | `null` | not output |
-| `container_registry_login_server` / `container_registry_id` | `string` | the container registry's host and resource id (the scope a consumer grants `AcrPush` to its own CI principal on) | container registry | `null` | not output |
+| `kubelet_identity_object_id` | `string` | object id of the cluster's kubelet identity, for role assignments (e.g. a registry pull grant) | cluster (created or read) | not output | not output |
+| `container_registry_login_server` / `container_registry_id` | `string` | the container registry's host and resource id (the scope a consumer grants `AcrPush` to its own CI principal on) | container registry | not output | not output |
 | `dns_zone` | `string` | the managed zone apex | dns | dns | `null` (no DNS) |
 | `dns_name_servers` | `list(string)` | delegate the apex to these | dns | `null` (DigitalOcean's are fixed) | `null` |
 | `gateway` | `object({ parent_refs = map({ name, namespace, section_name }), cluster_issuer_name })` | the Gateway listeners the consumer's `HTTPRoute` objects attach to (`parent_refs`, keyed by listener) and the issuer its managed listener certificates come from | gateway addon | `null` | `null` |
@@ -721,4 +722,5 @@ and UpCloud stacks also output `buckets`, `blob_endpoint` and the sensitive
 Adding a key is a change to EVERY stack in the same commit — a consumer must be
 able to read the same shape on every cloud, and a key present on one stack only
 is a cloud leaking into the contract. A new cloud's stack exposes the same map,
-filling what it models and `null` for the rest.
+filling what it models and `null` for the rest (the registry and kubelet identity
+keys above are the existing exceptions).
