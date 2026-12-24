@@ -66,7 +66,16 @@ The former role stays a member of the auth database's owner and can still `SET R
 REVOKE "<auth database owner>" FROM "<former role>" GRANTED BY "<former role>";
 ```
 
-On PostgreSQL 16 and later a former role that created the owner role also holds `ADMIN OPTION` on it, granted by the server's bootstrap superuser, and can grant itself the membership again; only a superuser removes that (or drop the former role).
+On PostgreSQL 16 and later a former role that created the owner role also holds `ADMIN OPTION` on it, granted by the server's bootstrap superuser, and can grant itself the membership again; only a superuser removes that (or drop the former role). It likewise keeps `ADMIN OPTION` on `<auth_user>` if it created it.
+
+A former role that was itself given the two roles this way (an earlier change) keeps that membership after the `REVOKE` above. And PostgreSQL 16+ refuses `DROP ROLE` on the former role while it is the recorded grantor of the `GRANT` before the apply. For both, as a superuser, make that grant again and then remove the old ones:
+
+```sql
+GRANT "<auth_user>", "<auth database owner>" TO "<new role>" WITH ADMIN OPTION;
+REVOKE "<auth_user>", "<auth database owner>" FROM "<new role>" GRANTED BY "<former role>";
+-- only if the former role was itself given them:
+REVOKE "<auth_user>", "<auth database owner>" FROM "<former role>" GRANTED BY "<its grantor>";
+```
 
 ## Configuration
 
