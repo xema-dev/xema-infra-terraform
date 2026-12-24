@@ -215,6 +215,19 @@ run "a_stack_that_creates_no_role_needs_no_marker" {
   }
 }
 
+run "pooler_grants_with_no_tenancy_are_reported" {
+  command = plan
+
+  variables {
+    enable_managed_postgres     = false
+    platform_databases          = []
+    postgres_ownership_marker   = null
+    postgres_pooler_auth_grants = { owner = "acme_pooler_auth_owner", database = "acme_pooler_auth", sql = "SELECT 1;" }
+  }
+
+  expect_failures = [check.postgres_tenancy_inputs_without_databases]
+}
+
 run "unowned_roles_plan_with_no_marker_and_no_stamp" {
   command = plan
 

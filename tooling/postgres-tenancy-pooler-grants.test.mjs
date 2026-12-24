@@ -282,6 +282,18 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
       writeFileSync(join(replaceRoot, 'main.tf'), withRoles);
     });
 
+    it('shares one session, search_path pinned, with every other psql step', () => {
+      run(['plan', '-refresh=false', '-input=false', '-out=plan']);
+      const { configuration } = JSON.parse(run(['show', '-json', 'plan']));
+      const steps = configuration.root_module.module_calls.tenancy.module.resources.filter((resource) => resource.provisioners);
+      const inSharedSession = ({ expressions }) => expressions.environment?.references?.includes('local.psql_session');
+      assert.ok(steps.length > 0);
+      assert.deepEqual(
+        steps.filter((step) => !step.provisioners.some(inSharedSession)).map((step) => step.address),
+        [],
+      );
+    });
+
     it('is left alone while its roles stay', () => {
       assert.deepEqual(grantStepActions(), ['no-op']);
     });

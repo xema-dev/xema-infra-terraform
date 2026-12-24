@@ -163,6 +163,19 @@ resource "postgresql_grant_role" "connecting_role" {
   }
 }
 
+# How every psql step of this module signs in. The sessions are connecting_role's,
+# and a database's owner can set a search_path on it. So each starts with
+# search_path=pg_catalog: no function or operator the owner created can run in it
+# under a built-in's name. SQL these steps run names its schema.
+locals {
+  psql_session = {
+    PGSSLMODE  = try(var.sql_connection.sslmode, "require")
+    PGUSER     = var.connecting_role
+    PGPASSWORD = var.connecting_password == null ? "" : var.connecting_password
+    PGOPTIONS  = "-c search_path=pg_catalog"
+  }
+}
+
 # EVERY ROLE CARRIES ITS INSTALLATION'S OWNERSHIP MARKER, AS ITS COMMENT.
 #
 # `xema installation import` takes custody of an installation's roles only when
@@ -216,15 +229,12 @@ resource "terraform_data" "role_marker" {
 
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the ownership marker of every role' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_ROLE_MARKER_SQL\""
-    environment = {
+    environment = merge(local.psql_session, {
       PGHOST               = try(var.sql_connection.host, "")
       PGPORT               = tostring(try(var.sql_connection.port, 5432))
       PGDATABASE           = try(var.sql_connection.database, "postgres")
-      PGSSLMODE            = try(var.sql_connection.sslmode, "require")
-      PGUSER               = var.connecting_role
-      PGPASSWORD           = var.connecting_password == null ? "" : var.connecting_password
       XEMA_ROLE_MARKER_SQL = self.input.sql
-    }
+    })
   }
 
   lifecycle {
@@ -447,15 +457,12 @@ resource "terraform_data" "pool_admin_server_version" {
 
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it checks the server version before the pool admin is created' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_POOL_ADMIN_VERSION_SQL\""
-    environment = {
+    environment = merge(local.psql_session, {
       PGHOST                      = self.input.host
       PGPORT                      = tostring(self.input.port)
       PGDATABASE                  = self.input.database
-      PGSSLMODE                   = try(var.sql_connection.sslmode, "require")
-      PGUSER                      = var.connecting_role
-      PGPASSWORD                  = var.connecting_password == null ? "" : var.connecting_password
       XEMA_POOL_ADMIN_VERSION_SQL = self.input.sql
-    }
+    })
   }
 
   depends_on = [terraform_data.pool_admin_contract]
@@ -531,16 +538,13 @@ resource "terraform_data" "pool_admin_fence" {
 
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pool admin fence' >&2; exit 127; }; printf '%s\\n' \"$XEMA_POOL_ADMIN_SQL\" | psql -X -q -v ON_ERROR_STOP=1 --single-transaction -f -"
-    environment = {
+    environment = merge(local.psql_session, {
       PGHOST                   = self.input.host
       PGPORT                   = tostring(self.input.port)
       PGDATABASE               = self.input.database
-      PGSSLMODE                = try(var.sql_connection.sslmode, "require")
-      PGUSER                   = var.connecting_role
-      PGPASSWORD               = var.connecting_password == null ? "" : var.connecting_password
       XEMA_POOL_ADMIN_SQL      = self.input.sql
       XEMA_POOL_ADMIN_PASSWORD = var.scoped_pool_admin_password
-    }
+    })
   }
 
   lifecycle {
@@ -645,15 +649,12 @@ resource "terraform_data" "extension_template_marker" {
 
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the extension template ownership marker' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_TEMPLATE_MARKER_SQL\""
-    environment = {
+    environment = merge(local.psql_session, {
       PGHOST                   = try(var.sql_connection.host, "")
       PGPORT                   = tostring(try(var.sql_connection.port, 5432))
       PGDATABASE               = try(var.sql_connection.database, "postgres")
-      PGSSLMODE                = try(var.sql_connection.sslmode, "require")
-      PGUSER                   = var.connecting_role
-      PGPASSWORD               = var.connecting_password == null ? "" : var.connecting_password
       XEMA_TEMPLATE_MARKER_SQL = self.input.sql
-    }
+    })
   }
 
   lifecycle {
@@ -744,13 +745,9 @@ resource "terraform_data" "pooler_auth" {
       } 2>"$warnings" || status=$?
       if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
     EOT
-    environment = {
+    environment = merge(local.psql_session, {
       PGHOST                         = self.input.host
       PGPORT                         = tostring(self.input.port)
-      PGSSLMODE                      = try(var.sql_connection.sslmode, "require")
-      PGUSER                         = var.connecting_role
-      PGPASSWORD                     = var.connecting_password == null ? "" : var.connecting_password
-      PGOPTIONS                      = "-c search_path=pg_catalog"
       XEMA_POOLER_AUTH_PRELUDE       = local.pooler_auth_prelude
       XEMA_POOLER_AUTH_PASSWORD      = var.pooler_auth_password
       XEMA_POOLER_AUTH_BOOTSTRAP_SQL = self.input.bootstrap_sql
@@ -758,7 +755,7 @@ resource "terraform_data" "pooler_auth" {
       XEMA_POOLER_AUTH_DATABASE      = self.input.database
       XEMA_POOLER_AUTH_OWNER         = self.input.owner
       XEMA_PSQL_QUIET_NOTICES        = local.psql_quiet_notices
-    }
+    })
   }
 
   # No sensitive value here: this output is shown.
@@ -862,18 +859,14 @@ resource "terraform_data" "pooler_auth_grants" {
       printf '%s\nSET ROLE "%s";\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_GRANTS_OWNER" "$XEMA_POOLER_GRANTS_SQL" | PGDATABASE="$XEMA_POOLER_GRANTS_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -f - 2>"$warnings" || status=$?
       if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
     EOT
-    environment = {
+    environment = merge(local.psql_session, {
       PGHOST                      = self.input.host
       PGPORT                      = tostring(self.input.port)
-      PGSSLMODE                   = try(var.sql_connection.sslmode, "require")
-      PGUSER                      = var.connecting_role
-      PGPASSWORD                  = var.connecting_password == null ? "" : var.connecting_password
-      PGOPTIONS                   = "-c search_path=pg_catalog"
       XEMA_POOLER_GRANTS_DATABASE = self.input.database
       XEMA_POOLER_GRANTS_OWNER    = self.input.owner
       XEMA_POOLER_GRANTS_SQL      = self.input.sql
       XEMA_PSQL_QUIET_NOTICES     = local.psql_quiet_notices
-    }
+    })
   }
 
   # No sensitive value here: this output is shown.
