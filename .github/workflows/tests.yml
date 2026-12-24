@@ -85,5 +85,12 @@ jobs:
           tofu_version: "1.13.12"
           tofu_wrapper: false
 
+      # The pooler-grants test runs under both engines.
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
       - name: node --test
         run: node --test tooling/check-engine-profile.test.mjs tooling/check-assigned-roles.test.mjs tooling/gateway-tls-nginxproxy.test.mjs tooling/postgres-tenancy-pooler-grants.test.mjs 'tooling/bind/*.test.mjs'

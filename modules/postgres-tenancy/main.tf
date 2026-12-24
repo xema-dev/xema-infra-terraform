@@ -691,11 +691,23 @@ locals {
   # Follows the `warnings=` line of every step that touches the file: owner-only,
   # and removed when the step fails or is signalled. A successful psql step
   # leaves it for the provisioner that prints it, which removes it. The signal
-  # is raised again, so the step ends as it would without the trap.
+  # is raised again, so the step ends as it would without the trap. Terraform
+  # and OpenTofu cancel a local-exec with SIGKILL, which no trap sees: an
+  # interrupted apply can leave one 0600 file behind and lose its warnings.
   psql_warnings_guard = <<-EOT
     umask 077
     trap '[ "$?" -eq 0 ] || rm -f "$warnings"' EXIT
     for signal in HUP INT TERM; do trap "rm -f \"\$warnings\"; trap - $signal; kill -s $signal \$\$" "$signal"; done
+  EOT
+
+  # Follows the guard in the steps that write the file: it must be a new file of
+  # their own, never one already at that path. `true`, not `:`, so dash too
+  # reaches the `||`.
+  psql_warnings_create = <<-EOT
+    rm -f "$warnings"
+    set -C
+    true >"$warnings" || exit 1
+    set +C
   EOT
 }
 
@@ -722,6 +734,7 @@ resource "terraform_data" "pooler_auth" {
       command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the pooler auth objects' >&2; exit 127; }
       warnings="${local.psql_warnings_file_prefix}${self.id}"
       ${local.psql_warnings_guard}
+      ${local.psql_warnings_create}
       status=0
       {
         printf '%s\n%s\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_AUTH_PRELUDE" "$XEMA_POOLER_AUTH_BOOTSTRAP_SQL" | PGDATABASE=postgres psql -X -q -v ON_ERROR_STOP=1 -f - &&
@@ -797,6 +810,10 @@ check "pooler_auth_password_without_pooler_auth" {
 # later ONLY when this deployment is listed in that owner's
 # secret-inputs.yaml#pgbouncer.tenants; for one it does not list it grants
 # nothing, and revokes the marked roles.
+#
+# The auth database is another deployment's: the step connects to it only when
+# `owner` owns it, and both its sessions start with search_path=pg_catalog, so
+# nothing set on a database or role can shadow a name.
 # ---------------------------------------------------------------------------
 
 resource "terraform_data" "pooler_auth_grants" {
@@ -826,12 +843,17 @@ resource "terraform_data" "pooler_auth_grants" {
       command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it grants the login creators on the pooler auth database' >&2; exit 127; }
       warnings="${local.psql_warnings_file_prefix}${self.id}"
       ${local.psql_warnings_guard}
+      ${local.psql_warnings_create}
       status=0
-      found=$(printf '%s\n' "SELECT 1 FROM pg_database WHERE datname = :'auth_database';" | PGDATABASE=postgres psql -X -q -t -A -v ON_ERROR_STOP=1 -v auth_database="$XEMA_POOLER_GRANTS_DATABASE" -f - 2>"$warnings") || status=$?
+      found=$(printf '%s\n' "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = :'auth_database';" | PGDATABASE=postgres psql -X -q -t -A -v ON_ERROR_STOP=1 -v auth_database="$XEMA_POOLER_GRANTS_DATABASE" -f - 2>"$warnings") || status=$?
       if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
       if [ -z "$found" ]; then
         printf 'the auth database %s does not exist yet; the apply of the pooler owner grants these login creators only if its secret-inputs.yaml#pgbouncer.tenants lists this deployment\n' "$XEMA_POOLER_GRANTS_DATABASE" >"$warnings"
         exit 0
+      fi
+      if [ "$found" != "$XEMA_POOLER_GRANTS_OWNER" ]; then
+        printf 'postgres-tenancy: the auth database %s is owned by %s, not by %s; not connecting to it\n' "$XEMA_POOLER_GRANTS_DATABASE" "$found" "$XEMA_POOLER_GRANTS_OWNER" >&2
+        exit 1
       fi
       printf '%s\nSET ROLE "%s";\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_GRANTS_OWNER" "$XEMA_POOLER_GRANTS_SQL" | PGDATABASE="$XEMA_POOLER_GRANTS_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -f - 2>"$warnings" || status=$?
       if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
@@ -842,6 +864,7 @@ resource "terraform_data" "pooler_auth_grants" {
       PGSSLMODE                   = try(var.sql_connection.sslmode, "require")
       PGUSER                      = var.connecting_role
       PGPASSWORD                  = var.connecting_password == null ? "" : var.connecting_password
+      PGOPTIONS                   = "-c search_path=pg_catalog"
       XEMA_POOLER_GRANTS_DATABASE = self.input.database
       XEMA_POOLER_GRANTS_OWNER    = self.input.owner
       XEMA_POOLER_GRANTS_SQL      = self.input.sql

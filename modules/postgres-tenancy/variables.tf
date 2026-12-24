@@ -324,9 +324,11 @@ variable "pooler_auth_grants" {
 
     - `owner`: the NOLOGIN role that owns the auth database; `sql` runs after
       `SET ROLE <owner>`, so connecting_role must be a member of it.
-    - `database`: the auth database, where `sql` runs.
+    - `database`: the auth database, where `sql` runs. It must be owned by
+      `owner`, or the apply fails without connecting to it.
     - `sql`: the GRANTs for this deployment's creators only; it raises a WARNING
-      for one that does not exist.
+      for one that does not exist. It runs with search_path=pg_catalog, so it
+      qualifies every name outside it.
 
     Runs after the roles, the pool admin and pooler_auth, and again when the SQL
     changes or a role or the pool admin is replaced. When `database` does not
