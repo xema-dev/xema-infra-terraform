@@ -5,7 +5,8 @@
 // provisioner output. What a replaced role does comes from `plan
 // -refresh=false` with the real provider over a state that already holds the
 // roles: a mock provider keeps the id through a replacement, so it cannot show
-// it. Every case runs under each of tofu and terraform found on PATH.
+// it. Every case runs under each of tofu and terraform found on PATH; CI must
+// have both.
 //
 //   node --test tooling/postgres-tenancy-pooler-grants.test.mjs
 import assert from 'node:assert/strict';
@@ -30,16 +31,17 @@ const work = mkdtempSync(join(tmpdir(), 'pooler-grants-'));
 const bin = join(work, 'bin');
 const scratch = join(work, 'tmp');
 
-const engines = [
+const knownEngines = [
   { bin: 'tofu', registry: 'registry.opentofu.org' },
   { bin: 'terraform', registry: 'registry.terraform.io' },
-].filter(({ bin }) => spawnSync(bin, ['version']).status === 0);
+];
+const engines = knownEngines.filter(({ bin }) => spawnSync(bin, ['version']).status === 0);
 
 const stubPsql = `#!/bin/sh
 sql=$(cat)
 call() { [ -z "$STUB_LOG" ] || echo "$1 umask=$(umask) options=$PGOPTIONS" >>"$STUB_LOG"; }
 case "$sql" in
-  *pg_database*) call grants; [ -n "$STUB_DATABASE_MISSING" ] || echo "\${STUB_OWNER:-acme_dev_pooler_auth_owner}" ;;
+  *pg_database*) call grants; [ -n "$STUB_DATABASE_MISSING" ] || echo "\${STUB_OWNER:+other }\${STUB_OWNER:-expected}" ;;
   *auth-objects*)
     # Slow, so a grant step that does not wait for this one overtakes it.
     [ -z "$STUB_SLOW_AUTH" ] || sleep 5
@@ -118,8 +120,9 @@ before(() => {
   chmodSync(join(bin, 'psql'), 0o755);
 });
 
-it('has tofu or terraform to run with', () => {
+it('has tofu or terraform to run with, and both in CI', () => {
   assert.notEqual(engines.length, 0, 'neither tofu nor terraform is on PATH');
+  if (process.env.CI) assert.deepEqual(engines, knownEngines, 'CI must run every case under tofu and terraform');
 });
 
 for (const { bin: engine, registry } of engines) describe(engine, () => {
@@ -163,12 +166,15 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
       assert.doesNotMatch(run.output, /WARNING:/);
     });
 
-    it('sends search_path=pg_catalog on both connections of the grant step', () => {
+    it('sends search_path=pg_catalog on every connection of both steps', () => {
       const log = join(work, `${engine}-options.log`);
-      const run = apply('SELECT 6;', { STUB_LOG: log, PGOPTIONS: '-c search_path=public' });
+      const run = apply('SELECT 6;', { STUB_LOG: log, PGOPTIONS: '-c search_path=public' }, poolerAuth);
       assert.equal(run.status, 0, run.output);
       const lines = readFileSync(log, 'utf8').trim().split('\n');
-      assert.equal(lines.length, 2);
+      assert.deepEqual(
+        lines.map((line) => line.split(' ')[0]),
+        ['auth', 'auth', 'grants', 'grants'],
+      );
       for (const line of lines) assert.match(line, / options=-c search_path=pg_catalog$/);
     });
 

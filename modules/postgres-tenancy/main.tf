@@ -669,7 +669,9 @@ resource "terraform_data" "extension_template_marker" {
 # the same SQL from the same definition (pooler_auth) and psql runs it here as
 # connecting_role: first on `postgres` (CREATE DATABASE cannot run in a
 # transaction block, so no --single-transaction), then in the auth database as
-# its owner. Every statement converges, so a re-run is a no-op.
+# its owner. Every statement converges, so a re-run is a no-op. Both sessions
+# start with search_path=pg_catalog: the auth database can be older than this
+# step, and nothing set on it or on a role may shadow a name.
 # The password is read from the step's environment by psql itself (a backtick
 # `\set`), so it is never in argv, in the SQL text or in the logs.
 #
@@ -748,6 +750,7 @@ resource "terraform_data" "pooler_auth" {
       PGSSLMODE                      = try(var.sql_connection.sslmode, "require")
       PGUSER                         = var.connecting_role
       PGPASSWORD                     = var.connecting_password == null ? "" : var.connecting_password
+      PGOPTIONS                      = "-c search_path=pg_catalog"
       XEMA_POOLER_AUTH_PRELUDE       = local.pooler_auth_prelude
       XEMA_POOLER_AUTH_PASSWORD      = var.pooler_auth_password
       XEMA_POOLER_AUTH_BOOTSTRAP_SQL = self.input.bootstrap_sql
@@ -812,7 +815,8 @@ check "pooler_auth_password_without_pooler_auth" {
 # nothing, and revokes the marked roles.
 #
 # The auth database is another deployment's: the step connects to it only when
-# `owner` owns it, and both its sessions start with search_path=pg_catalog, so
+# `owner` owns it (compared by the server, since the shell drops trailing
+# newlines from a name), and both its sessions start with search_path=pg_catalog, so
 # nothing set on a database or role can shadow a name.
 # ---------------------------------------------------------------------------
 
@@ -845,14 +849,14 @@ resource "terraform_data" "pooler_auth_grants" {
       ${local.psql_warnings_guard}
       ${local.psql_warnings_create}
       status=0
-      found=$(printf '%s\n' "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = :'auth_database';" | PGDATABASE=postgres psql -X -q -t -A -v ON_ERROR_STOP=1 -v auth_database="$XEMA_POOLER_GRANTS_DATABASE" -f - 2>"$warnings") || status=$?
+      found=$(printf '%s\n' "SELECT CASE WHEN pg_get_userbyid(datdba)::text = :'auth_owner'::text THEN 'expected' ELSE 'other ' || pg_get_userbyid(datdba) END FROM pg_database WHERE datname = :'auth_database';" | PGDATABASE=postgres psql -X -q -t -A -v ON_ERROR_STOP=1 -v auth_database="$XEMA_POOLER_GRANTS_DATABASE" -v auth_owner="$XEMA_POOLER_GRANTS_OWNER" -f - 2>"$warnings") || status=$?
       if [ "$status" -ne 0 ]; then cat "$warnings" >&2; exit "$status"; fi
       if [ -z "$found" ]; then
         printf 'the auth database %s does not exist yet; the apply of the pooler owner grants these login creators only if its secret-inputs.yaml#pgbouncer.tenants lists this deployment\n' "$XEMA_POOLER_GRANTS_DATABASE" >"$warnings"
         exit 0
       fi
-      if [ "$found" != "$XEMA_POOLER_GRANTS_OWNER" ]; then
-        printf 'postgres-tenancy: the auth database %s is owned by %s, not by %s; not connecting to it\n' "$XEMA_POOLER_GRANTS_DATABASE" "$found" "$XEMA_POOLER_GRANTS_OWNER" >&2
+      if [ "$found" != expected ]; then
+        printf 'postgres-tenancy: the auth database %s is owned by %s, not by %s; not connecting to it\n' "$XEMA_POOLER_GRANTS_DATABASE" "$${found#other }" "$XEMA_POOLER_GRANTS_OWNER" >&2
         exit 1
       fi
       printf '%s\nSET ROLE "%s";\n%s\n' "$XEMA_PSQL_QUIET_NOTICES" "$XEMA_POOLER_GRANTS_OWNER" "$XEMA_POOLER_GRANTS_SQL" | PGDATABASE="$XEMA_POOLER_GRANTS_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -f - 2>"$warnings" || status=$?
