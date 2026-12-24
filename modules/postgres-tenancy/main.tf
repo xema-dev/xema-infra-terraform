@@ -204,6 +204,10 @@ resource "terraform_data" "ownership_contract" {
 
   lifecycle {
     precondition {
+      condition     = var.sql_connection == null || var.connecting_password != null
+      error_message = "sql_connection is set but connecting_password is null: psql signs in as connecting_role with that password to pin search_path in every database. Pass the password the root's postgresql provider uses."
+    }
+    precondition {
       condition     = var.role_ownership != "installation" || (var.ownership_marker != null && var.sql_connection != null && var.connecting_password != null)
       error_message = "role_ownership = \"installation\" requires ownership_marker, sql_connection and connecting_password: every role is stamped with the installation's marker. For a tenant that belongs to no installation, set role_ownership = \"unowned\" explicitly."
     }
@@ -334,12 +338,15 @@ resource "terraform_data" "database_session" {
     extensions_query     = local.session_extensions_query
   })
 
-  # A change to `input` alone runs nothing. A replaced database has an unknown
-  # id in the plan, which replaces this step too.
+  # A change to `input` alone runs nothing, so whatever the step sends is here
+  # too: a corrected statement reaches databases that already have a pin. A
+  # replaced database has an unknown id in the plan, which replaces this step.
   triggers_replace = merge(each.value, {
-    host = try(var.sql_connection.host, "")
-    port = try(var.sql_connection.port, 5432)
-    role = var.connecting_role
+    host                 = try(var.sql_connection.host, "")
+    port                 = try(var.sql_connection.port, 5432)
+    maintenance_database = try(var.sql_connection.database, "postgres")
+    role                 = var.connecting_role
+    statements           = sha256(join("\n", [local.session_pin_sql, local.session_extensions_query]))
   })
 
   provisioner "local-exec" {

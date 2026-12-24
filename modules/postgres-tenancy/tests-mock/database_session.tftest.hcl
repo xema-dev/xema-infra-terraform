@@ -55,6 +55,24 @@ run "one_pin_per_database" {
   }
 }
 
+# The provisioner's own values plan nothing when they change: only
+# triggers_replace runs the step again.
+run "a_changed_statement_or_connection_pins_again" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for step in terraform_data.database_session :
+      step.triggers_replace.statements == sha256(join("\n", [step.input.sql, step.input.extensions_query]))
+      && step.triggers_replace.maintenance_database == step.input.maintenance_database
+      && step.triggers_replace.host == step.input.host
+      && step.triggers_replace.port == step.input.port
+      && step.triggers_replace.role == step.input.role
+    ])
+    error_message = "whatever the step sends, and where, must be in its triggers_replace."
+  }
+}
+
 run "the_pool_admins_database_and_the_template_are_pinned_once" {
   command = plan
 
@@ -103,4 +121,16 @@ run "unowned_with_sql_connection_is_pinned" {
     condition     = length(terraform_data.database_session) == 2
     error_message = "role_ownership does not decide the pin: sql_connection does."
   }
+}
+
+run "sql_connection_without_the_password_is_refused" {
+  command = plan
+
+  variables {
+    role_ownership      = "unowned"
+    ownership_marker    = null
+    connecting_password = null
+  }
+
+  expect_failures = [terraform_data.ownership_contract]
 }
