@@ -1,0 +1,18 @@
+# providers/upcloud/managed-postgres
+
+A UpCloud Managed PostgreSQL service, with roles and databases created over SQL by [`postgres-tenancy`](../../../postgres-tenancy). Implements the [`managed-postgres` contract](../../../../docs/CONTRACTS.md#managed-postgres).
+
+The root configures the `cyrilgdn/postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, `database = "defaultdb"` and `superuser = false`. Do not use port 5432 or a database named `postgres`: UpCloud serves neither.
+
+The machine that applies needs `psql` and a route to the database: put its address in `public_allowed_addresses`, or run it inside the private network.
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `name`, `region`, `engine_version` (16+), `size` | yes | `size` is the compute plan. |
+| `node_count`, `storage_gib` | no | Node count (default 1) and storage. |
+| `vpc_id`, `private_cidrs` | no | Private network and the ranges of it that may connect. |
+| `public_allowed_addresses` | no | Public addresses; empty (default) means private only; a `/0` range is refused. |
+| `termination_protection` | no | Default `true`. **Deleting an UpCloud database erases its backups too**: take your own dump first. |
+| `databases`, `database_owners`, `roles`, `role_options`, `connect_grants`, `ownership_marker`, `extension_template` | no | As in `postgres-tenancy`. |
+
+Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate` (`""`), `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`, `databases`.
