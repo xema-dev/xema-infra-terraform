@@ -14,6 +14,8 @@ variable "endpoint" {
   default     = ""
 }
 
+# Declared only to refuse what the shared object-bucket contract offers and UpCloud lacks.
+# tflint-ignore: terraform_unused_declarations
 variable "acl" {
   description = "Only \"private\": the UpCloud bucket resource has no access list."
   type        = string
@@ -25,6 +27,8 @@ variable "acl" {
   }
 }
 
+# Declared only to refuse what the shared object-bucket contract offers and UpCloud lacks.
+# tflint-ignore: terraform_unused_declarations
 variable "versioning" {
   description = "Not supported on UpCloud: true is refused."
   type        = bool
@@ -36,6 +40,8 @@ variable "versioning" {
   }
 }
 
+# Declared only to refuse what the shared object-bucket contract offers and UpCloud lacks.
+# tflint-ignore: terraform_unused_declarations
 variable "recovery_window_days" {
   description = "Not supported on UpCloud: any value is refused."
   type        = number
@@ -47,6 +53,8 @@ variable "recovery_window_days" {
   }
 }
 
+# Declared only to refuse what the shared object-bucket contract offers and UpCloud lacks.
+# tflint-ignore: terraform_unused_declarations
 variable "cors_rules" {
   description = "Not supported on UpCloud: a non-empty list is refused."
   type        = list(any)
