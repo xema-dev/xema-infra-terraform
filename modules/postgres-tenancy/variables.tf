@@ -142,8 +142,8 @@ variable "role_ownership" {
     - "unowned": the roles belong to no installation (a shared server's tenant
       that is not a Xema deployment, such as a shared Temporal server's role).
       `ownership_marker` must be null (mutually exclusive), no role is stamped,
-      no `psql` is needed, and `sql_connection` / `connecting_password` are not
-      required. The roles stay unmarked, so UNOWNED ROLES ARE NEVER ADOPTED BY
+      and `sql_connection` / `connecting_password` are not required (without
+      them no `psql` runs, and no database session is pinned). The roles stay unmarked, so UNOWNED ROLES ARE NEVER ADOPTED BY
       ANY INSTALLATION: `xema installation import` always refuses them as
       foreign. That is the intended safety, not a gap.
 
@@ -185,14 +185,17 @@ variable "ownership_marker" {
 
 variable "sql_connection" {
   description = <<-EOT
-    Where the ownership marker is written from: the same server, as the same
+    Where this module's `psql` steps connect: the same server, as the same
     role, that the root's postgresql provider connects to. A NAME and an
     address, not a credential. REQUIRED when role_ownership = "installation";
-    unused (may be null) when "unowned".
+    optional when "unowned".
 
-    The postgresql provider has no resource that comments on a role, so the
-    marker is written by `psql` (which must be on the PATH of the host running
-    the apply), connecting as `connecting_role` with `connecting_password`.
+    `psql` (which must be on the PATH of the host running the apply) does what
+    the postgresql provider cannot, connecting as `connecting_role` with
+    `connecting_password`: it writes the ownership marker, and it pins
+    `search_path=pg_catalog` for `connecting_role` in every database before the
+    provider opens a session there. Set under "unowned" too, it pins; null
+    there, nothing is pinned and the plan warns.
   EOT
   type = object({
     host     = string
@@ -212,9 +215,9 @@ variable "connecting_password" {
   description = <<-EOT
     The password of `connecting_role` — the one the root already configures its
     postgresql provider with. A credential: it reaches `psql` only through the
-    PGPASSWORD environment variable of the marker step, never its command line,
-    and it is not kept in state. REQUIRED when role_ownership = "installation";
-    unused (may be null) when "unowned".
+    PGPASSWORD environment variable of its steps, never their command line,
+    and it is not kept in state. REQUIRED when role_ownership = "installation"
+    and with sql_connection.
   EOT
   type        = string
   sensitive   = true

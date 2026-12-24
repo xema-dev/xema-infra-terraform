@@ -62,8 +62,8 @@ module "postgres" {
 | `connect_grants` | no | Which roles may reach which databases, as `role => set(database)`; a role absent reaches nothing. |
 | `roles` | no | Logical login roles to ensure exist on the server, created through the cyrilgdn/postgresql provider (module... |
 | `ownership_marker` | with `roles` or `databases` | `xema-deploy:managed deployment=<installation>`, every role's comment ([`postgres-tenancy`](../../../postgres-tenancy)). `psql` must be on the PATH of the host running the apply. |
-| `role_ownership` | no | `"installation"` (default) or `"unowned"`. `"unowned"` is for roles that belong to no Xema installation: `ownership_marker` must then be null, no role is stamped and no `psql` runs. Unowned roles are never adopted by any installation. |
-| `sql_host` | no | The host the root's postgresql provider connects to, for the `psql` marker step. Empty means the server's FQDN. |
+| `role_ownership` | no | `"installation"` (default) or `"unowned"`. `"unowned"` is for roles that belong to no Xema installation: `ownership_marker` must then be null and no role is stamped (`psql` still runs, to pin the provider's sessions in each database). Unowned roles are never adopted by any installation. |
+| `sql_host` | no | The host the root's postgresql provider connects to, for the `psql` steps. Empty means the server's FQDN. |
 | `role_options` | no | Optional per-role settings keyed by role name: create_database (CREATEDB), create_role (CREATEROLE), connection_limit (-1 = unlimited). |
 | `parameters` | no | PostgreSQL server parameters, name to value. Empty (default) sets none. A static parameter such as `max_connections` restarts the server when it changes. `azure.extensions` is refused: `extensions` owns it. |
 | `extensions` | no | PostgreSQL extensions to allow-list on the server (the azure.extensions server parameter, which CREATE EXTE... |

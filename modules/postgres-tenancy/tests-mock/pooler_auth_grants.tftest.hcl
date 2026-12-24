@@ -94,5 +94,5 @@ run "refused_without_sql_connection" {
     }
   }
 
-  expect_failures = [terraform_data.pooler_auth_grants]
+  expect_failures = [terraform_data.pooler_auth_grants, check.database_sessions_pinned]
 }

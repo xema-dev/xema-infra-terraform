@@ -262,6 +262,109 @@ resource "postgresql_database" "this" {
   }
 }
 
+# THE PROVIDER'S OWN SESSIONS IN A DATABASE. postgresql_grant and
+# postgresql_extension sign in to the database itself, as connecting_role, and
+# call built-ins by unqualified name. The database's owner can set a search_path
+# on it, so a function it created could run in that session. The provider has no
+# search_path argument, so psql pins it on the server, before any grant or
+# extension in the database: a setting of a role in a database outranks the
+# role's and the database's own, and the owner cannot change it. It goes with
+# the database when that is dropped.
+#
+# UNDER THE PIN, CREATE EXTENSION WITHOUT A SCHEMA LANDS IN pg_catalog, and the
+# provider's resources state none (stating one now would plan a change on
+# existing installs). So this step creates the declared extensions first, in
+# `public` unless the control file names a schema, and the resources find them
+# there. An extension is created after those it requires.
+locals {
+  session_databases = merge(
+    {
+      for name in var.databases : name => {
+        database    = postgresql_database.this[name].name
+        database_id = postgresql_database.this[name].id
+        extensions  = join(",", sort(try(var.extensions[name], [])))
+      }
+    },
+    {
+      for template in postgresql_database.extension_template : local.extension_template_name => {
+        database    = template.name
+        database_id = template.id
+        extensions  = join(",", sort(var.extension_template.extensions))
+      }
+    },
+  )
+
+  session_pin_sql = "ALTER ROLE :\"role\" IN DATABASE :\"database\" SET search_path = pg_catalog;"
+
+  session_extensions_query = <<-EOT
+    WITH RECURSIVE available AS (
+      SELECT a.name::text AS name, v.schema::text AS schema, v.requires::text[] AS requires
+      FROM pg_available_extensions a
+      JOIN pg_available_extension_versions v ON v.name = a.name AND v.version = a.default_version
+    ), needs(name, requirement) AS (
+      SELECT name, unnest(requires) FROM available
+      UNION
+      SELECT n.name, unnest(a.requires) FROM needs n JOIN available a ON a.name = n.requirement
+    )
+    SELECT format('CREATE EXTENSION IF NOT EXISTS %I%s', w.name, CASE WHEN a.schema IS NULL THEN ' SCHEMA public' ELSE '' END)
+    FROM unnest(string_to_array(:'extensions', ',')) AS w(name)
+    LEFT JOIN available a ON a.name = w.name
+    ORDER BY (SELECT count(*) FROM needs n WHERE n.name = w.name), w.name
+    \gexec
+  EOT
+}
+
+# Without sql_connection there is no psql to pin with.
+check "database_sessions_pinned" {
+  assert {
+    condition     = var.sql_connection != null || length(var.databases) == 0
+    error_message = "sql_connection is not set: the postgresql provider's sessions in these databases keep the search_path a database's owner sets, so a function the owner created can run as connecting_role. Set sql_connection (and connecting_password)."
+  }
+}
+
+resource "terraform_data" "database_session" {
+  for_each = { for name, session in local.session_databases : name => session if var.sql_connection != null }
+
+  input = merge(each.value, {
+    host                 = try(var.sql_connection.host, "")
+    port                 = try(var.sql_connection.port, 5432)
+    maintenance_database = try(var.sql_connection.database, "postgres")
+    role                 = var.connecting_role
+    sql                  = local.session_pin_sql
+    extensions_query     = local.session_extensions_query
+  })
+
+  # A change to `input` alone runs nothing. A replaced database has an unknown
+  # id in the plan, which replaces this step too.
+  triggers_replace = merge(each.value, {
+    host = try(var.sql_connection.host, "")
+    port = try(var.sql_connection.port, 5432)
+    role = var.connecting_role
+  })
+
+  provisioner "local-exec" {
+    command = <<-EOT
+      command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it pins the search_path of the sessions in each database' >&2; exit 127; }
+      printf '%s\n' "$XEMA_DATABASE_SESSION_SQL" | PGDATABASE="$XEMA_SESSION_MAINTENANCE_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -v role="$XEMA_SESSION_ROLE" -v database="$XEMA_SESSION_DATABASE" -f - || exit
+      if [ -n "$XEMA_SESSION_EXTENSIONS" ]; then
+        printf '%s\n' "$XEMA_SESSION_EXTENSIONS_QUERY" | PGDATABASE="$XEMA_SESSION_DATABASE" psql -X -q -v ON_ERROR_STOP=1 -v extensions="$XEMA_SESSION_EXTENSIONS" -f -
+      fi
+    EOT
+    environment = merge(local.psql_session, {
+      PGHOST                            = self.input.host
+      PGPORT                            = tostring(self.input.port)
+      XEMA_DATABASE_SESSION_SQL         = self.input.sql
+      XEMA_SESSION_MAINTENANCE_DATABASE = self.input.maintenance_database
+      XEMA_SESSION_ROLE                 = self.input.role
+      XEMA_SESSION_DATABASE             = self.input.database
+      XEMA_SESSION_EXTENSIONS           = self.input.extensions
+      XEMA_SESSION_EXTENSIONS_QUERY     = self.input.extensions_query
+    })
+  }
+
+  depends_on = [postgresql_grant_role.connecting_role, terraform_data.ownership_contract]
+}
+
 # An empty privilege set on the `public` pseudo-role is this provider's spelling
 # of REVOKE ALL. It is what makes a database on a shared server a boundary
 # rather than a name.
@@ -290,6 +393,8 @@ resource "postgresql_grant" "connect" {
   role        = postgresql_role.this[each.value.role].name
   object_type = "database"
   privileges  = each.value.privileges
+
+  depends_on = [terraform_data.database_session]
 }
 
 # THE OWNER OF A DATABASE DOES NOT NECESSARILY OWN ITS `public` SCHEMA.
@@ -311,7 +416,7 @@ resource "postgresql_grant" "owner_public_schema" {
   privileges  = ["CREATE", "USAGE"]
 
   # Destroyed before the CONNECT grant, for the reason on revoke_public above.
-  depends_on = [postgresql_grant.connect]
+  depends_on = [postgresql_grant.connect, terraform_data.database_session]
 }
 
 # The step that used to be a superuser and a shell. `vector` is not a trusted
@@ -328,6 +433,8 @@ resource "postgresql_extension" "this" {
   # extension in place and reports the drift rather than destroying data; a
   # deliberate removal is an explicit operator action against the server.
   drop_cascade = false
+
+  depends_on = [terraform_data.database_session]
 }
 
 # ---------------------------------------------------------------------------
@@ -623,6 +730,8 @@ resource "postgresql_extension" "extension_template" {
   database = postgresql_database.extension_template[0].name
 
   drop_cascade = false
+
+  depends_on = [terraform_data.database_session]
 }
 
 resource "postgresql_grant" "extension_template_revoke_public" {
