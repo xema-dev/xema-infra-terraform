@@ -187,6 +187,8 @@ module "tenancy" {
   depends_on = [
     azurerm_postgresql_flexible_server.this,
     azurerm_postgresql_flexible_server_firewall_rule.this,
+    # The allow-list is in place before an extension is created.
+    azurerm_postgresql_flexible_server_configuration.extensions,
   ]
 }
 

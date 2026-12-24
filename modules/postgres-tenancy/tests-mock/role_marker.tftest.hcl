@@ -76,6 +76,9 @@ run "unowned_roles_plan_with_no_marker_step" {
     connecting_password = null
   }
 
+  # Nothing can pin the provider's sessions without sql_connection: a warning.
+  expect_failures = [check.database_sessions_pinned]
+
   assert {
     condition     = length(terraform_data.role_marker) == 0 && length(output.role_ownership_markers) == 0
     error_message = "unowned roles must get no marker step and report no marker."

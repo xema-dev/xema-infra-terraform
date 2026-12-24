@@ -415,3 +415,56 @@ run "extension_template_of_another_deployment_is_refused" {
 
   expect_failures = [terraform_data.postgres_extension_template_name]
 }
+
+# The pool admin's password is read from Key Vault once wherever a tenancy
+# creates the pool admin, on a created server and on a consumed one.
+run "scoped_pool_admin_reads_its_secret_once_on_a_created_server" {
+  command = plan
+
+  variables {
+    platform_databases         = ["biomes"]
+    postgres_scoped_pool_admin = { database = "biomes", password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/kv", password_secret_name = "pool-admin" }
+  }
+
+  assert {
+    condition     = length(data.azurerm_key_vault_secret.postgres_pool_admin_password) == 1
+    error_message = "a pool admin on a created server must read its Key Vault secret once."
+  }
+}
+
+run "scoped_pool_admin_reads_its_secret_once_on_a_consumed_server" {
+  command = plan
+
+  variables {
+    enable_managed_postgres                       = false
+    platform_databases                            = ["biomes"]
+    postgres_scoped_pool_admin                    = { database = "biomes", password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/kv", password_secret_name = "pool-admin" }
+    existing_postgres_host                        = "pg.example"
+    existing_postgres_admin_login                 = "pgadmin"
+    existing_postgres_admin_password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/shared"
+  }
+
+  assert {
+    condition     = length(data.azurerm_key_vault_secret.postgres_pool_admin_password) == 1
+    error_message = "a pool admin on a consumed server must read its Key Vault secret once."
+  }
+}
+
+run "an_extension_database_is_pinned_before_the_provider_signs_in" {
+  command = plan
+
+  variables {
+    extensions = { acme = { managed_databases = { main = { database = "acme_ext", owner = "acme_ext" } } } }
+  }
+
+  assert {
+    condition = (
+      toset(keys(terraform_data.extension_database_session)) == toset(["acme/main"])
+      && terraform_data.extension_database_session["acme/main"].input.database == "acme_ext"
+      && terraform_data.extension_database_session["acme/main"].input.role == "pgadmin"
+      && terraform_data.extension_database_session["acme/main"].input.host == "acme-dev-pg.postgres.database.azure.com"
+      && terraform_data.extension_database_session["acme/main"].input.sql == "ALTER ROLE :\"role\" IN DATABASE :\"database\" SET search_path = pg_catalog;"
+    )
+    error_message = "every extension database must have the server admin's sessions pinned, on the server the provider connects to."
+  }
+}

@@ -1,5 +1,6 @@
-// The behaviour of the pooler auth steps of modules/postgres-tenancy, with a
-// stub `psql` on PATH. What an operator sees, and the order of the two steps,
+// The behaviour of the psql steps of modules/postgres-tenancy, with a stub
+// `psql` on PATH: the pooler auth steps, how every step signs in, and the pin of
+// the provider's sessions. What an operator sees, and the order of the two steps,
 // come from a real apply: with no roles and no databases the postgresql
 // provider manages nothing, so no server is reached, and `tofu test` shows no
 // provisioner output. What a replaced role does comes from `plan
@@ -59,9 +60,21 @@ esac
 // Records which step ran it (by the SQL variable the step sets) and its session.
 const recordingPsql = `#!/bin/sh
 step=$(env | sed -n 's/^\\(XEMA_[A-Z_]*_SQL\\)=.*/\\1/p' | grep -v BOOTSTRAP | head -n 1)
-printf '{"step":"%s","database":"%s","options":"%s"}\\n' "$step" "$PGDATABASE" "$PGOPTIONS" >>"$PSQL_LOG"
+printf '{"step":"%s","database":"%s","options":"%s","sslmode":"%s","user":"%s"}\\n' "$step" "$PGDATABASE" "$PGOPTIONS" "$PGSSLMODE" "$PGUSER" >>"$PSQL_LOG"
 echo expected
 `;
+
+// Each psql step of the module's source, by its resource name, with the SQL
+// variables it hands psql (the recording psql names a step by one of them).
+const sourceSteps = new Map(
+  readFileSync(join(moduleDir, 'main.tf'), 'utf8')
+    .split(/^(?=\S)/m)
+    .filter((block) => block.startsWith('resource "terraform_data"') && /\bpsql -X\b/.test(block))
+    .map((block) => [
+      block.split('"')[3],
+      [...block.matchAll(/^\s+(XEMA_[A-Z_]*_SQL)\s+=/gm)].map(([, name]) => name).filter((name) => !name.includes('BOOTSTRAP')),
+    ]),
+);
 
 function rootModule(sql, extra = '', managed = []) {
   return `
@@ -260,34 +273,60 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
   database_owners            = { acme_dev_biomes = "acme_dev" }
   scoped_pool_admin          = { database = "acme_dev_biomes" }
   scoped_pool_admin_password = ${JSON.stringify(password)}
-  extension_template         = { name = "acme_dev_extension_template" }
+  extensions                 = { acme_dev_biomes = ["vector"] }
+  extension_template         = { name = "acme_dev_extension_template", extensions = ["pg_trgm"] }
 ${authObjects}`,
             ['acme_dev'],
           ),
         );
         writeFileSync(
           join(freshRoot, 'tests', 'fresh.tftest.hcl'),
-          'mock_provider "postgresql" {}\nmock_provider "random" {}\nrun "fresh" {}\n',
+          `mock_provider "postgresql" {}
+mock_provider "random" {}
+run "fresh" {}
+`,
         );
         for (const args of [['init', '-input=false'], ['test']]) {
-          const env = { PATH: `${recorder}${delimiter}${process.env.PATH}`, PSQL_LOG: log };
+          const env = {
+            PATH: `${recorder}${delimiter}${process.env.PATH}`,
+            PSQL_LOG: log,
+            PGOPTIONS: '-c search_path=public',
+            PGSSLMODE: 'disable',
+            PGUSER: 'someone_else',
+          };
           const result = tofu(args, env, freshRoot);
           assert.equal(result.status, 0, result.output);
         }
         steps = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
       });
 
-      // Every psql step of the module, by name: a new one has to be added here.
-      it('runs every psql with search_path pinned', () => {
-        assert.deepEqual([...new Set(steps.map(({ step }) => step))].sort(), [
-          ...(authObjects ? ['XEMA_POOLER_AUTH_DATABASE_SQL'] : []),
-          'XEMA_POOLER_GRANTS_SQL',
-          'XEMA_POOL_ADMIN_SQL',
-          'XEMA_POOL_ADMIN_VERSION_SQL',
-          'XEMA_ROLE_MARKER_SQL',
-          'XEMA_TEMPLATE_MARKER_SQL',
-        ]);
-        assert.deepEqual(steps.filter(({ options }) => options !== '-c search_path=pg_catalog'), []);
+      it('runs every psql step of the module, each signed in the same way', () => {
+        assert.ok(sourceSteps.size > 0, 'no psql step found in main.tf');
+        for (const [name, variables] of sourceSteps) assert.ok(variables.length > 0, `${name} names no SQL variable`);
+        const expected = [...sourceSteps]
+          .filter(([name]) => authObjects || name !== 'pooler_auth')
+          .flatMap(([, variables]) => variables);
+        assert.deepEqual([...new Set(steps.map(({ step }) => step))].sort(), expected.sort());
+        assert.deepEqual(
+          steps.filter(
+            ({ options, sslmode, user }) =>
+              options !== '-c search_path=pg_catalog' || sslmode !== 'require' || user !== 'admin',
+          ),
+          [],
+        );
+      });
+
+      it('pins each database once', () => {
+        const pins = steps.filter(({ step }) => step === 'XEMA_DATABASE_SESSION_SQL').map(({ database }) => database);
+        // From the maintenance database the setting, then in the database its extensions.
+        assert.deepEqual(pins.sort(), ['acme_dev_biomes', 'acme_dev_extension_template', 'postgres', 'postgres']);
+      });
+
+      it('pins a database before anything that depends on its grants or extensions', () => {
+        const first = (step, database) =>
+          steps.findIndex((entry) => entry.step === step && (!database || entry.database === database));
+        assert.ok(first('XEMA_DATABASE_SESSION_SQL', 'acme_dev_biomes') < first('XEMA_POOL_ADMIN_SQL'));
+        assert.ok(first('XEMA_DATABASE_SESSION_SQL', 'acme_dev_extension_template') < first('XEMA_TEMPLATE_MARKER_SQL'));
       });
 
       it('grants its login creators in that same apply, after any auth objects', () => {
@@ -299,9 +338,10 @@ ${authObjects}`,
     });
   }
 
-  // The grant step's state comes from a real apply with no roles; the roles and the
-  // pool admin are then written into it as a server would have left them.
-  describe('postgres-tenancy pooler grant step', () => {
+  // The state comes from a real apply with no roles; the roles, the pool admin, the
+  // database and its session pin are then written into it as a server would have
+  // left them.
+  describe('postgres-tenancy steps that run again after a replacement', () => {
     const admin = 'acme_dev_biomes_pool_admin';
     const withRoles = rootModule(
       'SELECT 1;',
@@ -319,12 +359,15 @@ ${authObjects}`,
       return result.output;
     }
 
-    function grantStepActions(...replace) {
+    function actionsOf(step, ...replace) {
       run(['plan', '-refresh=false', '-input=false', '-out=plan', ...replace.map((address) => `-replace=${address}`)]);
       const plan = JSON.parse(run(['show', '-json', 'plan']));
-      return plan.resource_changes.find((entry) => entry.address === 'module.tenancy.terraform_data.pooler_auth_grants[0]')
-        .change.actions;
+      return plan.resource_changes.find((entry) => entry.address === `module.tenancy.terraform_data.${step}`).change
+        .actions;
     }
+
+    const grantStepActions = (...replace) => actionsOf('pooler_auth_grants[0]', ...replace);
+    const pinActions = (...replace) => actionsOf('database_session["acme_dev_biomes"]', ...replace);
 
     before(() => {
       mkdirSync(replaceRoot);
@@ -346,9 +389,48 @@ ${authObjects}`,
         provider: `provider["${registry}/cyrilgdn/postgresql"]`,
         instances: [{ index_key: index, schema_version: 0, attributes: { id: name, name } }],
       });
-      state.resources.push(role('acme_dev', 'acme_dev', 'this'), role(admin, 0, 'pool_admin'));
+      const database = 'acme_dev_biomes';
+      const pin = { database, database_id: database, extensions: '', host: 'db.internal.example', port: 5432, role: 'admin' };
+      const typed = {
+        value: pin,
+        type: ['object', Object.fromEntries(Object.entries(pin).map(([name, value]) => [name, typeof value]))],
+      };
+      state.resources.push(
+        role('acme_dev', 'acme_dev', 'this'),
+        role(admin, 0, 'pool_admin'),
+        {
+          module: 'module.tenancy',
+          mode: 'managed',
+          type: 'postgresql_database',
+          name: 'this',
+          provider: `provider["${registry}/cyrilgdn/postgresql"]`,
+          instances: [{ index_key: database, schema_version: 0, attributes: { id: database, name: database } }],
+        },
+        {
+          module: 'module.tenancy',
+          mode: 'managed',
+          type: 'terraform_data',
+          name: 'database_session',
+          provider: 'provider["terraform.io/builtin/terraform"]',
+          instances: [{ index_key: database, schema_version: 0, attributes: { id: 'pin', triggers_replace: typed } }],
+        },
+      );
       writeFileSync(statePath, JSON.stringify(state));
       writeFileSync(join(replaceRoot, 'main.tf'), withRoles);
+    });
+
+    // The provider's sessions in a database: no grant or extension may run
+    // before the pin, on create or on destroy.
+    it('orders every grant and extension of the module after the session pin', () => {
+      run(['plan', '-refresh=false', '-input=false', '-out=order']);
+      const plan = JSON.parse(run(['show', '-json', 'order']));
+      const resources = plan.configuration.root_module.module_calls.tenancy.module.resources;
+      const dependencies = new Map(resources.map((entry) => [entry.address, entry.depends_on ?? []]));
+      const reaches = (address) =>
+        address === 'terraform_data.database_session' || (dependencies.get(address) ?? []).some(reaches);
+      const sessions = resources.filter(({ type }) => ['postgresql_grant', 'postgresql_extension'].includes(type));
+      assert.ok(sessions.length > 0);
+      assert.deepEqual(sessions.map(({ address }) => address).filter((address) => !reaches(address)), []);
     });
 
     it('is left alone while its roles stay', () => {
@@ -361,6 +443,12 @@ ${authObjects}`,
 
     it('is replaced when the pool admin is replaced', () => {
       assert.deepEqual(grantStepActions('module.tenancy.postgresql_role.pool_admin[0]'), ['delete', 'create']);
+    });
+
+    // The setting goes with the database, so a new one is pinned again.
+    it('pins a database again when it is replaced, and not while it stays', () => {
+      assert.ok(!pinActions().includes('create'), pinActions().join(' '));
+      assert.deepEqual(pinActions('module.tenancy.postgresql_database.this["acme_dev_biomes"]'), ['delete', 'create']);
     });
   });
 });

@@ -60,6 +60,50 @@ resource "postgresql_role" "extension_owner" {
   depends_on = [azurerm_postgresql_flexible_server_database.extension]
 }
 
+# The provider signs in to each database to grant in it, as the server admin,
+# and calls built-ins by unqualified name. psql pins that session's search_path
+# first, so nothing set on the database can shadow one (as
+# modules/postgres-tenancy does for its databases).
+resource "terraform_data" "extension_database_session" {
+  for_each = local.ext_databases
+
+  input = {
+    host     = local.pg_host
+    role     = local.pg_admin_login
+    database = azurerm_postgresql_flexible_server_database.extension[each.key].name
+    sql      = "ALTER ROLE :\"role\" IN DATABASE :\"database\" SET search_path = pg_catalog;"
+  }
+
+  # A change to `input` alone runs nothing.
+  triggers_replace = {
+    host = local.pg_host
+    role = local.pg_admin_login
+  }
+
+  provisioner "local-exec" {
+    command = "command -v psql >/dev/null 2>&1 || { echo 'xema-substrate: psql is not on PATH; it pins the search_path of the sessions in each extension database' >&2; exit 127; }; printf '%s\\n' \"$XEMA_DATABASE_SESSION_SQL\" | psql -X -q -v ON_ERROR_STOP=1 -v role=\"$XEMA_SESSION_ROLE\" -v database=\"$XEMA_SESSION_DATABASE\" -f -"
+    environment = {
+      PGHOST                    = self.input.host
+      PGPORT                    = "5432"
+      PGSSLMODE                 = "require"
+      PGDATABASE                = "postgres"
+      PGUSER                    = self.input.role
+      PGPASSWORD                = local.pg_admin_password
+      PGOPTIONS                 = "-c search_path=pg_catalog"
+      XEMA_DATABASE_SESSION_SQL = self.input.sql
+      XEMA_SESSION_ROLE         = self.input.role
+      XEMA_SESSION_DATABASE     = self.input.database
+    }
+  }
+
+  lifecycle {
+    replace_triggered_by = [azurerm_postgresql_flexible_server_database.extension[each.key]]
+  }
+
+  # The server's firewall rules are in module.postgres.
+  depends_on = [module.postgres]
+}
+
 resource "postgresql_grant" "extension_revoke_public" {
   for_each = local.ext_databases
 
@@ -67,6 +111,8 @@ resource "postgresql_grant" "extension_revoke_public" {
   role        = "public"
   object_type = "database"
   privileges  = []
+
+  depends_on = [terraform_data.extension_database_session]
 }
 
 resource "postgresql_grant" "extension_owner_connect" {
@@ -76,6 +122,8 @@ resource "postgresql_grant" "extension_owner_connect" {
   role        = postgresql_role.extension_owner[each.key].name
   object_type = "database"
   privileges  = ["CONNECT"]
+
+  depends_on = [terraform_data.extension_database_session]
 }
 
 # Fail fast (rather than silently drop) if an extension claims a DNS record but the

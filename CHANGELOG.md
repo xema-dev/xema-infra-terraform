@@ -4,6 +4,16 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.46.0 — the postgresql provider's sessions ignore a database's search_path
+
+A root using `modules/postgres-tenancy`, `providers/azure/managed-postgres` or `stacks/azure/xema-substrate` adds one step per database and needs `psql` wherever it has a SQL connection (minor); extensions and grants do not move or change. **Why:** the provider signs in to each database as the admin to grant in it and to create extensions, and calls built-ins unqualified, so a database's owner could set a `search_path` that ran its own functions as the admin. **Now:** before any grant or extension, `psql` runs `ALTER ROLE <connecting role> IN DATABASE <database> SET search_path = pg_catalog`, which the owner cannot override, in every managed database, the extension template and the stack's extension databases, and creates the declared extensions there (in `public`, or the schema the control file names); the `postgresql_extension` resources keep their addresses and state. It runs again when a database is replaced or its extensions change. **The first plan and apply after the upgrade still refresh the existing grants and extensions once, before the pin exists.** **Adopt:**
+
+- Every session of the admin (`connecting_role`) in a managed database now starts with `search_path=pg_catalog`: SQL you run there as that role must name its schema.
+- A `postgresql_extension` of your own, created through that role in such a database, must set `schema` (for example `schema = "public"`), or it lands in `pg_catalog`. Existing extensions stay where they are.
+- A root with `role_ownership = "unowned"` and a `sql_connection` (the Azure stack and `managed-postgres` always have one) now needs `psql` on the apply host and `connecting_password`. A `postgres-tenancy` root with no `sql_connection` pins nothing and the plan warns.
+
+`providers/azure/managed-postgres` also creates the server's `azure.extensions` allow-list before its tenancy.
+
 ## v0.45.1 — the Azure stack reads no pool admin secret it does not use
 
 No root has to change (patch).

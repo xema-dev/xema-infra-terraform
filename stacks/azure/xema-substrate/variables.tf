@@ -732,7 +732,7 @@ variable "postgres_ownership_marker" {
 }
 
 variable "postgres_role_ownership" {
-  description = "Whose Postgres roles this stack creates. \"installation\" (default, the v0.25.0 behaviour): they belong to one Xema installation and postgres_ownership_marker is required when a role is created. \"unowned\": they belong to no installation (a shared server's non-Xema tenant, e.g. a shared Temporal server's role); postgres_ownership_marker must be null, no role is stamped, no psql runs, and `role_ownership_markers` is empty. Unowned roles are never adopted by any installation: `xema installation import` always refuses them as foreign."
+  description = "Whose Postgres roles this stack creates. \"installation\" (default, the v0.25.0 behaviour): they belong to one Xema installation and postgres_ownership_marker is required when a role is created. \"unowned\": they belong to no installation (a shared server's non-Xema tenant, e.g. a shared Temporal server's role); postgres_ownership_marker must be null, no role is stamped (psql still runs, to pin the provider's sessions in each database), and `role_ownership_markers` is empty. Unowned roles are never adopted by any installation: `xema installation import` always refuses them as foreign."
   type        = string
   default     = "installation"
 
