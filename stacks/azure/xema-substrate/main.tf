@@ -252,10 +252,11 @@ check "postgres_tenancy_inputs_without_databases" {
     condition = var.enable_managed_postgres || length(local.postgres_databases) > 0 || (
       var.postgres_scoped_pool_admin == null
       && var.postgres_pooler_auth == null
+      && nonsensitive(var.postgres_pooler_auth_password == null)
       && var.postgres_pooler_auth_grants == null
       && var.postgres_extension_template == null
     )
-    error_message = "platform_databases is empty and enable_managed_postgres is false, so this stack manages no Postgres tenancy: postgres_scoped_pool_admin, postgres_pooler_auth, postgres_pooler_auth_grants and postgres_extension_template do nothing here. Apply them where the tenancy is managed, or list this deployment's databases in platform_databases."
+    error_message = "platform_databases is empty and enable_managed_postgres is false, so this stack manages no Postgres tenancy: postgres_scoped_pool_admin, postgres_pooler_auth, postgres_pooler_auth_password, postgres_pooler_auth_grants and postgres_extension_template do nothing here. Apply them where the tenancy is managed, or list this deployment's databases in platform_databases."
   }
 }
 
@@ -264,7 +265,9 @@ check "postgres_tenancy_inputs_without_databases" {
 # secrets phase mints it and is its one writer; this stack only sets the role
 # to it, as the self-hosted Postgres host door does.
 data "azurerm_key_vault_secret" "postgres_pool_admin_password" {
-  count = var.postgres_scoped_pool_admin == null ? 0 : 1
+  # Read only where a tenancy uses it: an input that does nothing must not fail
+  # the plan over a secret that does not exist.
+  count = var.postgres_scoped_pool_admin != null && (var.enable_managed_postgres || length(local.postgres_databases) > 0) ? 1 : 0
 
   name         = var.postgres_scoped_pool_admin.password_secret_name
   key_vault_id = var.postgres_scoped_pool_admin.password_key_vault_id
