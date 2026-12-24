@@ -340,7 +340,7 @@ run "fresh" {}
 
   // The state comes from a real apply with no roles; the roles, the pool admin, the
   // database and its session pin are then written into it as a server would have
-  // left them.
+  // left them. The pin's triggers are the ones the module plans for it.
   describe('postgres-tenancy steps that run again after a replacement', () => {
     const admin = 'acme_dev_biomes_pool_admin';
     const withRoles = rootModule(
@@ -359,15 +359,40 @@ run "fresh" {}
       return result.output;
     }
 
-    function actionsOf(step, ...replace) {
+    function changeOf(step, ...replace) {
       run(['plan', '-refresh=false', '-input=false', '-out=plan', ...replace.map((address) => `-replace=${address}`)]);
       const plan = JSON.parse(run(['show', '-json', 'plan']));
-      return plan.resource_changes.find((entry) => entry.address === `module.tenancy.terraform_data.${step}`).change
-        .actions;
+      return plan.resource_changes.find((entry) => entry.address === `module.tenancy.terraform_data.${step}`).change;
     }
 
+    const actionsOf = (step, ...replace) => changeOf(step, ...replace).actions;
+
     const grantStepActions = (...replace) => actionsOf('pooler_auth_grants[0]', ...replace);
-    const pinActions = (...replace) => actionsOf('database_session["acme_dev_biomes"]', ...replace);
+    const pinStep = 'database_session["acme_dev_biomes"]';
+    const pinActions = (...replace) => actionsOf(pinStep, ...replace);
+
+    const statePath = join(replaceRoot, 'terraform.tfstate');
+    let state;
+    let pinTriggers;
+
+    // Writes the state with a session pin that was recorded with these triggers.
+    function recordPin(triggers) {
+      const typed = {
+        value: triggers,
+        type: ['object', Object.fromEntries(Object.entries(triggers).map(([name, value]) => [name, typeof value]))],
+      };
+      const pin = {
+        module: 'module.tenancy',
+        mode: 'managed',
+        type: 'terraform_data',
+        name: 'database_session',
+        provider: 'provider["terraform.io/builtin/terraform"]',
+        instances: [
+          { index_key: 'acme_dev_biomes', schema_version: 0, attributes: { id: 'pin', triggers_replace: typed } },
+        ],
+      };
+      writeFileSync(statePath, JSON.stringify({ ...state, resources: [...state.resources, pin] }));
+    }
 
     before(() => {
       mkdirSync(replaceRoot);
@@ -375,8 +400,7 @@ run "fresh" {}
       run(['init', '-input=false']);
       run(['apply', '-auto-approve', '-input=false']);
 
-      const statePath = join(replaceRoot, 'terraform.tfstate');
-      const state = JSON.parse(readFileSync(statePath, 'utf8'));
+      state = JSON.parse(readFileSync(statePath, 'utf8'));
       const step = state.resources.find((resource) => resource.name === 'pooler_auth_grants');
       const triggers = step.instances[0].attributes.triggers_replace.value;
       triggers.roles = JSON.stringify({ acme_dev: 'acme_dev' });
@@ -390,11 +414,6 @@ run "fresh" {}
         instances: [{ index_key: index, schema_version: 0, attributes: { id: name, name } }],
       });
       const database = 'acme_dev_biomes';
-      const pin = { database, database_id: database, extensions: '', host: 'db.internal.example', port: 5432, role: 'admin' };
-      const typed = {
-        value: pin,
-        type: ['object', Object.fromEntries(Object.entries(pin).map(([name, value]) => [name, typeof value]))],
-      };
       state.resources.push(
         role('acme_dev', 'acme_dev', 'this'),
         role(admin, 0, 'pool_admin'),
@@ -406,17 +425,16 @@ run "fresh" {}
           provider: `provider["${registry}/cyrilgdn/postgresql"]`,
           instances: [{ index_key: database, schema_version: 0, attributes: { id: database, name: database } }],
         },
-        {
-          module: 'module.tenancy',
-          mode: 'managed',
-          type: 'terraform_data',
-          name: 'database_session',
-          provider: 'provider["terraform.io/builtin/terraform"]',
-          instances: [{ index_key: database, schema_version: 0, attributes: { id: 'pin', triggers_replace: typed } }],
-        },
       );
       writeFileSync(statePath, JSON.stringify(state));
       writeFileSync(join(replaceRoot, 'main.tf'), withRoles);
+
+      const { after: planned, after_unknown: unknown } = changeOf(pinStep);
+      // Every trigger must be known here, or the pin would be recorded in part.
+      assert.deepEqual(unknown.triggers_replace || {}, {});
+      pinTriggers = planned.triggers_replace;
+      assert.equal(pinTriggers.database_id, database);
+      recordPin(pinTriggers);
     });
 
     // The provider's sessions in a database: no grant or extension may run
@@ -449,6 +467,15 @@ run "fresh" {}
     it('pins a database again when it is replaced, and not while it stays', () => {
       assert.ok(!pinActions().includes('create'), pinActions().join(' '));
       assert.deepEqual(pinActions('module.tenancy.postgresql_database.this["acme_dev_biomes"]'), ['delete', 'create']);
+    });
+
+    it('pins a database again when the pin was recorded with other statements', () => {
+      recordPin({ ...pinTriggers, statements: 'other' });
+      try {
+        assert.deepEqual(pinActions(), ['delete', 'create']);
+      } finally {
+        recordPin(pinTriggers);
+      }
     });
   });
 });
