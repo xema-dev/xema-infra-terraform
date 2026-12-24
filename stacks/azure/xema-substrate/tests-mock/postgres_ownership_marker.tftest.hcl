@@ -228,6 +228,63 @@ run "pooler_grants_with_no_tenancy_are_reported" {
   expect_failures = [check.postgres_tenancy_inputs_without_databases]
 }
 
+run "scoped_pool_admin_with_no_tenancy_is_reported" {
+  command = plan
+
+  variables {
+    enable_managed_postgres    = false
+    platform_databases         = []
+    postgres_ownership_marker  = null
+    postgres_scoped_pool_admin = { database = "acme_biomes", password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/kv", password_secret_name = "pool-admin" }
+  }
+
+  assert {
+    condition     = length(data.azurerm_key_vault_secret.postgres_pool_admin_password) == 0
+    error_message = "a pool admin that is not created must not read its Key Vault secret."
+  }
+
+  expect_failures = [check.postgres_tenancy_inputs_without_databases]
+}
+
+run "pooler_auth_with_no_tenancy_is_reported" {
+  command = plan
+
+  variables {
+    enable_managed_postgres   = false
+    platform_databases        = []
+    postgres_ownership_marker = null
+    postgres_pooler_auth      = { auth_user = "acme_pooler_auth", owner = "acme_pooler_auth_owner", database = "acme_pooler_auth", connection_limit = 3, bootstrap_sql = "SELECT 1;", database_sql = "SELECT 1;" }
+  }
+
+  expect_failures = [check.postgres_tenancy_inputs_without_databases]
+}
+
+run "pooler_auth_password_with_no_tenancy_is_reported" {
+  command = plan
+
+  variables {
+    enable_managed_postgres       = false
+    platform_databases            = []
+    postgres_ownership_marker     = null
+    postgres_pooler_auth_password = "not-a-real-password"
+  }
+
+  expect_failures = [check.postgres_tenancy_inputs_without_databases]
+}
+
+run "extension_template_with_no_tenancy_is_reported" {
+  command = plan
+
+  variables {
+    enable_managed_postgres     = false
+    platform_databases          = []
+    postgres_ownership_marker   = null
+    postgres_extension_template = { name = "acme_dev_extension_template" }
+  }
+
+  expect_failures = [check.postgres_tenancy_inputs_without_databases]
+}
+
 run "unowned_roles_plan_with_no_marker_and_no_stamp" {
   command = plan
 

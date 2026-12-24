@@ -5,9 +5,9 @@
 // provisioner output. What a replaced role does comes from `plan
 // -refresh=false` with the real provider over a state that already holds the
 // roles: a mock provider keeps the id through a replacement, so it cannot show
-// it. The cases run under each of tofu and terraform found on PATH, except the
-// one that reads provisioner expressions from the plan JSON, which runs under
-// terraform only; CI must have both.
+// it. What a whole new deployment runs comes from an apply with a mock provider:
+// the steps are real, only the server is not. Every case runs under each of tofu
+// and terraform found on PATH; CI must have both.
 //
 //   node --test tooling/postgres-tenancy-pooler-grants.test.mjs
 import assert from 'node:assert/strict';
@@ -54,6 +54,13 @@ case "$sql" in
     if [ -n "$STUB_ERROR" ]; then echo "psql:<stdin>:2: ERROR:  $STUB_ERROR" >&2; exit 3; fi
     echo 'psql:<stdin>:3: WARNING:  login creator acme_dev does not exist' >&2 ;;
 esac
+`;
+
+// Records which step ran it (by the SQL variable the step sets) and its session.
+const recordingPsql = `#!/bin/sh
+step=$(env | sed -n 's/^\\(XEMA_[A-Z_]*_SQL\\)=.*/\\1/p' | grep -v BOOTSTRAP | head -n 1)
+printf '{"step":"%s","database":"%s","options":"%s"}\\n' "$step" "$PGDATABASE" "$PGOPTIONS" >>"$PSQL_LOG"
+echo expected
 `;
 
 function rootModule(sql, extra = '', managed = []) {
@@ -231,6 +238,67 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
 
   });
 
+  // A whole new deployment in one apply. The mock provider stands in for the
+  // server; the steps themselves run, against a psql that records its session.
+  // The second deployment finds the auth database another root already created.
+  for (const [deployment, authObjects] of [['first', poolerAuth], ['second', '']]) {
+    describe(`postgres-tenancy on the ${deployment} deployment of a server, applied for the first time`, () => {
+      const freshRoot = join(work, `${engine}-${deployment}`);
+      const log = join(work, `${engine}-${deployment}.log`);
+      let steps;
+
+      before(() => {
+        const recorder = join(freshRoot, 'bin');
+        for (const dir of [freshRoot, recorder, join(freshRoot, 'tests')]) mkdirSync(dir);
+        writeFileSync(join(recorder, 'psql'), recordingPsql);
+        chmodSync(join(recorder, 'psql'), 0o755);
+        writeFileSync(
+          join(freshRoot, 'main.tf'),
+          rootModule(
+            'SELECT 1;',
+            `
+  database_owners            = { acme_dev_biomes = "acme_dev" }
+  scoped_pool_admin          = { database = "acme_dev_biomes" }
+  scoped_pool_admin_password = ${JSON.stringify(password)}
+  extension_template         = { name = "acme_dev_extension_template" }
+${authObjects}`,
+            ['acme_dev'],
+          ),
+        );
+        writeFileSync(
+          join(freshRoot, 'tests', 'fresh.tftest.hcl'),
+          'mock_provider "postgresql" {}\nmock_provider "random" {}\nrun "fresh" {}\n',
+        );
+        for (const args of [['init', '-input=false'], ['test']]) {
+          const env = { PATH: `${recorder}${delimiter}${process.env.PATH}`, PSQL_LOG: log };
+          const result = tofu(args, env, freshRoot);
+          assert.equal(result.status, 0, result.output);
+        }
+        steps = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+      });
+
+      // Every psql step of the module, by name: a new one has to be added here.
+      it('runs every psql with search_path pinned', () => {
+        assert.deepEqual([...new Set(steps.map(({ step }) => step))].sort(), [
+          ...(authObjects ? ['XEMA_POOLER_AUTH_DATABASE_SQL'] : []),
+          'XEMA_POOLER_GRANTS_SQL',
+          'XEMA_POOL_ADMIN_SQL',
+          'XEMA_POOL_ADMIN_VERSION_SQL',
+          'XEMA_ROLE_MARKER_SQL',
+          'XEMA_TEMPLATE_MARKER_SQL',
+        ]);
+        assert.deepEqual(steps.filter(({ options }) => options !== '-c search_path=pg_catalog'), []);
+      });
+
+      it('grants its login creators in that same apply, after any auth objects', () => {
+        const names = steps.map(({ step }) => step);
+        const grant = names.indexOf('XEMA_POOLER_GRANTS_SQL');
+        assert.equal(steps[names.lastIndexOf('XEMA_POOLER_GRANTS_SQL')].database, 'acme_dev_pooler_auth');
+        assert.ok(names.lastIndexOf('XEMA_POOLER_AUTH_DATABASE_SQL') < grant, names.join(' '));
+      });
+    });
+  }
+
   // The grant step's state comes from a real apply with no roles; the roles and the
   // pool admin are then written into it as a server would have left them.
   describe('postgres-tenancy pooler grant step', () => {
@@ -281,20 +349,6 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
       state.resources.push(role('acme_dev', 'acme_dev', 'this'), role(admin, 0, 'pool_admin'));
       writeFileSync(statePath, JSON.stringify(state));
       writeFileSync(join(replaceRoot, 'main.tf'), withRoles);
-    });
-
-    // OpenTofu's plan JSON omits provisioner expressions; both engines read the same module source.
-    const skip = engine === 'terraform' ? false : 'the plan JSON has no provisioner expressions';
-    it('shares one session, search_path pinned, with every other psql step', { skip }, () => {
-      run(['plan', '-refresh=false', '-input=false', '-out=plan']);
-      const { configuration } = JSON.parse(run(['show', '-json', 'plan']));
-      const steps = configuration.root_module.module_calls.tenancy.module.resources.filter((resource) => resource.provisioners);
-      const inSharedSession = ({ expressions }) => expressions.environment?.references?.includes('local.psql_session');
-      assert.ok(steps.length > 0);
-      assert.deepEqual(
-        steps.filter((step) => !step.provisioners.some(inSharedSession)).map((step) => step.address),
-        [],
-      );
     });
 
     it('is left alone while its roles stay', () => {

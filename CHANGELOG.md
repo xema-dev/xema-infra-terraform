@@ -4,6 +4,14 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.45.1 — the Azure stack reads no pool admin secret it does not use
+
+No root has to change (patch).
+
+### Inputs with no Postgres tenancy neither fail the plan nor go unreported
+
+A root using `stacks/azure/xema-substrate` needs no change (patch): only a root with `enable_managed_postgres = false` and an empty `platform_databases` is affected. **Why:** the plan said `postgres_scoped_pool_admin` does nothing there, yet still read its password from Key Vault, so a missing secret failed the plan; and `postgres_pooler_auth_password` set alone was ignored without a word. **Now:** the secret is read only where a tenancy uses it, and the warning names `postgres_pooler_auth_password` too.
+
 ## v0.45.0 — a deployment grants its own login creators on the pooler auth database
 
 No root has to change (minor): every new input is off by default and an existing root plans nothing new.
