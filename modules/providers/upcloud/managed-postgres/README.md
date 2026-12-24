@@ -8,8 +8,8 @@ The machine that applies needs `psql` and a route to the database: put its addre
 
 | Input | Required | Description |
 | --- | --- | --- |
-| `name`, `region`, `engine_version` (16+), `size` | yes | `size` is the compute plan. |
-| `node_count`, `storage_gib` | no | Node count (default 1) and storage. |
+| `name`, `region`, `engine_version` (16+), `size`, `storage_gib` | yes | `size` is the compute plan; storage is per node. |
+| `node_count`, `backup_tier` | no | Node count (default 1) and backup tier (default `regular`). |
 | `vpc_id`, `private_cidrs` | no | Private network and the ranges of it that may connect. |
 | `public_allowed_addresses` | no | Public addresses; empty (default) means private only; a `/0` range is refused. |
 | `termination_protection` | no | Default `true`. **Deleting an UpCloud database erases its backups too**: take your own dump first. |

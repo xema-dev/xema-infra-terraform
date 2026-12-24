@@ -5,6 +5,7 @@ resource "upcloud_managed_database_postgresql" "this" {
   plan_compute           = var.size
   plan_node_count        = var.node_count
   plan_storage_gib       = var.storage_gib
+  plan_backups           = var.backup_tier
   termination_protection = var.termination_protection
   labels                 = var.tags
 
@@ -27,6 +28,8 @@ resource "upcloud_managed_database_postgresql" "this" {
 
 locals {
   private_port = tonumber(upcloud_managed_database_postgresql.this.service_port)
+  # UpCloud serves neither port 5432 nor a database named "postgres".
+  sql_database = "defaultdb"
 
   # The SQL steps run from where Terraform runs: through the public route when
   # public addresses are allowed, otherwise over the private network.
@@ -44,9 +47,8 @@ module "tenancy" {
 
   connecting_role     = upcloud_managed_database_postgresql.this.service_username
   connecting_password = upcloud_managed_database_postgresql.this.service_password
-  # UpCloud serves neither port 5432 nor a database named "postgres".
-  sql_connection   = { host = local.sql_host, port = local.sql_port, database = "defaultdb" }
-  ownership_marker = var.ownership_marker
+  sql_connection      = { host = local.sql_host, port = local.sql_port, database = local.sql_database }
+  ownership_marker    = var.ownership_marker
 
   databases          = var.databases
   database_owners    = var.database_owners

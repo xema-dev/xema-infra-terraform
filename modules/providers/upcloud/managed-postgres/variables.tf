@@ -35,9 +35,14 @@ variable "node_count" {
 }
 
 variable "storage_gib" {
-  description = "Storage size in GiB. Null keeps the default of the compute plan."
+  description = "Storage per node in GiB."
   type        = number
-  default     = null
+}
+
+variable "backup_tier" {
+  description = "Backup tier of the database plan (`plan_backups`)."
+  type        = string
+  default     = "regular"
 }
 
 variable "vpc_id" {
