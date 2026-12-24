@@ -6,7 +6,7 @@ The repo holds no deployment-specific values, secrets or state. You bring your o
 
 ## When to use it
 
-- You need the cloud infrastructure underneath a Xema deployment, on Azure or DigitalOcean.
+- You need the cloud infrastructure underneath a Xema deployment, on Azure, DigitalOcean or UpCloud.
 - You already have a cluster, database and DNS and only need the in-cluster and identity parts (consume mode).
 
 Terraform stops at the substrate. It deploys no Xema application; those are deployed from `xema-deploy`.
@@ -32,7 +32,7 @@ Each area has an `enable_*` input, default `true`.
 
 ## Required inputs
 
-Both stacks require two rosters with no default, because the substrate does not know your applications:
+Every stack requires two rosters with no default, because the substrate does not know your applications:
 
 | Input | Meaning |
 | --- | --- |
@@ -48,13 +48,14 @@ The Azure stack derives every other name from `deployment_name` (3-20 characters
 | [`modules/cluster-addons/`](modules/cluster-addons) | in-cluster addons for any cluster |
 | [`modules/identity-realm/`](modules/identity-realm) | Keycloak realm, clients, roles, mappers |
 | [`modules/postgres-tenancy/`](modules/postgres-tenancy), [`modules/assigned-roles/`](modules/assigned-roles) | database tenancy and role assignment |
-| [`modules/providers/`](modules/providers) | Azure, DigitalOcean and Cloudflare implementations of the substrate contracts |
+| [`modules/providers/`](modules/providers) | Azure, DigitalOcean, UpCloud and Cloudflare implementations of the substrate contracts |
 | [`stacks/azure/xema-substrate`](stacks/azure/xema-substrate) | the Azure substrate |
 | [`stacks/digitalocean/xema-substrate`](stacks/digitalocean/xema-substrate) | the DigitalOcean substrate |
+| [`stacks/upcloud/xema-substrate`](stacks/upcloud/xema-substrate) | the UpCloud substrate (OpenTofu or Terraform 1.11 or later; no DNS or identity realm) |
 | [`tooling/bind`](tooling/bind) | turns stack outputs into deploy bindings |
 | [`examples/`](examples) | runnable examples with placeholder values |
 
-Both stacks expose a `substrate` output with the same keys. Consumers bind to it as described in [`docs/CONTRACTS.md`](docs/CONTRACTS.md#binding-contract).
+Every stack exposes a `substrate` output with the same keys. Consumers bind to it as described in [`docs/CONTRACTS.md`](docs/CONTRACTS.md#binding-contract).
 
 ## Links
 

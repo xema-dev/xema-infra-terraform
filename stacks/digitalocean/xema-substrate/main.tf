@@ -13,40 +13,83 @@ module "cluster" {
   source = "../../../modules/providers/digitalocean/cluster"
   count  = var.enable_cluster ? 1 : 0
 
-  name               = var.cluster_name
+  name               = local.cluster_name
   region             = var.region
   kubernetes_version = var.kubernetes_version
   node_pools         = var.node_pools
-  default_pool_id    = var.default_pool_id
-  vpc_id             = var.vpc_id
-  auto_upgrade       = var.cluster_auto_upgrade
-  surge_upgrade      = var.cluster_surge_upgrade
-  tags               = var.tags
+  default_pool_id    = local.default_pool_id
+  vpc_id             = local.vpc_id
+  running            = var.running
+
+  api_allowed_addresses = var.api_allowed_addresses
+  ha                    = var.cluster_ha
+  auto_upgrade          = var.cluster_auto_upgrade
+  surge_upgrade         = var.cluster_surge_upgrade
+  tags                  = var.tags
 }
 
 # When NOT creating the cluster, read the existing one by name so the
 # kubernetes/helm providers can target it for the in-cluster addons.
 data "digitalocean_kubernetes_cluster" "existing" {
   count = (!var.enable_cluster && local.needs_kube) ? 1 : 0
-  name  = var.cluster_name
+  name  = local.cluster_name
 }
 
 module "postgres" {
   source = "../../../modules/providers/digitalocean/managed-postgres"
   count  = var.enable_managed_postgres ? 1 : 0
 
-  name           = var.postgres_name
+  name           = local.postgres_name
   region         = var.region
   engine_version = var.postgres_engine_version
   size           = var.postgres_size
   node_count     = var.postgres_node_count
 
   # Attach to the cluster's VPC (created cluster) or an explicit VPC, when set.
-  vpc_id = var.vpc_id != "" ? var.vpc_id : (var.enable_cluster ? one(module.cluster[*].vpc_id) : "")
+  vpc_id = local.vpc_id != "" ? local.vpc_id : (var.enable_cluster ? one(module.cluster[*].vpc_id) : "")
+
+  storage_size_mib = var.postgres_storage_gib != null ? var.postgres_storage_gib * 1024 : null
+  trusted_sources  = local.postgres_trusted_sources
+  tenancy          = local.postgres_tenancy
 
   databases = var.platform_databases
   roles     = var.postgres_roles
   tags      = var.tags
+}
+
+module "network" {
+  source = "../../../modules/providers/digitalocean/network"
+  count  = var.create_vpc ? 1 : 0
+
+  name   = var.deployment_name
+  region = var.region
+  cidr   = var.network_cidr
+}
+
+# ---------------------------------------------------------------------------
+# Platform object storage: the buckets and one key limited to them
+# ---------------------------------------------------------------------------
+
+module "bucket" {
+  source   = "../../../modules/providers/digitalocean/object-bucket"
+  for_each = var.buckets
+
+  name   = "${var.deployment_name}-${each.value}"
+  region = local.object_storage_region
+}
+
+resource "digitalocean_spaces_key" "buckets" {
+  count = length(var.buckets) > 0 ? 1 : 0
+
+  name = "${var.deployment_name}-buckets"
+
+  dynamic "grant" {
+    for_each = module.bucket
+    content {
+      bucket     = grant.value.bucket
+      permission = "readwrite"
+    }
+  }
 }
 
 module "dns" {
@@ -83,10 +126,32 @@ module "workload_namespaces" {
   labels     = var.workload_namespace_labels
 }
 
+check "sql_tenancy_inputs_are_applied" {
+  assert {
+    condition = var.postgres_sql_tenancy || (
+      var.postgres_ownership_marker == null && var.postgres_extension_template == null &&
+      length(var.postgres_database_owners) == 0 && var.postgres_connect_grants == null && length(var.postgres_role_options) == 0
+    )
+    error_message = "postgres_database_owners, postgres_connect_grants, postgres_role_options, postgres_ownership_marker and postgres_extension_template are not applied while postgres_sql_tenancy = false."
+  }
+}
+
 # Cross-input guard. A `validation` block sees one variable, so a requirement
 # that spans two fails here, naming the input, before anything is created.
 resource "terraform_data" "input_guards" {
   lifecycle {
+    precondition {
+      condition     = var.deployment_name != "" || (!var.create_vpc && length(var.buckets) == 0)
+      error_message = "create_vpc and buckets need deployment_name: every name is derived from it."
+    }
+    precondition {
+      condition     = var.postgres_allowed_addresses == null || var.enable_cluster || try(length(var.postgres_allowed_addresses) > 0, false)
+      error_message = "postgres_allowed_addresses = [] means \"the created cluster only\", and this stack creates no cluster: it would set no firewall. List the addresses or leave it null."
+    }
+    precondition {
+      condition     = !var.create_vpc || var.vpc_id == ""
+      error_message = "create_vpc = true and vpc_id are two answers to where the cluster lives; set one."
+    }
     precondition {
       condition     = !var.enable_deployer_identity || var.deployer_deployment_name != ""
       error_message = "enable_deployer_identity = true requires deployer_deployment_name: it names the cluster-scoped objects, which must be unique per deployment on a shared cluster."

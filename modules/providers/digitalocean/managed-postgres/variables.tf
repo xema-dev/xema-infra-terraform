@@ -47,6 +47,53 @@ variable "roles" {
   default     = []
 }
 
+variable "storage_size_mib" {
+  description = "Storage in MiB. Null (default) keeps the storage of the size."
+  type        = number
+  default     = null
+}
+
+variable "trusted_sources" {
+  description = "Sources allowed to connect (`digitalocean_database_firewall` rules; type ip_addr, k8s, droplet, tag or app). Empty (default) creates no firewall. Once a firewall exists, every source that must connect has to be listed."
+  type = list(object({
+    type  = string
+    value = string
+  }))
+  default = []
+
+  validation {
+    condition     = alltrue([for r in var.trusted_sources : !endswith(trimspace(r.value), "/0")])
+    error_message = "trusted_sources must not contain a /0 range: it opens the database to the whole internet."
+  }
+}
+
+variable "tenancy" {
+  description = <<-EOT
+    Null (default): databases and roles are created through the DigitalOcean API.
+    Set: they are created over SQL by modules/postgres-tenancy instead, with
+    ownership, grants and an extension template. The root then configures the
+    cyrilgdn/postgresql provider (outputs sql_host, sql_port,
+    administrator_login, administrator_password; database "defaultdb"), and the
+    machine that applies needs `psql` and a route to `sql_host`.
+  EOT
+  type = object({
+    ownership_marker = optional(string)
+    database_owners  = optional(map(string), {})
+    connect_grants   = optional(map(set(string)), {})
+    role_options = optional(map(object({
+      create_database  = optional(bool, false)
+      create_role      = optional(bool, false)
+      connection_limit = optional(number, -1)
+    })), {})
+    extension_template = optional(object({
+      name       = string
+      extensions = optional(set(string), [])
+    }))
+    public_sql = optional(bool, false)
+  })
+  default = null
+}
+
 variable "tags" {
   description = "Tags applied to the cluster. Rendered to DO's flat tag list as \"key:value\"."
   type        = map(string)

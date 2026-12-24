@@ -1,0 +1,17 @@
+{
+  "blob_access_key_id": {"sensitive": true, "type": "string", "value": "FIXTURE-BLOB-KEY-ID"},
+  "blob_endpoint": {"sensitive": false, "type": "string", "value": "https://acme.upcloudobjects.com"},
+  "blob_secret_access_key": {"sensitive": true, "type": "string", "value": "FIXTURE-BLOB-KEY"},
+  "buckets": {"sensitive": false, "type": ["map", "string"], "value": {"files": "acme-prod-files"}},
+  "cluster_id": {"sensitive": false, "type": "string", "value": "0d000000-0000-4000-8000-000000000000"},
+  "deployer_kubeconfig": {"sensitive": true, "type": "string", "value": "apiVersion: v1\nkind: Config\nusers:\n- name: github-deployer\n  user:\n    token: FIXTURE-DEPLOYER-TOKEN\n"},
+  "postgres_databases": {"sensitive": false, "type": ["set", "string"], "value": ["acme_platform"]},
+  "postgres_host": {"sensitive": false, "type": "string", "value": "private-acme-prod-xema.db.upclouddatabases.com"},
+  "postgres_port": {"sensitive": false, "type": "number", "value": 11550},
+  "postgres_role_passwords": {"sensitive": true, "type": ["map", "string"], "value": {"acme_prod_app": "FIXTURE-ROLE-PASSWORD"}},
+  "postgres_uri": {"sensitive": true, "type": "string", "value": "postgres://upadmin:FIXTURE-ADMIN-PASSWORD@private-acme-prod-xema.db.upclouddatabases.com:11550/defaultdb?sslmode=require"},
+  "storage_class_name": {"sensitive": false, "type": "string", "value": "nfs-rwx-storage"},
+  "substrate": {"sensitive": false, "type": ["object", {}], "value": {"cluster_identity": {"ca_certificate_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "kube_system_namespace_uid": "11111111-0000-4000-8000-555555555555", "server": "https://fixture.k8s.example"}, "blob_account": null, "blob_container_prefix": null, "blob_endpoint": "https://acme.upcloudobjects.com", "cluster_name": "acme-prod", "cluster_resource_group_name": null, "secret_store_name": null, "deployment_name": "acme-prod", "dns_name_servers": null, "dns_zone": null, "environment": null, "secret_stores": null, "gateway": null, "operator_vault_name": null, "operator_vault_uri": null, "keycloak_url": null, "namespaces": ["acme-infra", "acme-prod"], "oidc_issuer_url": null, "postgres_app_role": null, "postgres_databases": ["acme_platform"], "postgres_host": "private-acme-prod-xema.db.upclouddatabases.com", "postgres_port": 11550, "postgres_private_ip": null, "blob_private_ip": null, "postgres_provisioner_role": null, "realm_name": null, "redis_host": null, "redis_port": null, "region": "fi-hel1", "storage_class_name": "nfs-rwx-storage", "tenant_id": null}},
+  "vpc_id": {"sensitive": false, "type": "string", "value": "03000000-0000-4000-8000-000000000000"},
+  "workload_namespaces": {"sensitive": false, "type": ["set", "string"], "value": ["acme-infra", "acme-prod"]}
+}

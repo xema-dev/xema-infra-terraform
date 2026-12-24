@@ -28,6 +28,19 @@ provider "helm" {
   }
 }
 
+# Used only with postgres_sql_tenancy; DigitalOcean serves no database named "postgres".
+# Each value names one output: a splat would depend on the whole module, which
+# holds this provider's own resources (a cycle).
+provider "postgresql" {
+  host      = try(module.postgres[0].sql_host, null)
+  port      = try(module.postgres[0].sql_port, null)
+  username  = try(module.postgres[0].administrator_login, null)
+  password  = try(module.postgres[0].administrator_password, null)
+  database  = "defaultdb"
+  sslmode   = "require"
+  superuser = false
+}
+
 # Keycloak admin access via the client-credentials (service-account) grant. The
 # identity-realm module is scoped to a single realm and never touches master.
 provider "keycloak" {

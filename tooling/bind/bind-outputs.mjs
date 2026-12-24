@@ -143,6 +143,10 @@ const fo = (target, whenNull = WhenNull.Refuse, note = null) => ({ disposition: 
 // committed file is replaced (and reported), never kept. For an address the
 // platform allocates, a hand-typed copy is the drift this row exists to end.
 const fw = (target, whenNull = WhenNull.Refuse, note = null) => ({ disposition: Disposition.Fragment, target, whenNull, note, outputOwned: true });
+// A fragment row whose target only fits when ANOTHER output is set too. With
+// that one null the value means something else: it is reported as an operator
+// step (`otherwise`) and never written under this target.
+const fif = (target, onlyWith, otherwise, whenNull = WhenNull.Refuse, note = null) => ({ disposition: Disposition.Fragment, target, whenNull, note, onlyWith, otherwise });
 const x = (name, whenNull = WhenNull.Refuse, note = null) => ({ disposition: Disposition.External, name, whenNull, note });
 const op = (reason) => ({ disposition: Disposition.Operator, reason });
 const ign = (reason) => ({ disposition: Disposition.Ignore, reason });
@@ -174,8 +178,8 @@ function readRootLocal(doc) {
 
 /**
  * THE TABLE. One row per stack output, and per key of the `substrate` binding
- * map (`substrate.<key>`, the cross-cloud contract in docs/CONTRACTS.md). Both
- * stacks' outputs are here; a key one cloud always leaves null is `omit`.
+ * map (`substrate.<key>`, the cross-cloud contract in docs/CONTRACTS.md). Every
+ * stack's outputs are here; a key one cloud always leaves null is `omit`.
  *
  * Top-level outputs that duplicate a `substrate.*` key are `ignore`d as
  * duplicates so the map is the one source read.
@@ -185,7 +189,7 @@ export const DISPOSITIONS = Object.freeze({
   'substrate.postgres_host': f('postgres.directHost'),
   'substrate.postgres_port': f('postgres.directPort'),
   'substrate.postgres_private_ip': fw('postgres.privateEndpointAddress', WhenNull.Omit, 'no Postgres private endpoint on this deployment (postgres_network_access is not private_endpoint, or this cloud has none)'),
-  'substrate.postgres_app_role': f('postgres.role', WhenNull.Omit, 'DigitalOcean models no app role (postgres_roles is a flat input); declare postgres.role yourself'),
+  'substrate.postgres_app_role': f('postgres.role', WhenNull.Omit, 'DigitalOcean and UpCloud model no app role (postgres_roles is a flat input); declare postgres.role yourself'),
   'substrate.keycloak_url': f('keycloak.issuer', WhenNull.Refuse, 'joined with substrate.realm_name as <keycloak_url>/realms/<realm_name>'),
   'substrate.realm_name': f('keycloak.issuer', WhenNull.Refuse, 'joined with substrate.keycloak_url'),
   'substrate.redis_host': f('redis.host', WhenNull.Omit, 'no managed cache on this cloud, or enable_cache = false'),
@@ -205,10 +209,16 @@ export const DISPOSITIONS = Object.freeze({
   ),
   'substrate.postgres_provisioner_role': ign('the deployment root has no provisioner-role input; its pooler and app legs both use postgres.role'),
   'substrate.postgres_databases': ign('database NAMES are the deployment root\'s secret-inputs (postgres.*Database), derived from its own roster; the stack only ensured them'),
-  'substrate.blob_account': f('objectStore.azureAccount', WhenNull.Omit, 'Azure only: DigitalOcean has no blob account (null)'),
+  'substrate.blob_account': f('objectStore.azureAccount', WhenNull.Omit, 'Azure only: an S3-shaped cloud has no blob account (null)'),
   'substrate.blob_private_ip': ign('no deployment reader yet'),
-  'substrate.blob_endpoint': f('objectStore.azureBlobEndpoint', WhenNull.Omit, 'Azure only: DigitalOcean has no blob endpoint (null)'),
-  'substrate.blob_container_prefix': fo('objectStore.blobContainerPrefix', WhenNull.Omit, 'Azure only: DigitalOcean has no blob container prefix (null)'),
+  'substrate.blob_endpoint': fif(
+    'objectStore.azureBlobEndpoint',
+    'substrate.blob_account',
+    'the S3 endpoint of the stack\'s buckets (no blob account, so it is not an Azure endpoint). NOT merged: declare the S3-shaped objectStore keys of the deployment from this value and the `buckets` output, and supply blob_access_key_id / blob_secret_access_key to the deploy\'s external credentials',
+    WhenNull.Omit,
+    'no platform object storage on this stack (null)',
+  ),
+  'substrate.blob_container_prefix': fo('objectStore.blobContainerPrefix', WhenNull.Omit, 'Azure only: an S3-shaped cloud has no blob container prefix (null)'),
   'substrate.operator_vault_name': ign('Operator vault: break-glass/infra secrets, never projected into the cluster; the per-boundary SecretStores the external-secrets addon installs read their own vaults, and the deployment root binds none'),
   'substrate.operator_vault_uri': ign('same as operator_vault_name'),
   'substrate.secret_store_name': ign('a manifest reference (ExternalSecret.secretStoreRef.name), not a secret input'),
@@ -250,7 +260,7 @@ export const DISPOSITIONS = Object.freeze({
   postgres_host: ign('duplicate of substrate.postgres_host'),
   postgres_port: ign('duplicate of substrate.postgres_port'),
   postgres_uri: op('the ADMIN credential the database bootstrap runs under: `psql "$(terraform output -raw postgres_uri)" -f deployments/<d>/bootstrap/postgres-databases.sql`. It is NOT the role password: the deployment root mints shared-postgres-credentials.password itself and its bootstrap says to create the role with THAT value — no externals name receives a Postgres credential today'),
-  postgres_role_passwords: ign('Azure: the passwords the stack happened to set when it created the roles. They are NOT an authority for any role password — the deployment declares those in its sealed secret surface and a scripted path reconciles Postgres to them (apply-postgres-bootstrap.sh for the deployment-wide postgres.role, the provision-service-database-roles workflow for the per-service migrator/runtime pairs). Whatever the stack set is superseded on the next reconcile, so copying it anywhere creates a second value for a fact that already has one'),
+  postgres_role_passwords: ign('the passwords the stack happened to set when it created the roles. They are NOT an authority for any role password — the deployment declares those in its sealed secret surface and a scripted path reconciles Postgres to them (apply-postgres-bootstrap.sh for the deployment-wide postgres.role, the provision-service-database-roles workflow for the per-service migrator/runtime pairs). Whatever the stack set is superseded on the next reconcile, so copying it anywhere creates a second value for a fact that already has one'),
   postgres_databases: ign('duplicate of substrate.postgres_databases'),
   postgres_roles: ign('the roles the stack ensured; the deployment root names its role in postgres.role'),
   kubelet_identity_object_id: ign('duplicate of substrate.kubelet_identity_object_id'),
@@ -269,6 +279,9 @@ export const DISPOSITIONS = Object.freeze({
   required_role_assignments: ign('Azure, manage_role_assignments = false: the role grants (scope, role, principal) the stack would make, applied by the separate privileged root in Terraform; not a deployment input'),
   rwx_recovery_window_days: ign('the shared-storage recovery window is the stack\'s own input echoed back; no deployment input reads it'),
   rwx_snapshot_age_command: ign('a read-only operator check of snapshot age, scheduled by the deployment if wanted; not a deployment input'),
+  buckets: ign('bucket names of the stack\'s platform buckets; the deployment root names them in its own objectStore keys (see substrate.blob_endpoint)'),
+  blob_access_key_id: op('the S3 access key id limited to the stack\'s buckets. Never written by the binder: `terraform output -raw blob_access_key_id` into the deploy\'s external credential for the object store'),
+  blob_secret_access_key: op('the S3 secret access key limited to the stack\'s buckets. Never written by the binder: `terraform output -raw blob_secret_access_key` into the deploy\'s external credential for the object store'),
   redis_host: ign('duplicate of substrate.redis_host'),
   redis_port: ign('duplicate of substrate.redis_port'),
   redis_primary_key: x('redis-password', WhenNull.Omit, 'no managed cache on this cloud, or enable_cache = false'),
@@ -563,6 +576,10 @@ export function bind(doc, { identityClient: identityClientFlag = null, consumed 
             break;
           }
           throw new BindError(`stack output '${name}' is null, and secret-inputs ${row.target} needs it. Either the area is disabled/consumed elsewhere — then declare it with --consumed ${name} and supply ${row.target} yourself — or the apply has not happened yet`);
+        }
+        if (row.onlyWith && isNil(entries.get(row.onlyWith)?.value)) {
+          report.operator.push(`${name}: ${row.otherwise}`);
+          break;
         }
         if (row.ownDeploymentOnly && deployment !== null) {
           const own = entries.get('substrate.deployment_name')?.value ?? entries.get('deployment_name')?.value;

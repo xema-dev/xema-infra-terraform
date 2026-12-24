@@ -38,6 +38,34 @@ output "postgres_uri" {
   sensitive   = true
 }
 
+output "postgres_role_passwords" {
+  description = "Passwords generated with postgres_sql_tenancy, keyed by role name; null when consumed."
+  value       = one(module.postgres[*].role_passwords)
+  sensitive   = true
+}
+
+output "buckets" {
+  description = "Created bucket names keyed by logical name."
+  value       = { for k, m in module.bucket : k => m.bucket }
+}
+
+output "blob_endpoint" {
+  description = "S3 endpoint URL of the buckets; null without buckets."
+  value       = local.blob_endpoint
+}
+
+output "blob_access_key_id" {
+  description = "S3 access key id, limited to the buckets; null without buckets."
+  value       = one(digitalocean_spaces_key.buckets[*].access_key)
+  sensitive   = true
+}
+
+output "blob_secret_access_key" {
+  description = "S3 secret access key, limited to the buckets; null without buckets."
+  value       = one(digitalocean_spaces_key.buckets[*].secret_key)
+  sensitive   = true
+}
+
 output "dns_domain" {
   description = "The managed DNS zone apex; null when DNS is managed elsewhere."
   value       = one(module.dns[*].domain)
@@ -88,9 +116,8 @@ output "extension_databases" {
 # substrate. The key shape is IDENTICAL to the Azure stack's (docs/CONTRACTS.md
 # § Binding contract) so a consumer binds the same way on every cloud; a key
 # is null when its area is disabled, consumed elsewhere, or not modelled on
-# this cloud (this stack derives no deployment_name, has no environment axis,
-# no platform object storage, no secrets backend, no cache and no gateway
-# addon, so those keys are always null here). Only non-secret facts live here
+# this cloud (this stack has no environment axis, no secrets backend, no cache
+# and no gateway addon, so those keys are always null here). Only non-secret facts live here
 # — the credentials are the sensitive outputs above, read separately on
 # purpose.
 output "deployer_kubeconfig" {
@@ -102,12 +129,12 @@ output "deployer_kubeconfig" {
 output "substrate" {
   description = "Non-secret facts a consumer binds to, in one map with the cross-cloud key shape documented in docs/CONTRACTS.md. Every value is null when its area is disabled, consumed elsewhere, or not modelled on DigitalOcean."
   value = {
-    deployment_name = null
+    deployment_name = var.deployment_name != "" ? var.deployment_name : null
     environment     = null
     region          = var.region
     tenant_id       = null
 
-    cluster_name                = var.cluster_name != "" ? var.cluster_name : null
+    cluster_name                = local.cluster_name != "" ? local.cluster_name : null
     cluster_resource_group_name = null
     oidc_issuer_url             = null
     storage_class_name          = one(module.rwx_storage[*].storage_class_name)
@@ -129,7 +156,7 @@ output "substrate" {
     postgres_private_ip       = null
 
     blob_account          = null
-    blob_endpoint         = null
+    blob_endpoint         = local.blob_endpoint
     blob_container_prefix = null
     blob_private_ip       = null
 

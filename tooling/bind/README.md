@@ -50,6 +50,8 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | `redis_primary_key` | externals | `redis-password` |
 | `custody_vault_urls`, `custody_broker_client_ids` | operator step | infra.yaml `hostCustody.credentialBroker.{vaultUrl,clientId}` (the report prints the `jq` block; nothing is written under `credentialCustody`) |
 | `substrate.blob_account`, `blob_endpoint` | secret-inputs | `objectStore.azureAccount`, `objectStore.azureBlobEndpoint` (one account may serve several deployments) |
+| `substrate.blob_endpoint` with no `blob_account` | operator step | an S3 endpoint (DigitalOcean, UpCloud): declare the deployment's S3 `objectStore` keys yourself |
+| `blob_access_key_id`, `blob_secret_access_key` | never written | operator steps |
 | `substrate.blob_container_prefix` | secret-inputs | `objectStore.blobContainerPrefix`, only when `--deployment` is the stack's own `deployment_name`. For another deployment of a shared substrate it is refused: declare that deployment's own prefix in its `secret-inputs.yaml` and pass `--consumed substrate.blob_container_prefix` |
 | `postgres_uri`, `kubeconfig_raw`, `blob_primary_access_key`, `substrate.gateway` | never written | operator steps |
 | `substrate.blob_private_ip` | ignored | no deployment reader yet |

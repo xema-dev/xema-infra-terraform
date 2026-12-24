@@ -1,10 +1,10 @@
 // node --test tooling/bind/
 //
-// Every case runs the REAL bind over the two committed fixtures — one
-// `terraform output -json` document per stack, carrying every output both
-// stacks declare. The fixtures are the contract's denominator: an output added
+// Every case runs the REAL bind over the committed fixtures — one
+// `terraform output -json` document per stack, carrying every output that
+// stack declares. The fixtures are the contract's denominator: an output added
 // to a stack without a DISPOSITIONS row is what `unknown output refused` is
-// for, and adding it to a fixture without a row reddens `both fixtures bind`.
+// for, and adding it to a fixture without a row reddens `every fixture output has a row`.
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -115,6 +115,29 @@ test('digitalocean: the null Azure blob outputs bind no objectStore keys', () =>
   assert.equal(fragment.objectStore, undefined);
 });
 
+test('upcloud: the same substrate keys as digitalocean; database binds, no realm, no credential written', () => {
+  const doc = fixture('upcloud');
+  assert.deepEqual(Object.keys(doc.substrate.value).sort(), Object.keys(fixture('digitalocean').substrate.value).sort());
+  const { fragment, externals, report } = bind(doc);
+  assert.equal(fragment.postgres.directHost, doc.substrate.value.postgres_host);
+  assert.equal(fragment.postgres.directPort, doc.substrate.value.postgres_port);
+  assert.equal(fragment.keycloak, undefined);
+  assert.deepEqual(externals, {});
+  const written = JSON.stringify(fragment) + JSON.stringify(externals);
+  for (const secret of sensitiveStrings(doc)) assert.ok(!written.includes(secret), `sensitive value was written: ${secret}`);
+  for (const n of ['postgres_uri', 'blob_access_key_id', 'blob_secret_access_key']) {
+    assert.ok(report.operator.some((l) => l.startsWith(`${n}:`)), `${n} is reported as an operator step`);
+  }
+});
+
+test('an S3 endpoint without a blob account is an operator step, never the Azure endpoint key', () => {
+  const doc = fixture('upcloud');
+  assert.ok(doc.substrate.value.blob_endpoint);
+  const { fragment, report } = bind(doc);
+  assert.equal(fragment.objectStore, undefined);
+  assert.ok(report.operator.some((l) => l.startsWith('substrate.blob_endpoint:')));
+});
+
 test('an unknown output is refused by name', () => {
   const doc = fixture('digitalocean');
   doc.brand_new_thing = { sensitive: false, type: 'string', value: 'x' };
@@ -167,7 +190,7 @@ test('the identity client is selected by key and a PUBLIC client is refused', ()
 test('every table row has a closed-set disposition and every fixture output has a row', () => {
   const known = new Set(Object.values(Disposition));
   for (const [name, row] of Object.entries(DISPOSITIONS)) assert.ok(known.has(row.disposition), `${name}: ${row.disposition}`);
-  for (const cloud of ['digitalocean', 'azure']) {
+  for (const cloud of ['digitalocean', 'azure', 'upcloud']) {
     const doc = fixture(cloud);
     for (const name of Object.keys(doc)) {
       if (name === 'substrate') for (const k of Object.keys(doc.substrate.value)) assert.ok(`substrate.${k}` in DISPOSITIONS, `substrate.${k}`);
@@ -353,7 +376,7 @@ test('CLI: aimed at a committed secret-inputs.yaml, --secret-inputs MERGES (55 l
 // own `unknown stack output(s)` throw, which fires on any output nobody
 // classified and would otherwise break every consumer the day the stack grows
 // the area.
-for (const cloud of ['digitalocean', 'azure']) {
+for (const cloud of ['digitalocean', 'azure', 'upcloud']) {
   test(`${cloud}: the deployer kubeconfig is an operator step and reaches neither file`, () => {
     const doc = fixture(cloud);
     const { fragment, externals, report } = bind(doc);
@@ -482,7 +505,7 @@ test('idp: --identity-client for a deployment without a realm is refused', () =>
 // Reads each stack's outputs.tf: every top-level `output "x"` and every key of
 // the `substrate` object must have a DISPOSITIONS row.
 const REPO = path.resolve(HERE, '..', '..');
-for (const stack of ['azure', 'digitalocean']) {
+for (const stack of ['azure', 'digitalocean', 'upcloud']) {
   test(`${stack}: every stack output and every substrate field has a disposition`, () => {
     const src = fs.readFileSync(path.join(REPO, 'stacks', stack, 'xema-substrate', 'outputs.tf'), 'utf8');
     const top = [...src.matchAll(/^output "([a-z0-9_]+)"/gm)].map((m) => m[1]);

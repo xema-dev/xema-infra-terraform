@@ -1,4 +1,9 @@
 {
+  "blob_access_key_id": { "sensitive": true, "type": "string", "value": null },
+  "blob_endpoint": { "sensitive": false, "type": "string", "value": null },
+  "blob_secret_access_key": { "sensitive": true, "type": "string", "value": null },
+  "buckets": { "sensitive": false, "type": ["map", "string"], "value": {} },
+  "postgres_role_passwords": { "sensitive": true, "type": ["map", "string"], "value": {} },
   "cluster_endpoint": { "sensitive": false, "type": "string", "value": "https://0f0f0f0f-0000-4000-8000-000000000000.k8s.ondigitalocean.com" },
   "cluster_id": { "sensitive": false, "type": "string", "value": "0f0f0f0f-0000-4000-8000-000000000000" },
   "deployer_kubeconfig": { "sensitive": true, "type": "string", "value": "apiVersion: v1\nkind: Config\nusers:\n- name: github-deployer\n  user:\n    token: FIXTURE-DEPLOYER-TOKEN\n" },

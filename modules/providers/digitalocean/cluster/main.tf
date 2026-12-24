@@ -14,14 +14,23 @@ resource "digitalocean_kubernetes_cluster" "this" {
   surge_upgrade = var.surge_upgrade
   vpc_uuid      = var.vpc_id != "" ? var.vpc_id : null
   tags          = local.tag_list
+  ha            = var.ha
+
+  dynamic "control_plane_firewall" {
+    for_each = length(var.api_allowed_addresses) > 0 ? [var.api_allowed_addresses] : []
+    content {
+      enabled           = true
+      allowed_addresses = control_plane_firewall.value
+    }
+  }
 
   node_pool {
     name       = var.default_pool_id
     size       = local.default_pool.size
-    node_count = local.default_pool.min_nodes == null ? local.default_pool.node_count : null
-    auto_scale = local.default_pool.min_nodes != null
-    min_nodes  = local.default_pool.min_nodes
-    max_nodes  = local.default_pool.max_nodes
+    node_count = var.running && local.default_pool.min_nodes == null ? local.default_pool.node_count : null
+    auto_scale = !var.running || local.default_pool.min_nodes != null
+    min_nodes  = var.running ? local.default_pool.min_nodes : 0
+    max_nodes  = var.running ? local.default_pool.max_nodes : 0
     labels     = local.default_pool.labels
 
     dynamic "taint" {
@@ -51,10 +60,10 @@ resource "digitalocean_kubernetes_node_pool" "additional" {
   cluster_id = digitalocean_kubernetes_cluster.this.id
   name       = each.key
   size       = each.value.size
-  node_count = each.value.min_nodes == null ? each.value.node_count : null
-  auto_scale = each.value.min_nodes != null
-  min_nodes  = each.value.min_nodes
-  max_nodes  = each.value.max_nodes
+  node_count = var.running && each.value.min_nodes == null ? each.value.node_count : null
+  auto_scale = !var.running || each.value.min_nodes != null
+  min_nodes  = var.running ? each.value.min_nodes : 0
+  max_nodes  = var.running ? each.value.max_nodes : 0
   labels     = each.value.labels
   tags       = local.tag_list
 
