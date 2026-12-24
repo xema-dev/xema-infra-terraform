@@ -875,9 +875,11 @@ resource "terraform_data" "pooler_auth" {
     database_sql  = var.pooler_auth.database_sql
   }
 
+  # connecting_role is here because the SQL grants the owner to CURRENT_USER.
   triggers_replace = {
     host                 = try(var.sql_connection.host, "")
     port                 = try(var.sql_connection.port, 5432)
+    connecting_role      = var.connecting_role
     database             = var.pooler_auth.database
     owner                = var.pooler_auth.owner
     bootstrap_sql_sha256 = sha256(var.pooler_auth.bootstrap_sql)
