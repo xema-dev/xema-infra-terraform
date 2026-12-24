@@ -5,8 +5,9 @@
 // provisioner output. What a replaced role does comes from `plan
 // -refresh=false` with the real provider over a state that already holds the
 // roles: a mock provider keeps the id through a replacement, so it cannot show
-// it. Every case runs under each of tofu and terraform found on PATH; CI must
-// have both.
+// it. The cases run under each of tofu and terraform found on PATH, except the
+// one that reads provisioner expressions from the plan JSON, which runs under
+// terraform only; CI must have both.
 //
 //   node --test tooling/postgres-tenancy-pooler-grants.test.mjs
 import assert from 'node:assert/strict';
@@ -282,7 +283,9 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
       writeFileSync(join(replaceRoot, 'main.tf'), withRoles);
     });
 
-    it('shares one session, search_path pinned, with every other psql step', () => {
+    // OpenTofu's plan JSON omits provisioner expressions; both engines read the same module source.
+    const skip = engine === 'terraform' ? false : 'the plan JSON has no provisioner expressions';
+    it('shares one session, search_path pinned, with every other psql step', { skip }, () => {
       run(['plan', '-refresh=false', '-input=false', '-out=plan']);
       const { configuration } = JSON.parse(run(['show', '-json', 'plan']));
       const steps = configuration.root_module.module_calls.tenancy.module.resources.filter((resource) => resource.provisioners);
