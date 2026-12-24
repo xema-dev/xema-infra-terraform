@@ -383,7 +383,7 @@ Provisions a managed Postgres instance/cluster plus logical databases and roles.
 
 **DigitalOcean specifics** (`providers/digitalocean/managed-postgres`)
 
-- Optional `storage_size_mib`; `trusted_sources` (empty creates no database firewall); `tenancy` (`null` creates databases and roles through the API; set, they are created over SQL by `postgres-tenancy` and the root configures the `postgresql` provider with database `defaultdb`, with `psql` on the applying machine).
+- Optional `storage_size_mib`; `trusted_sources` (empty creates no database firewall); `tenancy` (`null` creates databases and roles through the API; set, they are created over SQL by `postgres-tenancy` and the root configures the `postgresql` provider with database `defaultdb`, with `psql` on the applying machine). **Setting `tenancy` on an existing cluster deletes its databases and users** unless they are first taken out of state: [the order to follow](../modules/providers/digitalocean/managed-postgres/README.md#switching-an-existing-cluster-to-tenancy).
 
 **UpCloud specifics** (`providers/upcloud/managed-postgres`)
 
