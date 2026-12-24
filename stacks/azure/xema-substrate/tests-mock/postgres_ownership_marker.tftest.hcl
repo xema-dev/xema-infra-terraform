@@ -464,7 +464,8 @@ run "an_extension_database_is_pinned_before_the_provider_signs_in" {
       && terraform_data.extension_database_session["acme/main"].input.role == "pgadmin"
       && terraform_data.extension_database_session["acme/main"].input.host == "acme-dev-pg.postgres.database.azure.com"
       && terraform_data.extension_database_session["acme/main"].input.sql == "ALTER ROLE :\"role\" IN DATABASE :\"database\" SET search_path = pg_catalog;"
+      && terraform_data.extension_database_session["acme/main"].triggers_replace.statements == sha256(terraform_data.extension_database_session["acme/main"].input.sql)
     )
-    error_message = "every extension database must have the server admin's sessions pinned, on the server the provider connects to."
+    error_message = "every extension database must have the server admin's sessions pinned, on the server the provider connects to, and pinned again when the statement changes."
   }
 }

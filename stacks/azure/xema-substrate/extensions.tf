@@ -60,6 +60,10 @@ resource "postgresql_role" "extension_owner" {
   depends_on = [azurerm_postgresql_flexible_server_database.extension]
 }
 
+locals {
+  extension_session_pin_sql = "ALTER ROLE :\"role\" IN DATABASE :\"database\" SET search_path = pg_catalog;"
+}
+
 # The provider signs in to each database to grant in it, as the server admin,
 # and calls built-ins by unqualified name. psql pins that session's search_path
 # first, so nothing set on the database can shadow one (as
@@ -71,13 +75,14 @@ resource "terraform_data" "extension_database_session" {
     host     = local.pg_host
     role     = local.pg_admin_login
     database = azurerm_postgresql_flexible_server_database.extension[each.key].name
-    sql      = "ALTER ROLE :\"role\" IN DATABASE :\"database\" SET search_path = pg_catalog;"
+    sql      = local.extension_session_pin_sql
   }
 
-  # A change to `input` alone runs nothing.
+  # A change to `input` alone runs nothing, so the statement is here too.
   triggers_replace = {
-    host = local.pg_host
-    role = local.pg_admin_login
+    host       = local.pg_host
+    role       = local.pg_admin_login
+    statements = sha256(local.extension_session_pin_sql)
   }
 
   provisioner "local-exec" {

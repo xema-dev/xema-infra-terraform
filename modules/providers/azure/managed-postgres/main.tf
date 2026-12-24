@@ -192,6 +192,8 @@ module "tenancy" {
   ]
 }
 
+# @deprecated Kept only as a fence for states written before the databases moved
+# into module.tenancy; delete it once no root's state holds this address.
 # RETIRED, KEPT AS A FENCE — never as a way to create anything (no instance can
 # exist: for_each is empty). Until this change the databases were these
 # control-plane resources. A state that still holds one would otherwise plan
