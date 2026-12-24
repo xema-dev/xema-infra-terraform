@@ -59,8 +59,10 @@ run "set_plans_one_step_without_pooler_auth" {
       terraform_data.pooler_auth_grants[0].triggers_replace.sql_sha256 == sha256("GRANT USAGE ON SCHEMA pgbouncer TO acme_dev;")
       && terraform_data.pooler_auth_grants[0].triggers_replace.database == "acme_dev_pooler_auth"
       && terraform_data.pooler_auth_grants[0].triggers_replace.owner == "acme_dev_pooler_auth_owner"
+      && terraform_data.pooler_auth_grants[0].triggers_replace.host == terraform_data.pooler_auth_grants[0].input.host
+      && terraform_data.pooler_auth_grants[0].triggers_replace.port == terraform_data.pooler_auth_grants[0].input.port
     )
-    error_message = "the step must be replaced when the SQL, the database or the owner changes."
+    error_message = "the step must be replaced when the server, the SQL, the database or the owner changes."
   }
 }
 

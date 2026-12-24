@@ -142,10 +142,11 @@ variable "role_ownership" {
     - "unowned": the roles belong to no installation (a shared server's tenant
       that is not a Xema deployment, such as a shared Temporal server's role).
       `ownership_marker` must be null (mutually exclusive), no role is stamped,
-      and `sql_connection` / `connecting_password` are not required (without
-      them no `psql` runs, and no database session is pinned). The roles stay unmarked, so UNOWNED ROLES ARE NEVER ADOPTED BY
-      ANY INSTALLATION: `xema installation import` always refuses them as
-      foreign. That is the intended safety, not a gap.
+      and `sql_connection` is not required (without it no `psql` runs, and no
+      database session is pinned); setting it requires `connecting_password`.
+      The roles stay unmarked, so UNOWNED ROLES ARE NEVER ADOPTED BY ANY
+      INSTALLATION: `xema installation import` always refuses them as foreign.
+      That is the intended safety, not a gap.
 
     This is an explicit opt-out, never a fallback: a missing marker under
     "installation" is refused, and no placeholder marker can stand in for it.

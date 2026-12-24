@@ -204,8 +204,8 @@ resource "terraform_data" "ownership_contract" {
 
   lifecycle {
     precondition {
-      condition     = var.sql_connection == null || var.connecting_password != null
-      error_message = "sql_connection is set but connecting_password is null: psql signs in as connecting_role with that password to pin search_path in every database. Pass the password the root's postgresql provider uses."
+      condition     = var.sql_connection == null || nonsensitive(try(length(var.connecting_password) > 0, false))
+      error_message = "sql_connection is set but connecting_password is null or empty: psql signs in as connecting_role with that password to pin search_path in every database. Pass the password the root's postgresql provider uses."
     }
     precondition {
       condition     = var.role_ownership != "installation" || (var.ownership_marker != null && var.sql_connection != null && var.connecting_password != null)
@@ -229,6 +229,14 @@ resource "terraform_data" "role_marker" {
     # grammar with no quote character (variables.tf), so neither can end the
     # literal or the identifier it sits in.
     sql = "COMMENT ON ROLE \"${postgresql_role.this[each.value].name}\" IS '${var.ownership_marker}'"
+  }
+
+  # A change to `input` alone runs nothing: a new marker or server is here too.
+  triggers_replace = {
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
+    database = try(var.sql_connection.database, "postgres")
+    sql      = "COMMENT ON ROLE \"${postgresql_role.this[each.value].name}\" IS '${var.ownership_marker}'"
   }
 
   provisioner "local-exec" {
@@ -560,13 +568,19 @@ check "pool_admin_password_without_pool_admin" {
 resource "terraform_data" "pool_admin_server_version" {
   count = local.pool_admin_enabled ? 1 : 0
 
-  # The server is part of the input: a step runs only on create, so a changed
-  # target replaces it and the check reruns there before the role is created.
   input = {
     host     = try(var.sql_connection.host, "")
     port     = try(var.sql_connection.port, 5432)
     database = try(var.sql_connection.database, "postgres")
     sql      = "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
+  }
+
+  # A step runs only on create and a change to `input` alone creates nothing, so
+  # the target is here too: another server is checked before the role is created.
+  triggers_replace = {
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
+    database = try(var.sql_connection.database, "postgres")
   }
 
   provisioner "local-exec" {
@@ -644,8 +658,13 @@ resource "terraform_data" "pool_admin_fence" {
   }
 
   # The role never updates, so a rotated password or a new limit replaces this
-  # step (a change to `input` alone is an in-place update that runs nothing).
+  # step (a change to `input` alone is an in-place update that runs nothing), and
+  # so does whatever else it sends, and where.
   triggers_replace = {
+    host             = try(var.sql_connection.host, "")
+    port             = try(var.sql_connection.port, 5432)
+    database         = postgresql_database.this[local.pool_admin_database].name
+    sql_sha256       = sha256(local.pool_admin_sql)
     password_sha256  = sha256(var.scoped_pool_admin_password)
     connection_limit = var.scoped_pool_admin.connection_limit
   }
@@ -763,6 +782,14 @@ resource "terraform_data" "extension_template_marker" {
     sql = "COMMENT ON DATABASE \"${postgresql_database.extension_template[0].name}\" IS '${var.ownership_marker}'"
   }
 
+  # A change to `input` alone runs nothing: a new marker or server is here too.
+  triggers_replace = {
+    host     = try(var.sql_connection.host, "")
+    port     = try(var.sql_connection.port, 5432)
+    database = try(var.sql_connection.database, "postgres")
+    sql      = "COMMENT ON DATABASE \"${postgresql_database.extension_template[0].name}\" IS '${var.ownership_marker}'"
+  }
+
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'postgres-tenancy: psql is not on PATH; it writes the extension template ownership marker' >&2; exit 127; }; psql -X -q -v ON_ERROR_STOP=1 -c \"$XEMA_TEMPLATE_MARKER_SQL\""
     environment = merge(local.psql_session, {
@@ -843,6 +870,10 @@ resource "terraform_data" "pooler_auth" {
   }
 
   triggers_replace = {
+    host                 = try(var.sql_connection.host, "")
+    port                 = try(var.sql_connection.port, 5432)
+    database             = var.pooler_auth.database
+    owner                = var.pooler_auth.owner
     bootstrap_sql_sha256 = sha256(var.pooler_auth.bootstrap_sql)
     database_sql_sha256  = sha256(var.pooler_auth.database_sql)
     password_sha256      = sha256(var.pooler_auth_password == null ? "" : var.pooler_auth_password)
@@ -948,6 +979,8 @@ resource "terraform_data" "pooler_auth_grants" {
   # which replaces this step. Not replace_triggered_by: that refuses a resource
   # with no instance, and most deployments have no pool admin.
   triggers_replace = {
+    host       = try(var.sql_connection.host, "")
+    port       = try(var.sql_connection.port, 5432)
     database   = var.pooler_auth_grants.database
     owner      = var.pooler_auth_grants.owner
     sql_sha256 = sha256(var.pooler_auth_grants.sql)
