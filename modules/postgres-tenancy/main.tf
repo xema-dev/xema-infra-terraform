@@ -204,7 +204,7 @@ resource "terraform_data" "ownership_contract" {
 
   lifecycle {
     precondition {
-      condition     = var.sql_connection == null || nonsensitive(try(length(var.connecting_password) > 0, false))
+      condition     = var.sql_connection == null || try(length(var.connecting_password) > 0, false)
       error_message = "sql_connection is set but connecting_password is null or empty: psql signs in as connecting_role with that password to pin search_path in every database. Pass the password the root's postgresql provider uses."
     }
     precondition {
@@ -565,6 +565,10 @@ check "pool_admin_password_without_pool_admin" {
 # non-superuser role on the server (the door's admin half refuses the same).
 # This module cannot read the version at plan, so the apply fails here, as
 # connecting_role, before postgresql_role.pool_admin is created.
+locals {
+  pool_admin_version_sql = "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
+}
+
 resource "terraform_data" "pool_admin_server_version" {
   count = local.pool_admin_enabled ? 1 : 0
 
@@ -572,15 +576,17 @@ resource "terraform_data" "pool_admin_server_version" {
     host     = try(var.sql_connection.host, "")
     port     = try(var.sql_connection.port, 5432)
     database = try(var.sql_connection.database, "postgres")
-    sql      = "DO $$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'scoped_pool_admin needs PostgreSQL 16 or later: before 16 CREATEROLE is cluster-wide, so the pool admin could alter or grant itself any non-superuser role on this server'; END IF; END $$;"
+    sql      = local.pool_admin_version_sql
   }
 
   # A step runs only on create and a change to `input` alone creates nothing, so
-  # the target is here too: another server is checked before the role is created.
+  # the target and the SQL are here too: another server is checked before the
+  # role is created, and a changed check runs again.
   triggers_replace = {
     host     = try(var.sql_connection.host, "")
     port     = try(var.sql_connection.port, 5432)
     database = try(var.sql_connection.database, "postgres")
+    sql      = local.pool_admin_version_sql
   }
 
   provisioner "local-exec" {

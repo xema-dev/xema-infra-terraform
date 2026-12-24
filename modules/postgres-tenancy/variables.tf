@@ -335,8 +335,9 @@ variable "pooler_auth_grants" {
       for one that does not exist. It runs with search_path=pg_catalog, so it
       qualifies every name outside it.
 
-    Runs after the roles, the pool admin and pooler_auth, and again when the SQL
-    changes or a role or the pool admin is replaced. When `database` does not
+    Runs after the roles, the pool admin and pooler_auth, and again when the
+    SQL, the server (host or port of sql_connection), `database` or `owner`
+    changes, or a role or the pool admin is replaced. When `database` does not
     exist yet, the apply warns and succeeds. The apply of the pooler's owner
     grants these creators later only if this deployment is listed in that
     owner's `secret-inputs.yaml#pgbouncer.tenants`; otherwise it grants nothing

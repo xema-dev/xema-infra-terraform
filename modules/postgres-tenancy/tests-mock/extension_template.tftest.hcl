@@ -73,6 +73,17 @@ run "the_template_is_a_marked_closed_template_with_its_extensions" {
     condition     = terraform_data.extension_template_marker[0].input.sql == "COMMENT ON DATABASE \"acme_dev_extension_template\" IS 'xema-deploy:managed deployment=acme-dev'"
     error_message = "the template must carry the installation's marker as its comment."
   }
+
+  # A change to `input` alone runs nothing.
+  assert {
+    condition = (
+      terraform_data.extension_template_marker[0].triggers_replace.sql == terraform_data.extension_template_marker[0].input.sql
+      && terraform_data.extension_template_marker[0].triggers_replace.host == "db.internal.example"
+      && terraform_data.extension_template_marker[0].triggers_replace.port == 5432
+      && terraform_data.extension_template_marker[0].triggers_replace.database == "postgres"
+    )
+    error_message = "the template's marker must be written again when its server, database or SQL changes."
+  }
 }
 
 run "an_invalid_template_name_is_refused" {
