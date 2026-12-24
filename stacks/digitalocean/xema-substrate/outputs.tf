@@ -113,9 +113,9 @@ output "extension_databases" {
 }
 
 # The BINDING CONTRACT: the one map a consumer reads to bind itself to this
-# substrate. The key shape is IDENTICAL to the Azure stack's (docs/CONTRACTS.md
-# § Binding contract) so a consumer binds the same way on every cloud; a key
-# is null when its area is disabled, consumed elsewhere, or not modelled on
+# substrate. Each key means what it does on the Azure stack (docs/CONTRACTS.md
+# § Binding contract) so a consumer binds the same way on every cloud; the
+# registry and kubelet identity keys are not output here. A key is null when its area is disabled, consumed elsewhere, or not modelled on
 # this cloud (this stack has no environment axis, no secrets backend, no cache
 # and no gateway addon, so those keys are always null here). Only non-secret facts live here
 # — the credentials are the sensitive outputs above, read separately on
@@ -127,7 +127,7 @@ output "deployer_kubeconfig" {
 }
 
 output "substrate" {
-  description = "Non-secret facts a consumer binds to, in one map with the cross-cloud key shape documented in docs/CONTRACTS.md. Every value is null when its area is disabled, consumed elsewhere, or not modelled on DigitalOcean."
+  description = "Non-secret facts a consumer binds to, in one map with the cross-cloud keys documented in docs/CONTRACTS.md. Every value is null when its area is disabled, consumed elsewhere, or not modelled on DigitalOcean."
   value = {
     deployment_name = var.deployment_name != "" ? var.deployment_name : null
     environment     = null

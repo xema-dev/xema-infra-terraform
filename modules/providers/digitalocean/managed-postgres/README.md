@@ -37,7 +37,34 @@ module "postgres" {
 | `roles` | no | Logical roles/users to ensure exist on the cluster. |
 | `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. |
 | `trusted_sources` | no | Database firewall rules `{ type, value }`; empty (default) creates no firewall. Once it exists, list every source (the cluster as type `k8s`); a `/0` range is refused. |
-| `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. Switching an existing cluster replaces nothing by itself: import or move the databases first. |
+| `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. **Switching an existing cluster deletes its databases and users** unless you first take them out of state: see [Switching an existing cluster to `tenancy`](#switching-an-existing-cluster-to-tenancy). |
 | `tags` | no | Tags applied to the cluster. |
+
+## Switching an existing cluster to `tenancy`
+
+A new cluster needs none of this. On a cluster whose databases and users were created without `tenancy`, setting it removes every `digitalocean_database_db` and `digitalocean_database_user` from the configuration, and Terraform **deletes the live databases and users**. An import alone does not prevent this. In this order:
+
+1. Back up the databases.
+2. Take every instance out of state (`module.postgres` is your module call; `terraform state list` shows the addresses):
+
+   ```sh
+   terraform state rm 'module.postgres.digitalocean_database_db.this'
+   terraform state rm 'module.postgres.digitalocean_database_user.this'
+   ```
+
+3. Set `tenancy`, configure the `postgresql` provider, and import each database and each role that keeps its name (the import id is the name):
+
+   ```sh
+   terraform import 'module.postgres.module.tenancy[0].postgresql_database.this["app_core"]' app_core
+   terraform import 'module.postgres.module.tenancy[0].postgresql_role.this["app"]' app
+   ```
+
+4. Plan, and apply only a plan that destroys no database or user.
+
+- **Passwords change.** The old user passwords are not carried over: the apply sets a generated password on each imported role. Move consumers to `role_passwords`.
+- **Grants change.** The apply sets the database owners and revokes `PUBLIC`'s `CONNECT`: list in `connect_grants` every role that needs a database. Tables and other objects inside keep their old owner.
+- **A role with a different name** is created new, with nothing to import. The old user stays on the cluster, unmanaged: move consumers and the objects it owns, then delete it yourself.
+- Grants and the other SQL steps have nothing to import; the apply creates them.
+- Not proven on a live cluster: that the admin user may alter users and databases created through the DigitalOcean API. If the apply is refused for permissions, stop there; nothing has been deleted.
 
 Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`, `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`.

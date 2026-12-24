@@ -159,6 +159,6 @@ With `enable_cluster = false` the cluster is read by name, so a single `terrafor
 
 ## Outputs
 
-The `substrate` output is a non-secret map with the same keys on every cloud, described in [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract). A key is `null` when its area is disabled or consumed. Credentials are separate sensitive outputs (`postgres_uri`, `postgres_role_passwords`, `blob_primary_access_key`, `redis_primary_key`, `realm_client_secrets`, `kubeconfig_raw`). Other outputs include `gateway_parent_refs`, `secret_stores`, `operator_vault_id`, `cluster_issuer_name` and `secret_store_name`. Reference the operator vault by `operator_vault_id`.
+The `substrate` output is a non-secret map with one meaning per key on every cloud, described in [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract). A key is `null` when its area is disabled or consumed. Credentials are separate sensitive outputs (`postgres_uri`, `postgres_role_passwords`, `blob_primary_access_key`, `redis_primary_key`, `realm_client_secrets`, `kubeconfig_raw`). Other outputs include `gateway_parent_refs`, `secret_stores`, `operator_vault_id`, `cluster_issuer_name` and `secret_store_name`. Reference the operator vault by `operator_vault_id`.
 
 Details: [`docs/CONVENTIONS.md`](../../../docs/CONVENTIONS.md), [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md).

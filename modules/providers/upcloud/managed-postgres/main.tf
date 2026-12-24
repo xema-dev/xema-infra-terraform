@@ -32,13 +32,14 @@ locals {
   sql_database = "defaultdb"
 
   # The SQL steps run from where Terraform runs: through the public route when
-  # public addresses are allowed, otherwise over the private network.
-  public_component = one([
+  # public addresses are allowed, otherwise over the private network. UpCloud
+  # lists each route ("dynamic" is the private network) once per usage.
+  public_components = length(var.public_allowed_addresses) > 0 ? [
     for c in upcloud_managed_database_postgresql.this.components : c
-    if c.component == "pg" && contains(["public", "dynamic"], c.route)
-  ])
-  sql_host = length(var.public_allowed_addresses) > 0 ? local.public_component.host : upcloud_managed_database_postgresql.this.service_host
-  sql_port = length(var.public_allowed_addresses) > 0 ? tonumber(local.public_component.port) : local.private_port
+    if c.component == "pg" && c.route == "public" && c.usage == "primary"
+  ] : []
+  sql_host = try(local.public_components[0].host, upcloud_managed_database_postgresql.this.service_host)
+  sql_port = try(tonumber(local.public_components[0].port), local.private_port)
 }
 
 module "tenancy" {
