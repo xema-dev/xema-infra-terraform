@@ -38,5 +38,5 @@ module "cluster" {
 - `token` is `""`: UpCloud issues client certificates, not a bearer token.
 - `running = false` sets the node groups to 0 nodes. The control plane, the disks and the load balancers stay billed.
 - There is no node autoscaler: `min_nodes` and `max_nodes` are not applied.
-- `api_allowed_addresses` is required and refuses a `/0` range.
+- `api_allowed_addresses` is required and refuses a range shorter than `/8`.
 - A changed `kubernetes_version` is not applied by a plan (the provider would replace the cluster).

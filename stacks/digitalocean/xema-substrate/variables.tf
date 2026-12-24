@@ -143,7 +143,7 @@ variable "postgres_storage_gib" {
 }
 
 variable "postgres_allowed_addresses" {
-  description = "Null (default): no database firewall. A list restricts the database to the cluster (created, or consumed by name) plus these addresses ([] = cluster only); with addresses, the SQL steps use the public host."
+  description = "Null (default): no database firewall. A list restricts the database to the cluster (created, or consumed: set cluster_name, deployment_name alone admits none unless an in-cluster area is on) plus these addresses ([] = cluster only); with addresses, the SQL steps use the public host."
   type        = list(string)
   default     = null
 }

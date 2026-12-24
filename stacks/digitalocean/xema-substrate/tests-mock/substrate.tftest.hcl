@@ -2,6 +2,11 @@
 #   tofu test -test-directory=tests-mock
 
 mock_provider "digitalocean" {
+  mock_data "digitalocean_kubernetes_cluster" {
+    defaults = {
+      id = "consumed-cluster"
+    }
+  }
   mock_resource "digitalocean_kubernetes_cluster" {
     defaults = {
       kube_config = [{ host = "h", raw_config = "r", token = "t", cluster_ca_certificate = "Yw==", client_certificate = "", client_key = "", expires_at = "" }]
@@ -94,5 +99,70 @@ run "sql_tenancy_has_no_provider_cycle" {
   assert {
     condition     = output.substrate.cluster_name == "acme"
     error_message = "the SQL tenancy plan must resolve."
+  }
+}
+
+run "the_consumed_cluster_joins_the_database_firewall" {
+  command = plan
+
+  variables {
+    enable_cluster             = false
+    postgres_allowed_addresses = []
+  }
+
+  assert {
+    condition     = jsonencode(local.postgres_trusted_sources) == jsonencode([{ type = "k8s", value = "consumed-cluster" }])
+    error_message = "a consumed cluster named by cluster_name must be admitted, also with no addresses."
+  }
+}
+
+run "a_deployment_name_alone_admits_no_cluster" {
+  command = plan
+
+  variables {
+    enable_cluster             = false
+    deployment_name            = "acme-prod"
+    cluster_name               = ""
+    postgres_allowed_addresses = ["203.0.113.7"]
+  }
+
+  expect_failures = [check.consumed_cluster_admitted]
+
+  assert {
+    condition = (
+      length(data.digitalocean_kubernetes_cluster.existing) == 0 &&
+      jsonencode(local.postgres_trusted_sources) == jsonencode([{ type = "ip_addr", value = "203.0.113.7" }])
+    )
+    error_message = "without cluster_name no cluster is read or admitted."
+  }
+}
+
+run "no_addresses_and_no_cluster_is_refused" {
+  command = plan
+
+  variables {
+    enable_cluster             = false
+    deployment_name            = "acme-prod"
+    cluster_name               = ""
+    postgres_allowed_addresses = []
+  }
+
+  expect_failures = [terraform_data.input_guards, check.consumed_cluster_admitted]
+}
+
+run "without_a_database_no_cluster_is_read" {
+  command = plan
+
+  variables {
+    enable_cluster             = false
+    enable_managed_postgres    = false
+    platform_databases         = []
+    postgres_roles             = []
+    postgres_allowed_addresses = ["203.0.113.7"]
+  }
+
+  assert {
+    condition     = length(data.digitalocean_kubernetes_cluster.existing) == 0
+    error_message = "the consumed cluster is read only for a database firewall or an in-cluster area."
   }
 }

@@ -183,7 +183,7 @@ run "resumed_brings_the_nodes_back" {
   }
 }
 
-run "protection_off_allows_deletion" {
+run "protection_flag_reaches_the_database" {
   command = apply
 
   variables {

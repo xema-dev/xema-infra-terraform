@@ -10,7 +10,7 @@ A root has to change only if it allows a range shorter than `/8` (minor).
 
 **Allowed ranges (all four DigitalOcean and UpCloud cluster and database modules).** **Why:** only `/0` was refused, so `0.0.0.0/1` with `128.0.0.0/1` opened the Kubernetes API or the database to everyone. **Now:** `api_allowed_addresses`, `trusted_sources`, `public_allowed_addresses`, UpCloud `private_cidrs` and the stack inputs that feed them refuse a prefix shorter than `/8`. **Adopt:** list narrower ranges.
 
-A root on `stacks/digitalocean/xema-substrate` with `enable_cluster = false`, `postgres_allowed_addresses` set and either `cluster_name` set or an in-cluster area enabled: the next apply adds the consumed cluster to the database firewall (it was missing).
+A root on `stacks/digitalocean/xema-substrate` with `enable_cluster = false`, `postgres_allowed_addresses` set and either `cluster_name` set or an in-cluster area enabled: the next apply adds the consumed cluster to the database firewall (it was missing). With `cluster_name` set and no in-cluster area, that root now reads the cluster at plan: the plan fails if the token cannot read it, and the root's state now keeps its `kube_config`, a cluster credential. With only `deployment_name` set and no in-cluster area no cluster is admitted, and the plan warns. `postgres_allowed_addresses = []` is now accepted with a consumed cluster named by `cluster_name`.
 
 `providers/upcloud/managed-postgres` warns, naming the route, when public addresses are set and the service lists no public primary (SQL then uses the private host), and outputs `storage_gib` and `termination_protection`.
 

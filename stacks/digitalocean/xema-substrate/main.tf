@@ -36,6 +36,13 @@ data "digitalocean_kubernetes_cluster" "existing" {
   name  = local.cluster_name
 }
 
+check "consumed_cluster_admitted" {
+  assert {
+    condition     = var.enable_cluster || !var.enable_managed_postgres || var.postgres_allowed_addresses == null || var.deployment_name == "" || var.cluster_name != "" || local.needs_kube
+    error_message = "the database firewall admits no cluster: with enable_cluster = false, set cluster_name to admit the cluster you consume (deployment_name alone does not name it)."
+  }
+}
+
 module "postgres" {
   source = "../../../modules/providers/digitalocean/managed-postgres"
   count  = var.enable_managed_postgres ? 1 : 0
@@ -146,8 +153,8 @@ resource "terraform_data" "input_guards" {
       error_message = "create_vpc and buckets need deployment_name: every name is derived from it."
     }
     precondition {
-      condition     = var.postgres_allowed_addresses == null || var.enable_cluster || try(length(var.postgres_allowed_addresses) > 0, false)
-      error_message = "postgres_allowed_addresses = [] means \"the created cluster only\", and this stack creates no cluster: it would set no firewall. List the addresses or leave it null."
+      condition     = var.postgres_allowed_addresses == null || var.enable_cluster || var.cluster_name != "" || local.needs_kube || try(length(var.postgres_allowed_addresses) > 0, false)
+      error_message = "postgres_allowed_addresses = [] means \"the cluster only\", and this stack neither creates one nor is given cluster_name: it would set no firewall. Set cluster_name, list the addresses or leave it null."
     }
     precondition {
       condition     = !var.create_vpc || var.vpc_id == ""
