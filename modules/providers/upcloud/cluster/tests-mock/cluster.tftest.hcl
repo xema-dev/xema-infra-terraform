@@ -53,3 +53,21 @@ run "open_address_list_is_refused" {
 
   expect_failures = [var.api_allowed_addresses]
 }
+
+run "two_halves_are_refused" {
+  command = plan
+
+  variables {
+    api_allowed_addresses = ["0.0.0.0/1", "128.0.0.0/1"]
+  }
+
+  expect_failures = [var.api_allowed_addresses]
+}
+
+run "a_slash_8_is_allowed" {
+  command = plan
+
+  variables {
+    api_allowed_addresses = ["10.0.0.0/8"]
+  }
+}

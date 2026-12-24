@@ -3,6 +3,16 @@ output "cluster_id" {
   value       = upcloud_managed_database_postgresql.this.id
 }
 
+output "storage_gib" {
+  description = "Storage per node in GiB."
+  value       = upcloud_managed_database_postgresql.this.plan_storage_gib
+}
+
+output "termination_protection" {
+  description = "Whether deletion of the service is refused."
+  value       = upcloud_managed_database_postgresql.this.termination_protection
+}
+
 output "host" {
   description = "Private host of the service."
   value       = upcloud_managed_database_postgresql.this.service_host

@@ -36,7 +36,7 @@ module "postgres" {
 | `databases` | no | Logical databases to ensure exist on the cluster. |
 | `roles` | no | Logical roles/users to ensure exist on the cluster. |
 | `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. |
-| `trusted_sources` | no | Database firewall rules `{ type, value }`; empty (default) creates no firewall. Once it exists, list every source (the cluster as type `k8s`); a `/0` range is refused. |
+| `trusted_sources` | no | Database firewall rules `{ type, value }`; empty (default) creates no firewall. Once it exists, list every source (the cluster as type `k8s`; `ip_addr` takes an IPv4 address or CIDR range); a range shorter than `/8` is refused. |
 | `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. **Switching an existing cluster deletes its databases and users** unless you first take them out of state: see [Switching an existing cluster to `tenancy`](#switching-an-existing-cluster-to-tenancy). |
 | `tags` | no | Tags applied to the cluster. |
 
@@ -65,6 +65,6 @@ A new cluster needs none of this. On a cluster whose databases and users were cr
 - **Grants change.** The apply sets the database owners and revokes `PUBLIC`'s `CONNECT`: list in `connect_grants` every role that needs a database. Tables and other objects inside keep their old owner.
 - **A role with a different name** is created new, with nothing to import. The old user stays on the cluster, unmanaged: move consumers and the objects it owns, then delete it yourself.
 - Grants and the other SQL steps have nothing to import; the apply creates them.
-- Not proven on a live cluster: that the admin user may alter users and databases created through the DigitalOcean API. If the apply is refused for permissions, stop there; nothing has been deleted.
+- Not proven on a live cluster: that the admin user may alter users and databases created through the DigitalOcean API. If the apply is refused for permissions, stop there: nothing has been deleted, but some role passwords may already have changed.
 
 Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`, `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`.

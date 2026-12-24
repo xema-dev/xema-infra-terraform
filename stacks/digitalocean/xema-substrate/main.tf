@@ -28,10 +28,11 @@ module "cluster" {
   tags                  = var.tags
 }
 
-# When NOT creating the cluster, read the existing one by name so the
-# kubernetes/helm providers can target it for the in-cluster addons.
+# When NOT creating the cluster, read the existing one by name: the
+# kubernetes/helm providers target it for the in-cluster addons, and the
+# database firewall admits it.
 data "digitalocean_kubernetes_cluster" "existing" {
-  count = (!var.enable_cluster && local.needs_kube) ? 1 : 0
+  count = (!var.enable_cluster && (local.needs_kube || local.firewall_needs_consumed_cluster)) ? 1 : 0
   name  = local.cluster_name
 }
 

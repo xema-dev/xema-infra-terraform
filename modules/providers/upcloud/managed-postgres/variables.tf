@@ -55,6 +55,11 @@ variable "private_cidrs" {
   description = "IPv4 ranges of the private network allowed to connect (the database's ip_filter applies to private connections too)."
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = alltrue([for a in var.private_cidrs : !can(regex("/0*[0-7]$", trimspace(a)))])
+    error_message = "private_cidrs must not contain a range shorter than /8: the same filter admits public connections."
+  }
 }
 
 variable "public_allowed_addresses" {
@@ -63,8 +68,8 @@ variable "public_allowed_addresses" {
   default     = []
 
   validation {
-    condition     = alltrue([for a in var.public_allowed_addresses : !endswith(trimspace(a), "/0")])
-    error_message = "public_allowed_addresses must not contain a /0 range: it opens the database to the whole internet."
+    condition     = alltrue([for a in var.public_allowed_addresses : !can(regex("/0*[0-7]$", trimspace(a)))])
+    error_message = "public_allowed_addresses must not contain a range shorter than /8: a few such ranges together open the database to the whole internet."
   }
 }
 

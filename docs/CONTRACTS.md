@@ -305,13 +305,13 @@ Provisions the managed Kubernetes cluster and its node pools.
 
 **DigitalOcean specifics** (`providers/digitalocean/cluster`)
 
-- Optional `running` (default `true`; `false` sets every pool to 0 nodes, not yet proven on a live cluster), `api_allowed_addresses` (empty sets no firewall) and `ha` (`null` leaves it unset; cannot be turned off).
+- Optional `running` (default `true`; `false` sets every pool to 0 nodes, not yet proven on a live cluster: the provider docs call `min_nodes = 0` a private preview, so an ordinary account is likely to be refused), `api_allowed_addresses` (empty sets no firewall) and `ha` (`null` leaves it unset; cannot be turned off).
 - A VPC of your own comes from `providers/digitalocean/network`.
 
 **UpCloud specifics** (`providers/upcloud/cluster`)
 
 - Needs OpenTofu or Terraform 1.11 or later in the root. There are **no** `endpoint`, `kubeconfig_raw` or `cluster_ca_certificate` outputs: the root reads them with `ephemeral "upcloud_kubernetes_cluster"`, so they are never saved; `token` is `""`.
-- `control_plane_plan` and `api_allowed_addresses` are required; a `/0` range is refused.
+- `control_plane_plan` and `api_allowed_addresses` are required; a range shorter than `/8` is refused.
 - `running = false` sets the node groups to 0 nodes; `min_nodes` / `max_nodes` are not applied (no autoscaler); a changed `kubernetes_version` is not applied by a plan.
 - `providers/upcloud/network` makes the private network (`vpc_id`).
 
@@ -389,7 +389,7 @@ Provisions a managed Postgres instance/cluster plus logical databases and roles.
 
 - `storage_gib` is required; `backup_tier` defaults to `regular`. PostgreSQL 16 or later.
 - Databases and roles are always created over SQL (`postgres-tenancy`); the server has no `postgres` database (use `defaultdb`).
-- Private by default; `public_allowed_addresses` opens listed addresses, never a `/0` range.
+- Private by default; `public_allowed_addresses` opens listed addresses, never a range shorter than `/8`.
 - Deletion is refused while `termination_protection` is `true`; deleting a database erases its backups.
 
 ---

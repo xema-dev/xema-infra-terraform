@@ -113,7 +113,7 @@ variable "running" {
 }
 
 variable "api_allowed_addresses" {
-  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Empty sets no firewall; a /0 range is refused."
+  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Empty sets no firewall; a range shorter than /8 is refused."
   type        = set(string)
   default     = []
 }
@@ -143,7 +143,7 @@ variable "postgres_storage_gib" {
 }
 
 variable "postgres_allowed_addresses" {
-  description = "Null (default): no database firewall. A list restricts the database to the created cluster plus these addresses ([] = cluster only); with addresses, the SQL steps use the public host."
+  description = "Null (default): no database firewall. A list restricts the database to the cluster (created, or consumed by name) plus these addresses ([] = cluster only); with addresses, the SQL steps use the public host."
   type        = list(string)
   default     = null
 }

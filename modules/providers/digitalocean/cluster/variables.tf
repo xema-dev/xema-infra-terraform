@@ -88,13 +88,13 @@ variable "running" {
 }
 
 variable "api_allowed_addresses" {
-  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API (`control_plane_firewall`). Empty (default) sets no firewall; a /0 range is refused."
+  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API (`control_plane_firewall`). Empty (default) sets no firewall; a range shorter than /8 is refused."
   type        = set(string)
   default     = []
 
   validation {
-    condition     = alltrue([for a in var.api_allowed_addresses : !endswith(trimspace(a), "/0")])
-    error_message = "api_allowed_addresses must not contain a /0 range: it opens the Kubernetes API to the whole internet."
+    condition     = alltrue([for a in var.api_allowed_addresses : !can(regex("/0*[0-7]$", trimspace(a)))])
+    error_message = "api_allowed_addresses must not contain a range shorter than /8: a few such ranges together open the Kubernetes API to the whole internet."
   }
 }
 

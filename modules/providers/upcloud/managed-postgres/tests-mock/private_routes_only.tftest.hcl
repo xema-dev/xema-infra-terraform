@@ -44,6 +44,8 @@ run "no_listed_public_route_falls_back_to_the_service_host" {
     public_allowed_addresses = ["203.0.113.10/32"]
   }
 
+  expect_failures = [check.public_primary_route]
+
   assert {
     condition     = output.sql_host == "private-db.example" && output.sql_port == 11550
     error_message = "with no public entry listed SQL uses the service host."
