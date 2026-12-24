@@ -35,6 +35,9 @@ module "postgres" {
 | `vpc_id` | no | Existing VPC uuid to attach the cluster to for private networking. |
 | `databases` | no | Logical databases to ensure exist on the cluster. |
 | `roles` | no | Logical roles/users to ensure exist on the cluster. |
+| `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. |
+| `trusted_sources` | no | Database firewall rules `{ type, value }`; empty (default) creates no firewall. Once it exists, list every source (the cluster as type `k8s`); a `/0` range is refused. |
+| `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. Switching an existing cluster replaces nothing by itself: import or move the databases first. |
 | `tags` | no | Tags applied to the cluster. |
 
-Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`.
+Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`, `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`.

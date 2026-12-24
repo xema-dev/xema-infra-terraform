@@ -1,4 +1,32 @@
 locals {
+  # Names derive from deployment_name when the specific name is not given.
+  cluster_name  = var.cluster_name != "" ? var.cluster_name : var.deployment_name
+  postgres_name = var.postgres_name != "" ? var.postgres_name : (var.deployment_name != "" ? "${var.deployment_name}-pg" : "")
+  # The default pool is the first one when not named.
+  default_pool_id = var.default_pool_id != "" ? var.default_pool_id : try(keys(var.node_pools)[0], "")
+  vpc_id          = var.create_vpc ? one(module.network[*].vpc_id) : var.vpc_id
+
+  object_storage_region = var.object_storage_region != "" ? var.object_storage_region : var.region
+  blob_endpoint         = length(var.buckets) > 0 ? "https://${local.object_storage_region}.digitaloceanspaces.com" : null
+
+  # null: no database firewall (the provider's default). A list, empty included,
+  # restricts the database to this cluster and the listed addresses.
+  postgres_trusted_sources = var.postgres_allowed_addresses == null ? [] : concat(
+    [for id in module.cluster[*].cluster_id : { type = "k8s", value = id }],
+    [for a in var.postgres_allowed_addresses : { type = "ip_addr", value = a }],
+  )
+
+  postgres_tenancy = var.postgres_sql_tenancy ? {
+    ownership_marker = var.postgres_ownership_marker
+    database_owners  = var.postgres_database_owners
+    connect_grants = var.postgres_connect_grants != null ? var.postgres_connect_grants : {
+      for r in var.postgres_roles : r => toset([for db, owner in var.postgres_database_owners : db if owner == r])
+    }
+    role_options       = var.postgres_role_options
+    extension_template = var.postgres_extension_template
+    public_sql         = try(length(var.postgres_allowed_addresses) > 0, false)
+  } : null
+
   # Any in-cluster resource (RWX storage, namespaces) needs a kubernetes/helm
   # connection. When the cluster is consumed (not created) we read it by name.
   needs_kube = var.enable_rwx_storage || var.enable_workload_namespaces || var.enable_deployer_identity

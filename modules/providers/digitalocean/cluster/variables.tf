@@ -81,6 +81,29 @@ variable "surge_upgrade" {
   default     = true
 }
 
+variable "running" {
+  description = "False sets every node pool to autoscaling with minimum and maximum 0. The control plane, the pools and every volume stay."
+  type        = bool
+  default     = true
+}
+
+variable "api_allowed_addresses" {
+  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API (`control_plane_firewall`). Empty (default) sets no firewall; a /0 range is refused."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for a in var.api_allowed_addresses : !endswith(trimspace(a), "/0")])
+    error_message = "api_allowed_addresses must not contain a /0 range: it opens the Kubernetes API to the whole internet."
+  }
+}
+
+variable "ha" {
+  description = "Highly available control plane. Null (default) leaves it unset: DigitalOcean turns it on by default from Kubernetes 1.36. Once on it cannot be turned off."
+  type        = bool
+  default     = null
+}
+
 variable "tags" {
   description = "Tags applied to the cluster."
   type        = map(string)

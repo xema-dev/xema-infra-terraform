@@ -8,6 +8,8 @@ mock_provider "digitalocean" {}
 mock_provider "kubernetes" {}
 mock_provider "helm" {}
 mock_provider "keycloak" {}
+mock_provider "postgresql" {}
+mock_provider "random" {}
 
 variables {
   do_token                   = "fake-token"

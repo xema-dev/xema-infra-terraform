@@ -27,12 +27,22 @@ When your identity service reconciles the realm's clients, roles and mappers on 
 
 ## Outputs
 
-The `substrate` output is a non-secret map with the same keys as the Azure stack, described in [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract). Keys this stack does not model are `null`. Credentials are separate sensitive outputs (`postgres_uri`, `realm_client_secrets`, `kubeconfig_raw`).
+The `substrate` output is a non-secret map with the same keys as the Azure stack, described in [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract). Keys this stack does not model are `null`. Credentials are separate sensitive outputs (`postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `realm_client_secrets`, `kubeconfig_raw`).
 
 ## Configuration
 
 | Input | Required | Description |
 | --- | --- | --- |
+| `deployment_name` | no | Name of the installation; `cluster_name` and `postgres_name` (`-pg`) default from it; required for `create_vpc` and `buckets`. |
+| `running` | no | Default `true`; `false` sets every node pool to 0 (not yet proven on a live cluster). The database, disks and files are never touched. |
+| `api_allowed_addresses` | no | Addresses allowed to reach the Kubernetes API; empty sets no firewall. |
+| `cluster_ha` | no | Highly available control plane; `null` leaves it unset; cannot be turned off. |
+| `create_vpc` / `network_cidr` | no | Create a VPC for the cluster and database. |
+| `postgres_storage_gib` | no | Database storage; `null` keeps the size's storage. |
+| `postgres_allowed_addresses` | no | `null` (default): no database firewall. A list: the created cluster plus these addresses. |
+| `postgres_sql_tenancy` | no | Default `false`. `true` creates databases and roles over SQL with `postgres_database_owners`, `postgres_connect_grants`, `postgres_role_options`, `postgres_ownership_marker` (required) and `postgres_extension_template`; needs `psql` and a route to the database. |
+| `buckets` | no | Logical bucket names, created as `<deployment_name>-<name>` with one Spaces key limited to them. Needs the Spaces credentials. |
+| `object_storage_region` | no | Spaces region; empty uses `region`. |
 | `enable_cluster` | no | Create the DOKS cluster. |
 | `enable_managed_postgres` | no | Create the managed Postgres cluster. |
 | `enable_dns` | no | Manage the DNS zone + records in this cloud. |
@@ -87,4 +97,4 @@ The `substrate` output is a non-secret map with the same keys as the Azure stack
 | `deployer_manage_namespaces` | no | Create the deployer's namespaces here. |
 | `deployer_context_name` | no | The alias written into the emitted kubeconfig's context/cluster/user. |
 
-Outputs: `cluster_id`, `cluster_endpoint`, `kubeconfig_raw`, `vpc_id`, `postgres_host`, `postgres_port`, `postgres_uri`, `dns_domain`, `dns_record_ids`, `storage_class_name`, `workload_namespaces`, `postgres_databases`, `realm_id`, `realm_client_secrets`, `extension_buckets`, `extension_databases`, `deployer_kubeconfig`, `substrate`.
+Outputs: `cluster_id`, `cluster_endpoint`, `kubeconfig_raw`, `vpc_id`, `postgres_host`, `postgres_port`, `postgres_uri`, `postgres_role_passwords`, `buckets`, `blob_endpoint`, `blob_access_key_id`, `blob_secret_access_key`, `dns_domain`, `dns_record_ids`, `storage_class_name`, `workload_namespaces`, `postgres_databases`, `realm_id`, `realm_client_secrets`, `extension_buckets`, `extension_databases`, `deployer_kubeconfig`, `substrate`.

@@ -96,6 +96,114 @@ variable "keycloak_admin_realm" {
 }
 
 # ---------------------------------------------------------------------------
+# Inputs shared with stacks/upcloud/xema-substrate. All optional here, and each
+# default keeps the behaviour of a root that does not set it.
+# ---------------------------------------------------------------------------
+
+variable "deployment_name" {
+  description = "Name of the installation. When set, cluster_name and postgres_name default from it; required for create_vpc and buckets."
+  type        = string
+  default     = ""
+}
+
+variable "running" {
+  description = "False sets every node pool to 0 nodes. The database, disks and files are never touched."
+  type        = bool
+  default     = true
+}
+
+variable "api_allowed_addresses" {
+  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Empty sets no firewall; a /0 range is refused."
+  type        = set(string)
+  default     = []
+}
+
+variable "cluster_ha" {
+  description = "Highly available control plane; null leaves it unset. Once on it cannot be turned off."
+  type        = bool
+  default     = null
+}
+
+variable "create_vpc" {
+  description = "Create a VPC named deployment_name for the cluster and database instead of the region default."
+  type        = bool
+  default     = false
+}
+
+variable "network_cidr" {
+  description = "IPv4 range of the created VPC; empty lets DigitalOcean choose."
+  type        = string
+  default     = ""
+}
+
+variable "postgres_storage_gib" {
+  description = "Database storage in GiB; null keeps the storage of the size."
+  type        = number
+  default     = null
+}
+
+variable "postgres_allowed_addresses" {
+  description = "Null (default): no database firewall. A list restricts the database to the created cluster plus these addresses ([] = cluster only); with addresses, the SQL steps use the public host."
+  type        = list(string)
+  default     = null
+}
+
+variable "postgres_sql_tenancy" {
+  description = "Create databases and roles over SQL (modules/postgres-tenancy) with owners, grants and an extension template, instead of through the DigitalOcean API. Needs psql and a route to the database."
+  type        = bool
+  default     = false
+}
+
+variable "postgres_database_owners" {
+  description = "The role that owns each database, as `database => role` (with postgres_sql_tenancy)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "postgres_connect_grants" {
+  description = "Which roles reach which databases; null gives each role the databases it owns."
+  type        = map(set(string))
+  default     = null
+}
+
+variable "postgres_role_options" {
+  description = "Per-role settings keyed by role name (modules/postgres-tenancy)."
+  type = map(object({
+    create_database  = optional(bool, false)
+    create_role      = optional(bool, false)
+    connection_limit = optional(number, -1)
+  }))
+  default = {}
+}
+
+variable "postgres_ownership_marker" {
+  description = "The installation's ownership marker on every role, required with postgres_sql_tenancy."
+  type        = string
+  default     = null
+}
+
+variable "postgres_extension_template" {
+  description = "Extension template database `{ name, extensions }`; null creates none."
+  type = object({
+    name       = string
+    extensions = optional(set(string), [])
+  })
+  default = null
+}
+
+variable "buckets" {
+  description = "Logical bucket names; each becomes `<deployment_name>-<name>`. Creating them needs the Spaces credentials."
+  type        = set(string)
+  default     = []
+}
+
+variable "object_storage_region" {
+  description = "Spaces region of the buckets; empty uses region."
+  type        = string
+  default     = ""
+}
+
+# ---------------------------------------------------------------------------
 # Global placement
 # ---------------------------------------------------------------------------
 

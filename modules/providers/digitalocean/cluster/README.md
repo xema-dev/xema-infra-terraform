@@ -38,6 +38,9 @@ module "cluster" {
 | `vpc_id` | no | Existing VPC uuid to place the cluster in. |
 | `auto_upgrade` | no | Enable DOKS patch auto-upgrade. |
 | `surge_upgrade` | no | Enable DOKS surge upgrades. |
+| `running` | no | Default `true`. `false` sets every pool to autoscaling with minimum and maximum 0 (not yet proven on a live cluster). |
+| `api_allowed_addresses` | no | Addresses allowed to reach the Kubernetes API; empty (default) sets no firewall; a `/0` range is refused. |
+| `ha` | no | Highly available control plane; `null` (default) leaves it unset (on by default from Kubernetes 1.36; cannot be turned off later). |
 | `tags` | no | Tags applied to the cluster. |
 
 Outputs: `cluster_id`, `endpoint`, `kubeconfig_raw`, `cluster_ca_certificate`, `token`, `vpc_id`.
