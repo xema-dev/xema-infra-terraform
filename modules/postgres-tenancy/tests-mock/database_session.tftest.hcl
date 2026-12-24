@@ -134,3 +134,15 @@ run "sql_connection_without_the_password_is_refused" {
 
   expect_failures = [terraform_data.ownership_contract]
 }
+
+run "sql_connection_with_an_empty_password_is_refused" {
+  command = plan
+
+  variables {
+    role_ownership      = "unowned"
+    ownership_marker    = null
+    connecting_password = ""
+  }
+
+  expect_failures = [terraform_data.ownership_contract]
+}
