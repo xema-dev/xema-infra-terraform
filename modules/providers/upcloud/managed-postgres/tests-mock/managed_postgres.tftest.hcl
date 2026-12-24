@@ -63,3 +63,23 @@ run "open_database_address_is_refused" {
 
   expect_failures = [var.public_allowed_addresses]
 }
+
+run "two_halves_are_refused" {
+  command = plan
+
+  variables {
+    public_allowed_addresses = ["0.0.0.0/1", "128.0.0.0/1"]
+  }
+
+  expect_failures = [var.public_allowed_addresses]
+}
+
+run "open_private_range_is_refused" {
+  command = plan
+
+  variables {
+    private_cidrs = ["0.0.0.0/1"]
+  }
+
+  expect_failures = [var.private_cidrs]
+}

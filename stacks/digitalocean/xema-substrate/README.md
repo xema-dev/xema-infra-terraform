@@ -54,12 +54,12 @@ The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](..
 | Input | Required | Description |
 | --- | --- | --- |
 | `deployment_name` | no | Name of the installation; `cluster_name` and `postgres_name` (`-pg`) default from it; required for `create_vpc` and `buckets`. |
-| `running` | no | Default `true`; `false` sets every node pool to 0 (not yet proven on a live cluster). The database, disks and files are never touched. |
+| `running` | no | Default `true`; `false` sets every node pool to 0 (not yet proven on a live cluster: the provider docs call `min_nodes = 0` a private preview, so an ordinary account is likely to be refused). The database, disks and files are never touched. |
 | `api_allowed_addresses` | no | Addresses allowed to reach the Kubernetes API; empty sets no firewall. |
 | `cluster_ha` | no | Highly available control plane; `null` leaves it unset; cannot be turned off. |
 | `create_vpc` / `network_cidr` | no | Create a VPC for the cluster and database. |
 | `postgres_storage_gib` | no | Database storage; `null` keeps the size's storage. |
-| `postgres_allowed_addresses` | no | `null` (default): no database firewall. A list: the created cluster plus these addresses. |
+| `postgres_allowed_addresses` | no | `null` (default): no database firewall. A list: the cluster (created, or consumed by name) plus these addresses. |
 | `postgres_sql_tenancy` | no | Default `false`. `true` creates databases and roles over SQL with `postgres_database_owners`, `postgres_connect_grants`, `postgres_role_options`, `postgres_ownership_marker` (required) and `postgres_extension_template`; needs `psql` and a route to the database. **On an existing cluster it deletes the databases and users** unless you first take them out of state: see [Switching to SQL tenancy](#switching-an-existing-cluster-to-sql-tenancy). |
 | `buckets` | no | Logical bucket names, created as `<deployment_name>-<name>` with one Spaces key limited to them. Needs the Spaces credentials. |
 | `object_storage_region` | no | Spaces region; empty uses `region`. |

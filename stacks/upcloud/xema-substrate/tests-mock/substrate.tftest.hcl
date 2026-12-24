@@ -1,8 +1,23 @@
 # Run as: tofu test -test-directory=tests-mock
+#
+# The runs share one state, in order. A mocked provider decides no replacement
+# and refuses no deletion: these runs hold what the configuration sends, and the
+# provider's and the API's own behaviour needs a live run.
 
 mock_provider "upcloud" {
+  mock_resource "upcloud_network" {
+    defaults = {
+      id = "network-1"
+    }
+  }
+  mock_resource "upcloud_kubernetes_cluster" {
+    defaults = {
+      id = "cluster-1"
+    }
+  }
   mock_resource "upcloud_managed_database_postgresql" {
     defaults = {
+      id               = "database-1"
       service_host     = "private-db.example"
       service_port     = "11550"
       service_username = "upadmin"
@@ -36,11 +51,99 @@ variables {
   enable_workload_namespaces = false
 }
 
-run "paused_keeps_the_database" {
+run "create" {
+  command = apply
+
+  assert {
+    condition     = module.cluster.node_counts["generic"] == 2 && module.postgres.storage_gib == 50
+    error_message = "the declared nodes and database storage must be created."
+  }
+
+  assert {
+    condition     = module.postgres.termination_protection
+    error_message = "by default the database must refuse deletion."
+  }
+
+  # docs/CONTRACTS.md, binding contract: every key but the registry and kubelet identity ones.
+  assert {
+    condition = toset(keys(output.substrate)) == toset([
+      "deployment_name",
+      "environment",
+      "region",
+      "tenant_id",
+      "cluster_name",
+      "cluster_resource_group_name",
+      "oidc_issuer_url",
+      "storage_class_name",
+      "namespaces",
+      "cluster_identity",
+      "postgres_host",
+      "postgres_port",
+      "postgres_app_role",
+      "postgres_provisioner_role",
+      "postgres_databases",
+      "postgres_private_ip",
+      "blob_account",
+      "blob_endpoint",
+      "blob_container_prefix",
+      "blob_private_ip",
+      "operator_vault_name",
+      "operator_vault_uri",
+      "secret_store_name",
+      "secret_stores",
+      "redis_host",
+      "redis_port",
+      "dns_zone",
+      "dns_name_servers",
+      "gateway",
+      "keycloak_url",
+      "realm_name",
+    ])
+    error_message = "substrate must have exactly the contract's keys."
+  }
+}
+
+run "second_plan_keeps_everything" {
   command = plan
 
+  assert {
+    condition = (
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.substrate.postgres_host == "private-db.example" &&
+      output.substrate.postgres_port == 11550
+    )
+    error_message = "the same inputs must keep the cluster, network, database and substrate."
+  }
+}
+
+run "storage_grows_on_the_same_database" {
+  command = apply
+
   variables {
-    running = false
+    postgres_storage_gib = 100
+  }
+
+  assert {
+    condition = (
+      module.postgres.storage_gib == 100 &&
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.substrate.postgres_host == "private-db.example" &&
+      output.substrate.postgres_port == 11550
+    )
+    error_message = "more storage must change the storage of the same database."
+  }
+}
+
+run "paused_keeps_the_database" {
+  command = apply
+
+  variables {
+    postgres_storage_gib = 100
+    running              = false
   }
 
   assert {
@@ -49,7 +152,47 @@ run "paused_keeps_the_database" {
   }
 
   assert {
-    condition     = output.substrate.postgres_port == 11550 && output.substrate.cluster_name == "acme-prod"
+    condition = (
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.substrate.postgres_host == "private-db.example" &&
+      output.substrate.postgres_port == 11550
+    )
     error_message = "the database and the cluster stay while paused."
+  }
+}
+
+run "resumed_brings_the_nodes_back" {
+  command = apply
+
+  variables {
+    postgres_storage_gib = 100
+  }
+
+  assert {
+    condition = (
+      module.cluster.node_counts["generic"] == 2 &&
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.substrate.postgres_host == "private-db.example" &&
+      output.substrate.postgres_port == 11550
+    )
+    error_message = "resuming must bring the nodes back and change nothing else."
+  }
+}
+
+run "protection_off_allows_deletion" {
+  command = apply
+
+  variables {
+    postgres_storage_gib            = 100
+    postgres_termination_protection = false
+  }
+
+  assert {
+    condition     = !module.postgres.termination_protection && module.postgres.cluster_id == "database-1"
+    error_message = "postgres_termination_protection = false must reach the same database."
   }
 }

@@ -42,6 +42,13 @@ locals {
   sql_port = try(tonumber(local.public_components[0].port), local.private_port)
 }
 
+check "public_primary_route" {
+  assert {
+    condition     = length(var.public_allowed_addresses) == 0 || length(local.public_components) > 0
+    error_message = "public_allowed_addresses is set but the service lists no public primary route (component \"pg\", route \"public\", usage \"primary\"): sql_host and sql_port are the private service host, which a machine outside the private network cannot reach."
+  }
+}
+
 module "tenancy" {
   source = "../../../postgres-tenancy"
   count  = length(var.roles) > 0 || length(var.databases) > 0 ? 1 : 0

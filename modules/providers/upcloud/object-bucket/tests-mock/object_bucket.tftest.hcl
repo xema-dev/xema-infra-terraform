@@ -16,6 +16,16 @@ run "plain_private_bucket" {
   }
 }
 
+run "public_acl_is_refused" {
+  command = plan
+
+  variables {
+    acl = "public-read"
+  }
+
+  expect_failures = [var.acl]
+}
+
 run "versioning_is_refused" {
   command = plan
 

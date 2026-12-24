@@ -10,9 +10,11 @@ locals {
   blob_endpoint         = length(var.buckets) > 0 ? "https://${local.object_storage_region}.digitaloceanspaces.com" : null
 
   # null: no database firewall (the provider's default). A list, empty included,
-  # restricts the database to this cluster and the listed addresses.
+  # restricts the database to the cluster (created or consumed) and the listed
+  # addresses. With no cluster named (database only) there is none to admit.
+  firewall_needs_consumed_cluster = var.enable_managed_postgres && var.postgres_allowed_addresses != null && var.cluster_name != ""
   postgres_trusted_sources = var.postgres_allowed_addresses == null ? [] : concat(
-    [for id in module.cluster[*].cluster_id : { type = "k8s", value = id }],
+    [for id in concat(module.cluster[*].cluster_id, data.digitalocean_kubernetes_cluster.existing[*].id) : { type = "k8s", value = id }],
     [for a in var.postgres_allowed_addresses : { type = "ip_addr", value = a }],
   )
 

@@ -62,8 +62,8 @@ variable "trusted_sources" {
   default = []
 
   validation {
-    condition     = alltrue([for r in var.trusted_sources : !endswith(trimspace(r.value), "/0")])
-    error_message = "trusted_sources must not contain a /0 range: it opens the database to the whole internet."
+    condition     = alltrue([for r in var.trusted_sources : !can(regex("/0*[0-7]$", trimspace(r.value)))])
+    error_message = "trusted_sources must not contain a range shorter than /8: a few such ranges together open the database to the whole internet."
   }
 }
 

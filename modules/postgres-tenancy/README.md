@@ -52,6 +52,22 @@ Role passwords are generated. Read them with `terraform output -json role_passwo
 - `pooler_auth_grants = { owner, database, sql }` (default null: nothing) grants a deployment's own login creators on the auth database of the pooler it sits behind. xema-deploy's roster renders `sql` (never a second copy here). `psql` runs it in `database` after `SET ROLE <owner>`, after the roles, the pool admin and `pooler_auth` (the pooler auth objects, see variables.tf), and again when the SQL, the server (host or port of `sql_connection`), `database` or `owner` changes, or a role or the pool admin is replaced. The step connects to `database` only when `owner` owns it (any other owner fails the apply first), with `search_path=pg_catalog` on both its sessions, so `sql` must qualify every name outside `pg_catalog`. When `database` does not exist yet the apply prints a `WARN` line and succeeds; the apply of the pooler's owner grants these creators later only if the deployment is listed in that owner's `secret-inputs.yaml#pgbouncer.tenants`, and otherwise grants nothing and revokes the marked roles it does not list; a creator that does not exist is printed as a `WARN` line too. Any other failure fails the apply with psql's error. Warnings are printed by a second provisioner, because Terraform hides the output of a step that reads a password.
 - Every object is importable. An import does not read back a role password, so the first apply after one rotates it.
 
+## Changing `connecting_role`
+
+With `pooler_auth`, the auth objects run again as the new role. Before that apply, the former role (or a superuser) gives the new one `ADMIN OPTION` on the two existing roles, or the run stops at its first `ALTER ROLE`:
+
+```sql
+GRANT "<auth_user>", "<auth database owner>" TO "<new role>" WITH ADMIN OPTION;
+```
+
+The former role stays a member of the auth database's owner and can still `SET ROLE` to it: nothing revokes that. After the apply, sign in as the former role (it made that grant) or as a superuser and run:
+
+```sql
+REVOKE "<auth database owner>" FROM "<former role>" GRANTED BY "<former role>";
+```
+
+On PostgreSQL 16 and later a former role that created the owner role also holds `ADMIN OPTION` on it, granted by the server's bootstrap superuser, and can grant itself the membership again; only a superuser removes that (or drop the former role).
+
 ## Configuration
 
 | Input | Required | Description |

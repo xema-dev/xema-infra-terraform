@@ -55,7 +55,7 @@ The Azure stack derives every other name from `deployment_name` (3-20 characters
 | [`tooling/bind`](tooling/bind) | turns stack outputs into deploy bindings |
 | [`examples/`](examples) | runnable examples with placeholder values |
 
-Every stack exposes a `substrate` output with the same keys. Consumers bind to it as described in [`docs/CONTRACTS.md`](docs/CONTRACTS.md#binding-contract).
+Every stack exposes a `substrate` output with one meaning per key on every cloud (the DigitalOcean and UpCloud stacks do not output the registry and kubelet identity keys). Consumers bind to it as described in [`docs/CONTRACTS.md`](docs/CONTRACTS.md#binding-contract).
 
 ## Links
 

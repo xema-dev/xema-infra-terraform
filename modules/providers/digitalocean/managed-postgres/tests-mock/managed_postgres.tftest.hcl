@@ -61,3 +61,13 @@ run "tenancy_replaces_the_api_databases_and_roles" {
     error_message = "with tenancy, the databases and roles are created over SQL only."
   }
 }
+
+run "two_halves_are_refused" {
+  command = plan
+
+  variables {
+    trusted_sources = [{ type = "ip_addr", value = "0.0.0.0/1" }, { type = "ip_addr", value = "128.0.0.0/1" }]
+  }
+
+  expect_failures = [var.trusted_sources]
+}
