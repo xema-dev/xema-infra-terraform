@@ -245,6 +245,20 @@ module "postgres_tenancy" {
   extension_template = var.postgres_extension_template
 }
 
+# In consume mode with no platform_databases nothing above runs, so what these
+# inputs ask for is not created; say so.
+check "postgres_tenancy_inputs_without_databases" {
+  assert {
+    condition = var.enable_managed_postgres || length(local.postgres_databases) > 0 || (
+      var.postgres_scoped_pool_admin == null
+      && var.postgres_pooler_auth == null
+      && var.postgres_pooler_auth_grants == null
+      && var.postgres_extension_template == null
+    )
+    error_message = "platform_databases is empty and enable_managed_postgres is false, so this stack manages no Postgres tenancy: postgres_scoped_pool_admin, postgres_pooler_auth, postgres_pooler_auth_grants and postgres_extension_template do nothing here. Apply them where the tenancy is managed, or list this deployment's databases in platform_databases."
+  }
+}
+
 # The scoped plane's pool admin password, read from the deployment's vault where
 # its secrets phase wrote it (variables.tf § postgres_scoped_pool_admin). The
 # secrets phase mints it and is its one writer; this stack only sets the role

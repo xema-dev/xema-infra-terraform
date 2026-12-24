@@ -291,6 +291,7 @@ variable "pooler_auth" {
 
     Both scripts read the auth_user's password from the psql variable
     `pooler_auth_password`, which this module sets from `pooler_auth_password`.
+    Both run with search_path=pg_catalog, so they qualify every name outside it.
     Needs role_ownership = "installation" and sql_connection.
   EOT
   type = object({
