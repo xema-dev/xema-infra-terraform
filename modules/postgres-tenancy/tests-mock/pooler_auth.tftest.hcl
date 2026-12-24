@@ -53,8 +53,12 @@ run "set_plans_one_step_with_triggers" {
       terraform_data.pooler_auth[0].triggers_replace.bootstrap_sql_sha256 == sha256("CREATE DATABASE acme_dev_pooler_auth;")
       && terraform_data.pooler_auth[0].triggers_replace.database_sql_sha256 == sha256("CREATE SCHEMA IF NOT EXISTS xema_pooler;")
       && nonsensitive(terraform_data.pooler_auth[0].triggers_replace.password_sha256 == sha256("minted-by-the-secrets-phase"))
+      && terraform_data.pooler_auth[0].triggers_replace.host == terraform_data.pooler_auth[0].input.host
+      && terraform_data.pooler_auth[0].triggers_replace.port == terraform_data.pooler_auth[0].input.port
+      && terraform_data.pooler_auth[0].triggers_replace.database == terraform_data.pooler_auth[0].input.database
+      && terraform_data.pooler_auth[0].triggers_replace.owner == terraform_data.pooler_auth[0].input.owner
     )
-    error_message = "the step must be replaced by the sha256 of both SQL strings and of the password."
+    error_message = "the step must be replaced when its server, database, owner, either SQL string or the password changes."
   }
 }
 

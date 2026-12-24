@@ -470,6 +470,7 @@ run "fresh" {}
     });
 
     it('pins a database again when the pin was recorded with other statements', () => {
+      assert.ok(typeof pinTriggers.statements === 'string' && pinTriggers.statements.length > 0);
       recordPin({ ...pinTriggers, statements: 'other' });
       try {
         assert.deepEqual(pinActions(), ['delete', 'create']);

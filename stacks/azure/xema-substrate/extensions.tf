@@ -62,6 +62,7 @@ resource "postgresql_role" "extension_owner" {
 
 locals {
   extension_session_pin_sql = "ALTER ROLE :\"role\" IN DATABASE :\"database\" SET search_path = pg_catalog;"
+  extension_session_target  = { port = 5432, maintenance_database = "postgres" }
 }
 
 # The provider signs in to each database to grant in it, as the server admin,
@@ -72,26 +73,31 @@ resource "terraform_data" "extension_database_session" {
   for_each = local.ext_databases
 
   input = {
-    host     = local.pg_host
-    role     = local.pg_admin_login
-    database = azurerm_postgresql_flexible_server_database.extension[each.key].name
-    sql      = local.extension_session_pin_sql
+    host                 = local.pg_host
+    port                 = local.extension_session_target.port
+    maintenance_database = local.extension_session_target.maintenance_database
+    role                 = local.pg_admin_login
+    database             = azurerm_postgresql_flexible_server_database.extension[each.key].name
+    sql                  = local.extension_session_pin_sql
   }
 
-  # A change to `input` alone runs nothing, so the statement is here too.
+  # A change to `input` alone runs nothing, so whatever the step sends, and
+  # where, is here too.
   triggers_replace = {
-    host       = local.pg_host
-    role       = local.pg_admin_login
-    statements = sha256(local.extension_session_pin_sql)
+    host                 = local.pg_host
+    port                 = local.extension_session_target.port
+    maintenance_database = local.extension_session_target.maintenance_database
+    role                 = local.pg_admin_login
+    statements           = sha256(local.extension_session_pin_sql)
   }
 
   provisioner "local-exec" {
     command = "command -v psql >/dev/null 2>&1 || { echo 'xema-substrate: psql is not on PATH; it pins the search_path of the sessions in each extension database' >&2; exit 127; }; printf '%s\\n' \"$XEMA_DATABASE_SESSION_SQL\" | psql -X -q -v ON_ERROR_STOP=1 -v role=\"$XEMA_SESSION_ROLE\" -v database=\"$XEMA_SESSION_DATABASE\" -f -"
     environment = {
       PGHOST                    = self.input.host
-      PGPORT                    = "5432"
+      PGPORT                    = tostring(self.input.port)
       PGSSLMODE                 = "require"
-      PGDATABASE                = "postgres"
+      PGDATABASE                = self.input.maintenance_database
       PGUSER                    = self.input.role
       PGPASSWORD                = local.pg_admin_password
       PGOPTIONS                 = "-c search_path=pg_catalog"

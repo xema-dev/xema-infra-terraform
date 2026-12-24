@@ -147,6 +147,21 @@ run "the_password_and_limit_reach_the_fence_step_not_its_sql" {
     )
     error_message = "a new password or connection limit must replace the fence step (triggers_replace); the password must never be in the SQL text."
   }
+
+  # A change to `input` alone runs nothing.
+  assert {
+    condition = (
+      terraform_data.pool_admin_fence[0].triggers_replace.host == terraform_data.pool_admin_fence[0].input.host
+      && terraform_data.pool_admin_fence[0].triggers_replace.port == terraform_data.pool_admin_fence[0].input.port
+      && terraform_data.pool_admin_fence[0].triggers_replace.database == terraform_data.pool_admin_fence[0].input.database
+      && terraform_data.pool_admin_fence[0].triggers_replace.sql_sha256 == sha256(terraform_data.pool_admin_fence[0].input.sql)
+      && terraform_data.pool_admin_server_version[0].triggers_replace.host == terraform_data.pool_admin_server_version[0].input.host
+      && terraform_data.pool_admin_server_version[0].triggers_replace.port == terraform_data.pool_admin_server_version[0].input.port
+      && terraform_data.pool_admin_server_version[0].triggers_replace.database == terraform_data.pool_admin_server_version[0].input.database
+      && alltrue([for step in terraform_data.role_marker : step.triggers_replace.sql == step.input.sql && step.triggers_replace.host != ""])
+    )
+    error_message = "the fence, the version check and the role markers must run again when their server, database or SQL changes."
+  }
 }
 
 run "a_database_the_module_does_not_manage_is_refused" {
