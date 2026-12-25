@@ -196,3 +196,13 @@ run "no_server_no_ca" {
     error_message = "neither created nor consumed: there is no CA to output."
   }
 }
+
+run "an_open_postgres_firewall_rule_is_refused" {
+  command = plan
+
+  variables {
+    postgres_public_firewall_rules = { azure = { start_ip_address = "0.0.0.0", end_ip_address = "0.0.0.0" } }
+  }
+
+  expect_failures = [var.postgres_public_firewall_rules]
+}
