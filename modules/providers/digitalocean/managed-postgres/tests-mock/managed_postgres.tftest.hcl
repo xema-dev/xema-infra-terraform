@@ -103,6 +103,19 @@ run "verify_full_writes_the_ca_file" {
   }
 }
 
+run "verified_mode_and_ca_reach_tenancy" {
+  command = plan
+
+  variables {
+    sql_sslmode = "verify-ca"
+  }
+
+  assert {
+    condition     = local.sql_connection.sslmode == "verify-ca" && local.sql_connection.sslrootcert == output.sql_sslrootcert && endswith(local.sql_connection.sslrootcert, ".pem")
+    error_message = "the mode and the CA file must reach the tenancy module."
+  }
+}
+
 run "an_unverified_mode_name_is_refused" {
   command = plan
 

@@ -283,4 +283,8 @@ variable "postgres_sql_tls" {
     condition     = var.postgres_sql_tls.sslmode == "require" || try(length(trimspace(var.postgres_sql_tls.ca_file)) > 0, false)
     error_message = "postgres_sql_tls: verify-ca and verify-full need ca_file, the path of the database CA certificate (PEM) on the applying machine."
   }
+  validation {
+    condition     = var.postgres_sql_tls.sslmode != "require" || var.postgres_sql_tls.ca_file == null
+    error_message = "postgres_sql_tls: `require` does not promise to check a certificate, so a wrong ca_file goes unnoticed. Set sslmode = \"verify-full\" (or \"verify-ca\") to check the server against it, or remove ca_file."
+  }
 }

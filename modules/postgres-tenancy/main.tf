@@ -186,7 +186,7 @@ locals {
 # an unmarked role is a neighbour's, and it refuses it. So a role this module
 # creates without the marker is a role no installer can ever adopt.
 #
-# WHY local-exec AND NOT THE PROVIDER: cyrilgdn/postgresql (>= 1.24, through
+# WHY local-exec AND NOT THE PROVIDER: cyrilgdn/postgresql (through
 # 1.27) has no comment argument on `postgresql_role` and no resource that runs
 # SQL. So the statement is run by `psql` as `connecting_role` — the identity
 # that created the role, so it holds the ADMIN OPTION that PostgreSQL 16+ asks

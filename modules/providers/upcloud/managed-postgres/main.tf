@@ -49,12 +49,7 @@ check "public_primary_route" {
   }
 }
 
-module "tenancy" {
-  source = "../../../postgres-tenancy"
-  count  = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null ? 1 : 0
-
-  connecting_role     = upcloud_managed_database_postgresql.this.service_username
-  connecting_password = upcloud_managed_database_postgresql.this.service_password
+locals {
   sql_connection = {
     host        = local.sql_host
     port        = local.sql_port
@@ -62,7 +57,16 @@ module "tenancy" {
     sslmode     = var.sql_tls.sslmode
     sslrootcert = var.sql_tls.ca_file
   }
-  ownership_marker = var.ownership_marker
+}
+
+module "tenancy" {
+  source = "../../../postgres-tenancy"
+  count  = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null ? 1 : 0
+
+  connecting_role     = upcloud_managed_database_postgresql.this.service_username
+  connecting_password = upcloud_managed_database_postgresql.this.service_password
+  sql_connection      = local.sql_connection
+  ownership_marker    = var.ownership_marker
 
   databases          = var.databases
   database_owners    = var.database_owners

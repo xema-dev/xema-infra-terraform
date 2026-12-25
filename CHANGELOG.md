@@ -14,9 +14,11 @@ No root has to change (minor): every new input and option is off by default.
 
 ## v0.49.0 — the DigitalOcean and UpCloud SQL steps can verify the database certificate
 
-No root has to change (minor): the default stays `require`.
+A root has to change only if it commits a lock file or installs from a provider mirror (minor): the default stays `require`.
 
-**Why:** `require` encrypts but checks no certificate, also over the public route. **Now:** DigitalOcean: `postgres_sslmode` (module `sql_sslmode`) `verify-ca` or `verify-full`, with the CA from `digitalocean_database_ca`, written under `.terraform/` on each plan; the module and stack now need the `hashicorp/external` provider (run `init -upgrade` if your lock file is read-only). UpCloud: `postgres_sql_tls` (module `sql_tls`) `{ sslmode, ca_file }`, the CA supplied by you; a verify mode without it is refused. `postgres-tenancy` takes `sql_connection.sslrootcert`. Azure serves public-root certificates and needs no CA input. Verify modes are not yet proven on a live cluster.
+**Providers.** The DigitalOcean database module and stack now need `hashicorp/external`, also with `require`, and every PostgreSQL module and stack needs `cyrilgdn/postgresql` `>= 1.27` (1.24 to 1.26 check the host name under `verify-ca`, `psql` does not). **Adopt:** put both in the provider mirror. With a committed lock that holds `cyrilgdn/postgresql` below 1.27, delete that provider's block from `.terraform.lock.hcl`; then run plain `terraform init` and commit the lock (`init -upgrade` also moves your other providers). A read-only lock must be updated this way first. Provider 1.27 also reads `~/.postgresql/root.crt` as `psql` does: with such a file, `require` verifies the server against it.
+
+**Why:** `require` encrypts but checks no certificate, also over the public route. **Now:** DigitalOcean: `postgres_sslmode` (module `sql_sslmode`) `verify-ca` or `verify-full`, with the CA from `digitalocean_database_ca`, written under `.terraform/` on each plan. UpCloud: `postgres_sql_tls` (module `sql_tls`) `{ sslmode, ca_file }`, the CA supplied by you. `postgres-tenancy` takes `sql_connection.sslrootcert`. A verify mode without a CA path, and a CA path with `require`, are refused (the latter in `postgres-tenancy` too). Azure has no verify input yet and stays on `require`. Verify modes are not yet proven on a live cluster.
 
 ## v0.48.0 — allowed ranges shorter than /8 are refused, and a consumed DigitalOcean cluster joins the database firewall
 

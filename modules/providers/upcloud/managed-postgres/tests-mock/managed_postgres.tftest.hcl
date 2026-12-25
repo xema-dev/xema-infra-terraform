@@ -90,6 +90,21 @@ run "verify_full_with_a_ca" {
   variables {
     sql_tls = { sslmode = "verify-full", ca_file = "/etc/xema/upcloud-ca.pem" }
   }
+
+  assert {
+    condition     = local.sql_connection.sslmode == "verify-full" && local.sql_connection.sslrootcert == "/etc/xema/upcloud-ca.pem"
+    error_message = "the mode and the CA file must reach the tenancy module."
+  }
+}
+
+run "a_ca_with_require_is_refused" {
+  command = plan
+
+  variables {
+    sql_tls = { ca_file = "/etc/xema/upcloud-ca.pem" }
+  }
+
+  expect_failures = [var.sql_tls]
 }
 
 run "verify_without_a_ca_is_refused" {

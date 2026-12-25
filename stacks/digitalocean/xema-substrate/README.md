@@ -37,6 +37,10 @@ terraform import 'module.substrate.module.postgres[0].module.tenancy[0].postgres
 
 Extension-claimed databases and users are not affected.
 
+## Verified TLS for the SQL steps
+
+`postgres_sslmode = "verify-ca"` or `"verify-full"` checks the server's certificate. It needs `sh` on the applying machine. Every plan writes the cluster's CA to `.terraform/postgres-ca-<postgres_name>.pem` in the root, and `psql` and the `postgresql` provider read it at apply. A saved plan applied on another machine or in a fresh checkout does not write it again: carry that file with the plan, or the apply fails.
+
 ## State
 
 Database admin and role passwords and the bucket secret key are stored in Terraform state: protect the state backend (private, encrypted, restricted access).

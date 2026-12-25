@@ -212,6 +212,16 @@ run "verify_without_a_ca_is_refused" {
   expect_failures = [var.postgres_sql_tls]
 }
 
+run "a_ca_with_require_is_refused" {
+  command = plan
+
+  variables {
+    postgres_sql_tls = { ca_file = "/etc/xema/upcloud-ca.pem" }
+  }
+
+  expect_failures = [var.postgres_sql_tls]
+}
+
 run "no_pool_admin_by_default" {
   command = plan
 
