@@ -15,7 +15,7 @@ terraform apply -target=module.cluster
 terraform apply
 ```
 
-Consume: set `enable_cluster`, `enable_managed_postgres` and `enable_dns` to `false` when another Terraform owns them. The stack then manages only RWX storage, namespaces, the realm and extension claims, reading the existing cluster by `cluster_name`, and extension databases land on `existing_database_cluster_id`. One `terraform apply` is enough. The import path ([`docs/import-runbook.md`](../../../docs/import-runbook.md)) also needs no phases.
+Consume: set `enable_cluster`, `enable_managed_postgres` and `enable_dns` to `false` when another Terraform owns them. The stack then manages only RWX storage, namespaces, the realm and extension claims, reading the existing cluster by `cluster_name`, and extension databases land on `existing_database_cluster_id`. That cluster's CA is read for `postgres_ca_certificate`: `do_token` needs the `database:read` scope, and the id must be a value known at plan, not one another resource of the same root has yet to create. One `terraform apply` is enough. The import path ([`docs/import-runbook.md`](../../../docs/import-runbook.md)) also needs no phases.
 
 `platform_databases` (verbatim names; `[]` when consuming a shared cluster) and `workload_namespaces` (full names) are required with no default.
 

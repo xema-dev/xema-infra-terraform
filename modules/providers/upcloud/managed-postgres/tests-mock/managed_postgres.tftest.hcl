@@ -210,21 +210,12 @@ run "a_lone_extension_template_reaches_the_tenancy_refusal" {
   }
 }
 
-run "a_pool_admin_password_alone_reaches_tenancy" {
+run "a_password_alone_warns_and_creates_no_tenancy" {
   command = plan
-
-  # The module is created only to warn: targeting leaves its check unjudged.
-  plan_options {
-    target = [module.tenancy]
-  }
 
   variables {
     scoped_pool_admin_password = "minted-by-the-secrets-phase"
-    ownership_marker           = "xema-deploy:managed deployment=acme"
   }
 
-  assert {
-    condition     = length(module.tenancy) == 1
-    error_message = "the module that warns about the ignored password must be created."
-  }
+  expect_failures = [check.password_without_tenancy]
 }

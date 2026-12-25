@@ -357,7 +357,7 @@ The SQL steps connect with `require` (certificate not checked) unless asked to v
   access additionally needs the extra `delegated_subnet_id` (the cluster
   module's `delegated_subnet_id` output). Access mode is the closed set
   `network_access = private | public` — never inferred.
-- `public_firewall_rules` (a `public` server): each rule covers a /8 at most, and
+- `public_firewall_rules` (a `public` server): each rule ends no lower than it starts and covers a /8 at most, and
   `0.0.0.0`-`0.0.0.0` ("allow Azure services", every Azure customer) is refused.
 - `extensions` (optional `list(string)`, default `[]`) allow-lists PostgreSQL
   extensions through the `azure.extensions` server parameter, which Azure

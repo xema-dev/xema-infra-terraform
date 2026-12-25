@@ -334,8 +334,9 @@ const FRAGMENT_HEADER = Object.freeze([
 ]);
 /**
  * @deprecated Recognised only so that a file written by v0.50.0 or earlier
- * loses its whole banner when it is merged. Delete it in the first breaking
- * release after every committed fragment has been bound once by v0.51.0 or later.
+ * loses its whole banner when it is merged. Delete it once this, run in every
+ * deployment root, prints nothing:
+ * `grep -l 'Credential-free by construction' deployments/*\/secret-inputs.yaml`
  */
 const RETIRED_HEADER_LINES = Object.freeze(['# Credential-free by construction: every value below came from a NON-sensitive stack output.']);
 
@@ -365,6 +366,7 @@ function withoutFragmentHeader(text) {
 
 /** Where the database CA is bound: the one key an owner supplies when the stack has none. */
 const CA_TARGET = DISPOSITIONS.postgres_ca_certificate.target;
+const HOST_TARGET = DISPOSITIONS['substrate.postgres_host'].target;
 
 /** The secret-inputs keys (`section.key`) whose value the stack output owns. */
 // objectStore.accessKey is written under OpenBao custody only, as one pair with the secret key in the externals file.
@@ -484,6 +486,9 @@ const unquote = (raw) => {
   return raw;
 };
 
+/** What an indexed key of `indexSecretInputs` declares. */
+const declaredValue = (present) => (present.block ? present.block.value : unquote(present.raw));
+
 /**
  * A committed `secret-inputs.yaml` is a two-level mapping — `<section>:` at
  * column 0, `  <key>: <scalar>` two spaces in (a block scalar included) — with
@@ -519,6 +524,13 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
     if (sections.get(section)?.keys.has(key)) report.unsourced.push(target);
   }
 
+  // A CA verifies one server: where the owner's host is kept over the stack's,
+  // the stack's CA belongs to another server and the owner's CA is kept too.
+  const [hostSection, hostKey] = HOST_TARGET.split('.');
+  const host = sections.get(hostSection)?.keys.get(hostKey);
+  const stackHost = fragment[hostSection]?.[hostKey];
+  const keepsOwnHost = !outputOwnsAll && host !== undefined && !host.nested && stackHost !== undefined && declaredValue(host) !== String(stackHost);
+
   // Edits are collected as insertions AFTER a line index, applied from the
   // bottom up so earlier indexes stay valid.
   const insertions = [];
@@ -550,9 +562,10 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
         throw new BindError(`cannot merge: the existing secret-inputs file declares ${sectionName}.${key} as a nested block (line ${present.index + 1}), and the stack output is a scalar. It is left untouched.`);
       }
       // A block scalar's trailing newlines are how it was written, not the value.
-      const declared = present.block ? present.block.value : unquote(present.raw);
+      const declared = declaredValue(present);
       const stated = present.block ? String(value).replace(/\n+$/, '') : String(value);
       if (declared === stated) report.same.push(`${sectionName}.${key}`);
+      else if (keepsOwnHost && `${sectionName}.${key}` === CA_TARGET) report.kept.push(`${CA_TARGET}: kept as declared, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server`);
       else if (outputOwnsAll || owned.has(`${sectionName}.${key}`)) {
         // The output owns this key: the new value replaces the old one, and the
         // report says both. A trailing comment is dropped with the old value.
@@ -573,11 +586,13 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
   for (const anchor of [...byAnchor.keys()].sort((a, b) => b - a)) {
     lines.splice(anchor + 1, 0, ...byAnchor.get(anchor));
   }
+  // Without the lines a replaced block scalar left empty.
+  const out = lines.filter((line) => line !== null);
   if (appended.length > 0) {
-    if (lines.length > 0 && lines[lines.length - 1].trim() !== '') lines.push('');
-    lines.push(...appended);
+    if (out.length > 0 && out[out.length - 1].trim() !== '') out.push('');
+    out.push(...appended);
   }
-  return { text: `${lines.filter((line) => line !== null).join('\n')}\n`, report };
+  return { text: `${out.join('\n')}\n`, report };
 }
 
 /**
@@ -673,7 +688,7 @@ function bindOpenBaoCustody({ entries, consumedSet, secretInputs, fragment, exte
     const present = sections.get(section)?.keys.get(key);
     if (present?.nested) throw new BindError(`secret-inputs.yaml declares ${target} as a nested block, not a role name`);
     if (!present) return fragment[section]?.[key];
-    return present.block ? present.block.value : unquote(present.raw);
+    return declaredValue(present);
   };
   const bound = new Set();
   const password = (name, role) => {

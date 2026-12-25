@@ -43,7 +43,7 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | Stack output | Goes to | Key |
 | --- | --- | --- |
 | `substrate.postgres_host`, `postgres_port` | secret-inputs | `postgres.directHost`, `postgres.directPort` |
-| `postgres_ca_certificate` | secret-inputs | `postgres.caCertificate` (PEM, public). The output owns this key, so a run after a CA rotation replaces it. Where the output is null (UpCloud) the value you wrote stays. A managed-instance render takes the same value in its substrate document: `postgresCa` = `terraform output -raw postgres_ca_certificate`. Null on UpCloud: the value comes from its API, `GET https://api.upcloud.com/1.3/database/certificate`. |
+| `postgres_ca_certificate` | secret-inputs | `postgres.caCertificate` (PEM, public). The output owns this key, so a run after a CA rotation replaces it, except where the file keeps your own `postgres.directHost` that differs from the stack's: then your CA stays and the report says so. Where the output is null (UpCloud) the value you wrote stays. A managed-instance render takes the same value in its substrate document: `postgresCa` = `terraform output -raw postgres_ca_certificate`. Null on UpCloud: the value comes from its API, `GET https://api.upcloud.com/1.3/database/certificate`. |
 | `substrate.postgres_private_ip` | secret-inputs | `postgres.privateEndpointAddress`, the address Azure allocated to the Postgres private endpoint. The output owns this key: a different value already in the file is replaced and the report names both. Omitted when null (no private endpoint) |
 | `substrate.postgres_app_role` | secret-inputs | `postgres.role` |
 | `substrate.keycloak_url` and `realm_name` | secret-inputs | `keycloak.issuer` (`<url>/realms/<realm>`) |
