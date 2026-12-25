@@ -32,13 +32,14 @@ provider "helm" {
 # Each value names one output: a splat would depend on the whole module, which
 # holds this provider's own resources (a cycle).
 provider "postgresql" {
-  host      = try(module.postgres[0].sql_host, null)
-  port      = try(module.postgres[0].sql_port, null)
-  username  = try(module.postgres[0].administrator_login, null)
-  password  = try(module.postgres[0].administrator_password, null)
-  database  = "defaultdb"
-  sslmode   = "require"
-  superuser = false
+  host        = try(module.postgres[0].sql_host, null)
+  port        = try(module.postgres[0].sql_port, null)
+  username    = try(module.postgres[0].administrator_login, null)
+  password    = try(module.postgres[0].administrator_password, null)
+  database    = "defaultdb"
+  sslmode     = var.postgres_sslmode
+  sslrootcert = try(module.postgres[0].sql_sslrootcert, null)
+  superuser   = false
 }
 
 # Keycloak admin access via the client-credentials (service-account) grant. The

@@ -30,11 +30,12 @@ provider "helm" {
 
 # The route the module's SQL steps use (public only while addresses are allowed).
 provider "postgresql" {
-  host      = module.postgres.sql_host
-  port      = module.postgres.sql_port
-  username  = module.postgres.administrator_login
-  password  = module.postgres.administrator_password
-  database  = "defaultdb"
-  sslmode   = "require"
-  superuser = false
+  host        = module.postgres.sql_host
+  port        = module.postgres.sql_port
+  username    = module.postgres.administrator_login
+  password    = module.postgres.administrator_password
+  database    = "defaultdb"
+  sslmode     = var.postgres_sql_tls.sslmode
+  sslrootcert = var.postgres_sql_tls.ca_file
+  superuser   = false
 }

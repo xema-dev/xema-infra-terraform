@@ -59,6 +59,7 @@ The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](..
 | `cluster_ha` | no | Highly available control plane; `null` leaves it unset; cannot be turned off. |
 | `create_vpc` / `network_cidr` | no | Create a VPC for the cluster and database. |
 | `postgres_storage_gib` | no | Database storage; `null` keeps the size's storage. |
+| `postgres_sslmode` | no | `require` (default, certificate not checked), `verify-ca` or `verify-full` for the SQL steps; the CA is read from DigitalOcean. |
 | `postgres_allowed_addresses` | no | `null` (default): no database firewall. A list: the cluster (created, or consumed) plus these addresses; `[]`: the cluster only. To admit a consumed cluster set `cluster_name`: `deployment_name` alone admits none unless an in-cluster area is on (the plan warns). |
 | `postgres_sql_tenancy` | no | Default `false`. `true` creates databases and roles over SQL with `postgres_database_owners`, `postgres_connect_grants`, `postgres_role_options`, `postgres_ownership_marker` (required) and `postgres_extension_template`; needs `psql` and a route to the database. **On an existing cluster it deletes the databases and users** unless you first take them out of state: see [Switching to SQL tenancy](#switching-an-existing-cluster-to-sql-tenancy). |
 | `buckets` | no | Logical bucket names, created as `<deployment_name>-<name>` with one Spaces key limited to them. Needs the Spaces credentials. |

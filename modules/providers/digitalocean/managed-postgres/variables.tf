@@ -101,3 +101,15 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "sql_sslmode" {
+  description = "How the SQL steps check the server: require (default, encrypted, certificate not checked), verify-ca or verify-full. The verify modes read the cluster's CA and write it under the root's .terraform directory."
+  type        = string
+  default     = "require"
+  nullable    = false
+
+  validation {
+    condition     = contains(["require", "verify-ca", "verify-full"], var.sql_sslmode)
+    error_message = "sql_sslmode must be require, verify-ca or verify-full."
+  }
+}

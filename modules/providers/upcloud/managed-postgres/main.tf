@@ -55,8 +55,14 @@ module "tenancy" {
 
   connecting_role     = upcloud_managed_database_postgresql.this.service_username
   connecting_password = upcloud_managed_database_postgresql.this.service_password
-  sql_connection      = { host = local.sql_host, port = local.sql_port, database = local.sql_database }
-  ownership_marker    = var.ownership_marker
+  sql_connection = {
+    host        = local.sql_host
+    port        = local.sql_port
+    database    = local.sql_database
+    sslmode     = var.sql_tls.sslmode
+    sslrootcert = var.sql_tls.ca_file
+  }
+  ownership_marker = var.ownership_marker
 
   databases          = var.databases
   database_owners    = var.database_owners

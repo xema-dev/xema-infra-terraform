@@ -203,6 +203,8 @@ variable "sql_connection" {
     port     = optional(number, 5432)
     database = optional(string, "postgres")
     sslmode  = optional(string, "require")
+    # CA file (PEM) on the applying machine; psql's PGSSLROOTCERT.
+    sslrootcert = optional(string)
   })
   default = null
 

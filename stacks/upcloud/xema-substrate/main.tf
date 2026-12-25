@@ -51,6 +51,7 @@ module "postgres" {
   vpc_id                   = module.network.network_id
   private_cidrs            = [module.network.cidr]
   public_allowed_addresses = var.postgres_allowed_addresses
+  sql_tls                  = var.postgres_sql_tls
 
   databases          = var.platform_databases
   database_owners    = var.postgres_database_owners
