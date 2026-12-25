@@ -19,7 +19,7 @@ module "postgres" {
 }
 ```
 
-- `sql_sslmode` (default `require`: encrypted, certificate not checked) takes `verify-ca` or `verify-full`: the module then reads the CA (`digitalocean_database_ca`), returns it as `ca_certificate` and writes it to `.terraform/postgres-ca-<name>.pem` in the root on every plan of an existing cluster, or during the apply that creates it (`sh` needed). Give the root's `postgresql` provider the same `sslmode` and `sslrootcert = <sql_sslrootcert output>`. A saved plan applies where the file was written. Not yet proven on a live cluster.
+- `sql_sslmode` (default `require`: encrypted, certificate not checked) takes `verify-ca` or `verify-full`: the module then writes the CA to `.terraform/postgres-ca-<name>.pem` in the root on every plan of an existing cluster, or during the apply that creates it (`sh` needed). Give the root's `postgresql` provider the same `sslmode` and `sslrootcert = <sql_sslrootcert output>`. A saved plan applies where the file was written. Not yet proven on a live cluster.
 - `host` and `uri` use the private values when private networking is attached.
 - The `digitalocean` provider is configured by the root.
 
@@ -67,5 +67,7 @@ A new cluster needs none of this. On a cluster whose databases and users were cr
 - **A role with a different name** is created new, with nothing to import. The old user stays on the cluster, unmanaged: move consumers and the objects it owns, then delete it yourself.
 - Grants and the other SQL steps have nothing to import; the apply creates them.
 - Not proven on a live cluster: that the admin user may alter users and databases created through the DigitalOcean API. If the apply is refused for permissions, stop there: nothing has been deleted, but some role passwords may already have changed.
+
+`ca_certificate` is the cluster's CA (`digitalocean_database_ca`) in every mode, for the workloads that verify the server.
 
 Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`, `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `sql_sslrootcert`, `role_passwords`.

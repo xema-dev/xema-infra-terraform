@@ -30,9 +30,8 @@ output "uri" {
 }
 
 output "ca_certificate" {
-  description = "Always \"\": the provider resource exposes no CA. Fetch it from the database certificate API and pass its path as `sql_tls.ca_file` for a verify mode."
-  value       = ""
-  sensitive   = true
+  description = "Always null: the provider has no resource attribute or data source for the CA. UpCloud serves the account's database CA from its API, GET https://api.upcloud.com/1.3/database/certificate (field `certificate`); take it from there for verify-full."
+  value       = null
 }
 
 output "administrator_login" {

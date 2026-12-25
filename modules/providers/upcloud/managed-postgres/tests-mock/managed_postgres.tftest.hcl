@@ -39,6 +39,11 @@ run "sql_steps_use_the_private_route_and_defaultdb" {
     condition     = output.sql_host == "private-db.example" && output.sql_port == 11550 && local.sql_database == "defaultdb"
     error_message = "the SQL steps must receive the provider's port and the database defaultdb."
   }
+
+  assert {
+    condition     = output.ca_certificate == null
+    error_message = "the provider exposes no CA: null, never an empty string that reads as a bundle."
+  }
 }
 
 run "allowed_public_addresses_use_the_public_route" {
@@ -142,5 +147,65 @@ run "an_extension_template_alone_reaches_tenancy" {
   assert {
     condition     = length(module.tenancy) == 1
     error_message = "extension_template must not be dropped when no role or database is listed."
+  }
+}
+
+# modules/postgres-tenancy refuses these (its own tests). The refusal is only
+# reachable if the lone input creates the module, which a run of this module can
+# assert with the child overridden: expect_failures cannot name its resources.
+run "a_lone_scoped_pool_admin_reaches_the_tenancy_refusal" {
+  command = plan
+
+  variables {
+    ownership_marker           = "xema-deploy:managed deployment=acme"
+    scoped_pool_admin          = { database = "acme_app_biomes" }
+    scoped_pool_admin_password = "minted-by-the-secrets-phase"
+  }
+
+  override_module {
+    target = module.tenancy
+    outputs = {
+      databases              = []
+      role_settings          = {}
+      role_passwords         = {}
+      role_ownership_markers = {}
+      connect_grants         = {}
+      extension_template     = null
+      pool_admin_role        = null
+    }
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "scoped_pool_admin must not be dropped when nothing else is listed."
+  }
+}
+
+# modules/postgres-tenancy refuses these (its own tests). The refusal is only
+# reachable if the lone input creates the module, which a run of this module can
+# assert with the child overridden: expect_failures cannot name its resources.
+run "a_lone_extension_template_reaches_the_tenancy_refusal" {
+  command = plan
+
+  variables {
+    extension_template = { name = "acme_app_extension_template" }
+  }
+
+  override_module {
+    target = module.tenancy
+    outputs = {
+      databases              = []
+      role_settings          = {}
+      role_passwords         = {}
+      role_ownership_markers = {}
+      connect_grants         = {}
+      extension_template     = null
+      pool_admin_role        = null
+    }
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "extension_template must not be dropped when nothing else is listed."
   }
 }

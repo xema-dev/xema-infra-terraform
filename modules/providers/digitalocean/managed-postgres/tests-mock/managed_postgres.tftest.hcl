@@ -78,12 +78,13 @@ run "two_halves_are_refused" {
   expect_failures = [var.trusted_sources]
 }
 
-run "require_reads_no_ca" {
-  command = plan
+# An apply: the CA is read once the cluster exists.
+run "require_outputs_the_ca_and_writes_no_file" {
+  command = apply
 
   assert {
-    condition     = length(data.digitalocean_database_ca.this) == 0 && length(data.external.sql_ca_file) == 0 && output.sql_sslrootcert == null
-    error_message = "by default nothing is read or written."
+    condition     = output.ca_certificate == "test-ca" && length(data.external.sql_ca_file) == 0 && output.sql_sslrootcert == null
+    error_message = "the cluster's CA is for the workloads; by default the module writes no file."
   }
 }
 

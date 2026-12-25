@@ -17,4 +17,6 @@ The machine that applies needs `psql` and a route to the database: put its addre
 
 `sql_tls = { sslmode, ca_file }` sets how the SQL steps check the server: `require` (default: encrypted, certificate not checked), `verify-ca` or `verify-full`, the last two with the path of the database CA certificate (from UpCloud's database certificate API); a path with `require` is refused. A root's `postgresql` provider takes the same `sslmode` and `sslrootcert`. A verify mode against this service is not yet proven on a live one.
 
-Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate` (`""`), `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`, `databases`, `pool_admin_role`, `storage_gib`, `termination_protection`.
+`ca_certificate` is null: the provider exposes no CA. The account's database CA comes from UpCloud's API, `GET https://api.upcloud.com/1.3/database/certificate` (field `certificate`).
+
+Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate` (null), `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`, `databases`, `pool_admin_role`, `storage_gib`, `termination_protection`.

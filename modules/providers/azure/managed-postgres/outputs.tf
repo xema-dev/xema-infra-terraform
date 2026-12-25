@@ -20,16 +20,10 @@ output "uri" {
 }
 
 output "ca_certificate" {
-  description = <<-EOT
-    Always "" — and deliberately so. Azure Database for PostgreSQL Flexible
-    Server serves a certificate chain anchored on PUBLIC root CAs (DigiCert
-    Global Root G2 / Microsoft RSA Root CA 2017), which every operating-system
-    trust store already carries, so `sslmode=verify-full` works against the
-    system bundle and there is no per-server CA to export. Kept for the
-    managed-postgres contract.
-  EOT
-  value       = ""
-  sensitive   = true
+  description = "PEM bundle that verifies the server with sslmode=verify-full: the public roots Azure documents for Flexible Server, committed in public-roots.pem with their source. Certificate blocks only."
+  value = join("", [
+    for block in regexall("-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\\n]+-----END CERTIFICATE-----", replace(file("${path.module}/public-roots.pem"), "\r", "")) : "${block}\n"
+  ])
 }
 
 output "administrator_login" {

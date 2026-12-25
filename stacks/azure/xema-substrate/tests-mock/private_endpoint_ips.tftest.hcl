@@ -108,7 +108,7 @@ override_module {
     private_dns_zone_id    = null
     connect_grants         = {}
     extension_template     = null
-    ca_certificate         = ""
+    ca_certificate         = "test-ca"
     administrator_login    = "pgadmin"
     administrator_password = "x"
   }
@@ -125,6 +125,11 @@ run "private_endpoint_addresses_are_bound" {
       id                 = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net-rg/providers/Microsoft.Network/privateEndpoints/pe"
       private_ip_address = "10.20.30.4"
     }
+  }
+
+  assert {
+    condition     = output.postgres_ca_certificate == "test-ca"
+    error_message = "the server's CA bundle must be passed on."
   }
 
   assert {

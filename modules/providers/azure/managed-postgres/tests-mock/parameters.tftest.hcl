@@ -107,3 +107,17 @@ run "general_purpose_d2ds_v5_with_its_max_connections" {
     error_message = "max_connections 859 is the default for 8 GiB"
   }
 }
+
+# The expression is the one a consumer holds the bundle to: certificate blocks
+# only, LF, nothing between them.
+run "the_ca_bundle_is_the_two_documented_roots" {
+  command = plan
+
+  assert {
+    condition = (
+      can(regex("^(-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n){2}$", output.ca_certificate)) &&
+      length(regexall("-----BEGIN CERTIFICATE-----", output.ca_certificate)) == 2
+    )
+    error_message = "the module must output the two public roots as a bare PEM bundle."
+  }
+}

@@ -224,7 +224,7 @@ test('CLI: writes the fragment as YAML and the externals at 0600, and exits 1 on
     const run = spawnSync(process.execPath, [SCRIPT, '--from', path.join(HERE, 'fixtures', 'azure.output.json'), '--secret-inputs', fragmentPath, '--externals', externalsPath], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     const yamlText = fs.readFileSync(fragmentPath, 'utf8');
-    assert.match(yamlText, /^postgres:\n  directHost: "acme-prod-pg\.postgres\.database\.azure\.com"\n  directPort: "5432"\n  privateEndpointAddress: "10.20.30.4"\n  role: "acme_prod_app"\n/m);
+    assert.match(yamlText, /^postgres:\n  directHost: "acme-prod-pg\.postgres\.database\.azure\.com"\n  directPort: "5432"\n  caCertificate: ".*"\n  privateEndpointAddress: "10.20.30.4"\n  role: "acme_prod_app"\n/m);
     assert.match(yamlText, /^keycloak:\n  issuer: "https:\/\/id\.acme\.example\/realms\/acme-prod"\n/m);
     assert.ok(!yamlText.includes('FIXTURE'), 'no fixture credential in the fragment');
     assert.equal(fs.statSync(externalsPath).mode & 0o777, 0o600);
@@ -285,7 +285,7 @@ test('merge: every existing byte survives; missing derived keys are added in the
   assert.match(text, /^  directParams: sslmode=require\n  directPort: "5432"\n/m, 'directPort was not appended at the end of postgres:');
   assert.match(text, /^\nredis:\n  host: "acme-prod-redis\.redis\.cache\.windows\.net"\n  port: "6380"\n/m, 'the redis section was not appended after postgres:');
   assert.match(text, /^objectStore:\n  azureAccount: "acmeprodblob"\n  azureBlobEndpoint: "https:\/\/acmeprodblob\.blob\.core\.windows\.net\/"\n  blobContainerPrefix: "acme-prod"\n$/m, 'the objectStore section was not appended at the end of the file');
-  assert.deepEqual(report.added.sort(), ['objectStore.azureAccount', 'objectStore.azureBlobEndpoint', 'objectStore.blobContainerPrefix', 'postgres.directPort', 'postgres.privateEndpointAddress', 'redis.host', 'redis.port']);
+  assert.deepEqual(report.added.sort(), ['objectStore.azureAccount', 'objectStore.azureBlobEndpoint', 'objectStore.blobContainerPrefix', 'postgres.caCertificate', 'postgres.directPort', 'postgres.privateEndpointAddress', 'redis.host', 'redis.port']);
   // Kept: the owner's directHost differs from the stack's — the explicit key wins, loudly.
   assert.equal(report.kept.length, 1);
   assert.match(report.kept[0], /^postgres\.directHost: the file declares "pg\.acme\.internal", the stack says "acme-prod-pg\.postgres\.database\.azure\.com" — the explicit key wins/);
@@ -349,7 +349,7 @@ test('CLI: aimed at a committed secret-inputs.yaml, --secret-inputs MERGES (55 l
     const after = fs.readFileSync(committed, 'utf8');
     assert.ok(after.split('\n').length > before, `the file shrank: ${before} → ${after.split('\n').length}`);
     assert.ok(after.startsWith('# secret-inputs for acme-prod'), 'the owner\'s header was replaced');
-    assert.match(run.stderr, /merged into .*secret-inputs\.yaml: 7 key\(s\) added, 2 already equal, 0 replaced, 1 kept as declared/);
+    assert.match(run.stderr, /merged into .*secret-inputs\.yaml: 8 key\(s\) added, 2 already equal, 0 replaced, 1 kept as declared/);
     assert.match(run.stderr, /KEPT — the file declares a different value/);
 
     // A prior fragment of the script's own is regenerated whole, as before.
@@ -843,4 +843,15 @@ test('an externals symlink is judged by its target: into a work tree refused, ou
     assert.equal(JSON.parse(fs.readFileSync(target, 'utf8'))['redis-password'], 'FIXTURE-REDIS-KEY');
     assert.equal(fs.statSync(target).mode & 0o777, 0o600);
   });
+});
+
+// `terraform output -json` leaves a null root output out altogether.
+test('the database CA is bound where the stack outputs one, and its absence is an omission', () => {
+  const doc = fixture('digitalocean');
+  const bound = bind(doc, { custody: undefined });
+  assert.equal(bound.fragment.postgres.caCertificate, doc.postgres_ca_certificate.value);
+  delete doc.postgres_ca_certificate;
+  const without = bind(doc, { custody: undefined });
+  assert.equal(without.fragment.postgres.caCertificate, undefined);
+  assert.ok(without.report.omitted.some((line) => line.startsWith('postgres.caCertificate ← postgres_ca_certificate is absent')));
 });

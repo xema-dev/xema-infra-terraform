@@ -16,6 +16,7 @@
   "postgres_databases": { "sensitive": false, "type": ["set", "string"], "value": ["acme_platform"] },
   "postgres_host": { "sensitive": false, "type": "string", "value": "private-acme-pg-do-user-1-0.b.db.ondigitalocean.com" },
   "postgres_port": { "sensitive": false, "type": "number", "value": 25060 },
+  "postgres_ca_certificate": { "sensitive": false, "type": "string", "value": "-----BEGIN CERTIFICATE-----\nZml4dHVyZQ==\n-----END CERTIFICATE-----\n" },
   "postgres_uri": { "sensitive": true, "type": "string", "value": "postgresql://doadmin:FIXTURE-ADMIN-PASSWORD@private-acme-pg-do-user-1-0.b.db.ondigitalocean.com:25060/defaultdb?sslmode=require" },
   "realm_client_secrets": { "sensitive": true, "type": ["map", "string"], "value": { "identity-api": "FIXTURE-IDENTITY-CLIENT-SECRET", "web": "" } },
   "realm_id": { "sensitive": false, "type": "string", "value": "acme-prod" },

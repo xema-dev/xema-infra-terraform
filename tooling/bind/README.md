@@ -43,6 +43,7 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | Stack output | Goes to | Key |
 | --- | --- | --- |
 | `substrate.postgres_host`, `postgres_port` | secret-inputs | `postgres.directHost`, `postgres.directPort` |
+| `postgres_ca_certificate` | secret-inputs | `postgres.caCertificate` (PEM, public). A managed-instance render takes the same value in its substrate document: `postgresCa` = `terraform output -raw postgres_ca_certificate`. Null on UpCloud: the value comes from its API. |
 | `substrate.postgres_private_ip` | secret-inputs | `postgres.privateEndpointAddress`, the address Azure allocated to the Postgres private endpoint. The output owns this key: a different value already in the file is replaced and the report names both. Omitted when null (no private endpoint) |
 | `substrate.postgres_app_role` | secret-inputs | `postgres.role` |
 | `substrate.keycloak_url` and `realm_name` | secret-inputs | `keycloak.issuer` (`<url>/realms/<realm>`) |

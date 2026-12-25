@@ -204,6 +204,7 @@ export const DISPOSITIONS = Object.freeze({
   // ── the binding contract map ─────────────────────────────────────────────
   'substrate.postgres_host': f('postgres.directHost'),
   'substrate.postgres_port': f('postgres.directPort'),
+  postgres_ca_certificate: f('postgres.caCertificate', WhenNull.Omit, 'the stack creates no Postgres server, or its provider exposes no CA (UpCloud: GET /1.3/database/certificate)'),
   'substrate.postgres_private_ip': fw('postgres.privateEndpointAddress', WhenNull.Omit, 'no Postgres private endpoint on this deployment (postgres_network_access is not private_endpoint, or this cloud has none)'),
   'substrate.postgres_app_role': f('postgres.role', WhenNull.Omit, 'DigitalOcean and UpCloud model no app role (postgres_roles is a flat input); declare postgres.role yourself'),
   'substrate.keycloak_url': f('keycloak.issuer', WhenNull.Refuse, 'joined with substrate.realm_name as <keycloak_url>/realms/<realm_name>'),
@@ -737,7 +738,12 @@ export function bind(doc, { identityClient: identityClientFlag = null, consumed 
       case Disposition.Fragment: {
         if (!entry) {
           if (name.startsWith('substrate.')) throw new BindError(`the binding contract lacks '${name}' — this document was not produced by a stack of this module set (docs/CONTRACTS.md § Binding contract)`);
-          throw new BindError(`required stack output '${name}' is absent from the document — add it to the consumer root's outputs`);
+          // terraform leaves a null root output out of the document, so an
+          // absent optional fact is the null case.
+          if (row.whenNull !== WhenNull.Omit) throw new BindError(`required stack output '${name}' is absent from the document — add it to the consumer root's outputs`);
+          report.omitted.push(`${row.target} ← ${name} is absent from the document (${row.note})`);
+          unsourced.add(row.target);
+          break;
         }
         if (entry.sensitive) throw new BindError(`output '${name}' is marked sensitive but the table routes it to the committed secret-inputs fragment — refusing; fix the table or the output`);
         if (isNil(entry.value)) {
