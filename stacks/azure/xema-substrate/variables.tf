@@ -671,12 +671,26 @@ variable "postgres_zone" {
 }
 
 variable "postgres_public_firewall_rules" {
-  description = "Firewall rules for a PUBLIC server, keyed by a stable id: { start_ip_address, end_ip_address }. Ignored when private."
+  description = "Firewall rules for a PUBLIC server, keyed by a stable id: { start_ip_address, end_ip_address }. Ignored when private. A rule may cover no more than a /8 (16777216 addresses), and 0.0.0.0-0.0.0.0, which Azure reads as \"every Azure service of every customer\", is refused."
   type = map(object({
     start_ip_address = string
     end_ip_address   = string
   }))
   default = {}
+
+  validation {
+    condition = alltrue([for r in values(var.postgres_public_firewall_rules) : try(
+      can(cidrnetmask("${r.start_ip_address}/32")) && can(cidrnetmask("${r.end_ip_address}/32")) &&
+      sum([for i, octet in split(".", r.end_ip_address) : tonumber(octet) * pow(256, 3 - i)]) -
+      sum([for i, octet in split(".", r.start_ip_address) : tonumber(octet) * pow(256, 3 - i)]) < pow(2, 24),
+    false)])
+    error_message = "postgres_public_firewall_rules entries must be IPv4 ranges no wider than /8: a few wider ones together open the database to the whole internet."
+  }
+
+  validation {
+    condition     = alltrue([for r in values(var.postgres_public_firewall_rules) : !(r.start_ip_address == "0.0.0.0" && r.end_ip_address == "0.0.0.0")])
+    error_message = "postgres_public_firewall_rules must not contain 0.0.0.0-0.0.0.0: Azure reads it as \"allow Azure services\", which admits every Azure customer."
+  }
 }
 
 variable "postgres_administrator_password" {

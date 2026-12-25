@@ -204,7 +204,7 @@ export const DISPOSITIONS = Object.freeze({
   // ── the binding contract map ─────────────────────────────────────────────
   'substrate.postgres_host': f('postgres.directHost'),
   'substrate.postgres_port': f('postgres.directPort'),
-  postgres_ca_certificate: f('postgres.caCertificate', WhenNull.Omit, 'the stack creates no Postgres server, or its provider exposes no CA (UpCloud: GET /1.3/database/certificate)'),
+  postgres_ca_certificate: fw('postgres.caCertificate', WhenNull.Omit, 'the stack creates and consumes no Postgres server, or its provider exposes no CA (UpCloud: GET /1.3/database/certificate)'),
   'substrate.postgres_private_ip': fw('postgres.privateEndpointAddress', WhenNull.Omit, 'no Postgres private endpoint on this deployment (postgres_network_access is not private_endpoint, or this cloud has none)'),
   'substrate.postgres_app_role': f('postgres.role', WhenNull.Omit, 'DigitalOcean and UpCloud model no app role (postgres_roles is a flat input); declare postgres.role yourself'),
   'substrate.keycloak_url': f('keycloak.issuer', WhenNull.Refuse, 'joined with substrate.realm_name as <keycloak_url>/realms/<realm_name>'),
@@ -332,6 +332,11 @@ const FRAGMENT_HEADER = Object.freeze([
   '# an identifier, written under --deployment-custody openbao only.',
   '# Merge into deployments/<d>/secret-inputs.yaml; an explicit key there wins over a derived one.',
 ]);
+/**
+ * @deprecated Recognised only so that a file written by v0.50.0 or earlier
+ * loses its whole banner when it is merged. Delete it in the first breaking
+ * release after every committed fragment has been bound once by v0.51.0 or later.
+ */
 const RETIRED_HEADER_LINES = Object.freeze(['# Credential-free by construction: every value below came from a NON-sensitive stack output.']);
 
 /**
@@ -358,6 +363,9 @@ function withoutFragmentHeader(text) {
   return [...lines.slice(0, top).filter((line) => !header.has(line)), ...lines.slice(top)].join('\n');
 }
 
+/** Where the database CA is bound: the one key an owner supplies when the stack has none. */
+const CA_TARGET = DISPOSITIONS.postgres_ca_certificate.target;
+
 /** The secret-inputs keys (`section.key`) whose value the stack output owns. */
 // objectStore.accessKey is written under OpenBao custody only, as one pair with the secret key in the externals file.
 const OUTPUT_OWNED_TARGETS = () => new Set([...Object.values(DISPOSITIONS).filter((row) => row.outputOwned).map((row) => row.target), 'objectStore.accessKey']);
@@ -365,6 +373,35 @@ const OUTPUT_OWNED_TARGETS = () => new Set([...Object.values(DISPOSITIONS).filte
 // A line that belongs to the block under a `  key:` header: indented further
 // than the key, or a list item at the key's own indent.
 const NESTED_LINE = /^(?: {3,}\S|  -(?:\s|$))/;
+
+// `  key: |` (or `>`), with its optional indentation and chomping indicators.
+const BLOCK_SCALAR = /^  ([A-Za-z_][\w-]*):\s*([|>])(?:([1-9])[+-]?|[+-]([1-9])?)?(?:\s+#.*)?\s*$/;
+
+/**
+ * The block scalar `opened` (a BLOCK_SCALAR match) at line `at`: its text
+ * without trailing newlines, and its last line. A `#` line inside it is
+ * content; a `>` block is folded.
+ */
+function readBlockScalar(lines, at, [, , style, leading, trailing]) {
+  const indicated = leading ?? trailing;
+  let indent = indicated === undefined ? null : 2 + Number(indicated);
+  const body = [];
+  let end = at;
+  for (let i = at + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.trim() === '') {
+      body.push('');
+      continue;
+    }
+    const width = line.length - line.trimStart().length;
+    if (width <= 2 || (indent !== null && width < indent)) break;
+    indent ??= width;
+    body.push(line.slice(indent));
+    end = i;
+  }
+  const text = body.slice(0, end - at).join('\n');
+  return { value: style === '|' ? text : text.replace(/([^\n])\n(?=[^\n])/g, '$1 '), end };
+}
 
 /** The last line of the block that the `  key:` header at `at` opens, or `at` when none follows. */
 function blockEnd(lines, at) {
@@ -387,8 +424,8 @@ function indexSecretInputs(lines) {
     if (/^\s*(#.*)?$/.test(line)) continue;
     const header = line.match(/^([A-Za-z_][\w-]*):\s*(#.*)?$/);
     if (header) {
-      current = { header: i, keys: new Map(), end: i, name: header[1] };
       if (sections.has(header[1])) problems.push(`line ${i + 1}: section '${header[1]}' is declared twice`);
+      current = sections.get(header[1]) ?? { header: i, keys: new Map(), end: i, name: header[1] };
       sections.set(header[1], current);
       continue;
     }
@@ -403,13 +440,21 @@ function indexSecretInputs(lines) {
         continue;
       }
     }
+    const opened = line.match(BLOCK_SCALAR);
+    if (opened && current) {
+      const { value, end } = readBlockScalar(lines, i, opened);
+      current.keys.set(opened[1], { index: i, raw: null, block: { value, end } });
+      current.end = end;
+      i = end;
+      continue;
+    }
     const scalar = line.match(/^  ([A-Za-z_][\w-]*):\s*(\S.*?)\s*$/);
     if (scalar && current && !/^[|>]/.test(scalar[2])) {
       current.keys.set(scalar[1], { index: i, raw: scalar[2] });
       current.end = i;
       continue;
     }
-    // Anything else — a top-level scalar, a block scalar, an indentation this
+    // Anything else — a top-level scalar, an indentation this
     // does not know — belongs to the current section and makes it unreadable
     // here. It is a problem only if the fragment needs to write into it.
     if (current) {
@@ -441,13 +486,13 @@ const unquote = (raw) => {
 
 /**
  * A committed `secret-inputs.yaml` is a two-level mapping — `<section>:` at
- * column 0, `  <key>: <scalar>` two spaces in — with comments and blank lines
- * anywhere; a key may also open a nested map or list, kept as it is. That shape is edited LINE BY LINE so every byte the owner wrote
+ * column 0, `  <key>: <scalar>` two spaces in (a block scalar included) — with
+ * comments and blank lines anywhere; a key may also open a nested map or list, kept as it is. That shape is edited LINE BY LINE so every byte the owner wrote
  * survives: a derived key the file lacks is appended at the end of its
  * section (or the section is appended at the end of the file); a key the file
  * carries is left as it is, and reported as `same` or `kept` (differs from
  * the stack — the owner's value wins). A line inside a TARGET section that is
- * not one of those shapes (a block scalar, another indentation) is refused by
+ * not one of those shapes (another indentation, say) is refused by
  * line number: this merge cannot prove where such a section ends, so it will
  * not write into it. Sections the fragment does not touch are
  * never read closely and never changed.
@@ -504,12 +549,16 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
       if (present.nested) {
         throw new BindError(`cannot merge: the existing secret-inputs file declares ${sectionName}.${key} as a nested block (line ${present.index + 1}), and the stack output is a scalar. It is left untouched.`);
       }
-      const declared = unquote(present.raw);
-      if (declared === String(value)) report.same.push(`${sectionName}.${key}`);
+      // A block scalar's trailing newlines are how it was written, not the value.
+      const declared = present.block ? present.block.value : unquote(present.raw);
+      const stated = present.block ? String(value).replace(/\n+$/, '') : String(value);
+      if (declared === stated) report.same.push(`${sectionName}.${key}`);
       else if (outputOwnsAll || owned.has(`${sectionName}.${key}`)) {
         // The output owns this key: the new value replaces the old one, and the
         // report says both. A trailing comment is dropped with the old value.
         lines[present.index] = `  ${key}: ${JSON.stringify(String(value))}`;
+        // A block scalar's other lines go with it (dropped below, so no index moves).
+        lines.fill(null, present.index + 1, (present.block?.end ?? present.index) + 1);
         report.replaced.push(`${sectionName}.${key}: the file declared ${JSON.stringify(declared)}, the stack output says ${JSON.stringify(String(value))} — replaced`);
       } else report.kept.push(`${sectionName}.${key}: the file declares ${JSON.stringify(declared)}, the stack says ${JSON.stringify(String(value))} — the explicit key wins; delete it to take the stack's value`);
     }
@@ -528,7 +577,18 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
     if (lines.length > 0 && lines[lines.length - 1].trim() !== '') lines.push('');
     lines.push(...appended);
   }
-  return { text: `${lines.join('\n')}\n`, report };
+  return { text: `${lines.filter((line) => line !== null).join('\n')}\n`, report };
+}
+
+/**
+ * What `existing` holds that writing `fragment` over it whole would lose: each
+ * `section.key`, and by number each line that is no key. Never a value.
+ */
+function lostByRewrite(existing, fragment) {
+  const { sections, problems } = indexSecretInputs(existing.split('\n'));
+  const keys = [...sections].flatMap(([name, section]) => [...section.keys.keys()].filter((key) => fragment[name]?.[key] === undefined).map((key) => `${name}.${key}`));
+  const unread = [...sections.values()].flatMap((section) => section.opaque ?? []).map((line) => `line ${line}`);
+  return [...keys, ...unread, ...problems.map((problem) => problem.split(':')[0])];
 }
 
 /** Refuse a path inside a git work tree. `git` answering anything but a clean `false` refuses. */
@@ -612,8 +672,8 @@ function bindOpenBaoCustody({ entries, consumedSet, secretInputs, fragment, exte
     const [section, key] = target.split('.');
     const present = sections.get(section)?.keys.get(key);
     if (present?.nested) throw new BindError(`secret-inputs.yaml declares ${target} as a nested block, not a role name`);
-    const raw = present?.raw;
-    return raw === undefined ? fragment[section]?.[key] : unquote(raw);
+    if (!present) return fragment[section]?.[key];
+    return present.block ? present.block.value : unquote(present.raw);
   };
   const bound = new Set();
   const password = (name, role) => {
@@ -859,12 +919,13 @@ function printReport(report) {
     for (const l of lines) process.stderr.write(`  ${l}\n`);
   };
   section('written', report.written);
+  section('dropped — the file carried the generated banner and was written whole without these (add again what you need)', report.dropped ?? []);
   if (report.merged) {
     section('merged: added to the existing file', report.merged.added);
     section('merged: already declared with the same value', report.merged.same);
     section('merged: REPLACED — the stack output owns this key', report.merged.replaced);
     section('merged: KEPT — the file declares a different value than the stack (the explicit key wins)', report.merged.kept);
-    section('merged: KEPT — the stack gives no value for a key the file declares (delete it if an earlier bind wrote it and it is stale)', report.merged.unsourced);
+    section('merged: KEPT — the stack gives no value for a key the file declares (left as declared: yours to maintain)', report.merged.unsourced);
   }
   section('omitted (null — supply yourself)', report.omitted);
   section('operator step (read with `terraform output -raw`, never written by this script)', report.operator);
@@ -914,16 +975,21 @@ export function main(argv = process.argv.slice(2)) {
   if (args.secretInputs) {
     const keyCount = Object.values(fragment).reduce((n, s) => n + Object.keys(s).length, 0);
     const ownFragment = existing?.startsWith(FRAGMENT_BANNER) ?? false;
-    if (existing === null || existing.trim() === '' || (ownFragment && args.custody === null)) {
+    const absent = existing === null || existing.trim() === '';
+    const lost = absent ? [] : lostByRewrite(existing, fragment);
+    // A CA this stack has no value for was supplied by the owner: never dropped.
+    const ownersCa = lost.includes(CA_TARGET) && unsourced.includes(CA_TARGET);
+    if (absent || (ownFragment && args.custody === null && !ownersCa)) {
       // Absent, empty, or a prior fragment of this script's own: written whole.
       // Under custody without the header: what it holds must survive a later run without the option.
       fs.writeFileSync(args.secretInputs, toYamlFragment(fragment, { header: args.custody === null }), 'utf8');
       process.stderr.write(`wrote ${args.secretInputs} (${keyCount} key(s), no password or secret key)\n`);
+      report.dropped = lost;
     } else {
       // A file somebody else wrote — the committed secret-inputs.yaml: MERGED,
       // every existing byte preserved; an explicit key wins over a derived one.
-      // A prior fragment of this script's own reaches here under custody only:
-      // the keys the owner added survive, the outputs own the derived ones, and
+      // A prior fragment of this script's own reaches here under custody, or
+      // when it holds a CA the owner added: the keys the owner added survive, the outputs own the derived ones, and
       // the header goes, so that no later run rewrites the file whole.
       const merged = mergeIntoSecretInputs(ownFragment ? withoutFragmentHeader(existing) : existing, fragment, { outputOwnsAll: ownFragment, unsourced });
       if (merged.text !== existing) fs.writeFileSync(args.secretInputs, merged.text, 'utf8');

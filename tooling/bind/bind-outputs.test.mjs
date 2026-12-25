@@ -331,9 +331,9 @@ test('merge: a nested map or list under a key is kept whole, and new keys are ap
   assert.throws(() => mergeIntoSecretInputs('postgres:\n  directHost:\n    a: b\n', fragment), /postgres\.directHost as a nested block/);
 });
 
-test('merge: a target section this merge cannot read (a block scalar, another indentation) is REFUSED by line', () => {
+test('merge: a target section this merge cannot read (another indentation, say) is REFUSED by line', () => {
   const { fragment } = bind(fixture('azure'));
-  assert.throws(() => mergeIntoSecretInputs('postgres:\n  role: r\n  note: |\n    x\n', fragment), /cannot merge into section 'postgres'.*line\(s\) 3, 4 are not/);
+  assert.throws(() => mergeIntoSecretInputs('postgres:\n  role: r\n      deep: x\n', fragment), /cannot merge into section 'postgres'.*line\(s\) 3 are not/);
   assert.throws(() => mergeIntoSecretInputs('postgres:\n    role: r\n', fragment), /line\(s\) 2 are not/);
   assert.throws(() => mergeIntoSecretInputs('just a scalar\n', fragment), /not a section header/);
 });
@@ -363,11 +363,11 @@ test('CLI: aimed at a committed secret-inputs.yaml, --secret-inputs MERGES (55 l
 
     // An unreadable target is refused and left byte-identical.
     const opaque = path.join(outside, 'opaque.yaml');
-    fs.writeFileSync(opaque, 'postgres:\n  role: r\n  note: |\n    x\n');
+    fs.writeFileSync(opaque, 'postgres:\n  role: r\n      deep: x\n');
     const refused = spawnSync(process.execPath, [SCRIPT, '--from', path.join(HERE, 'fixtures', 'azure.output.json'), '--secret-inputs', opaque], { encoding: 'utf8' });
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /cannot merge into section 'postgres'/);
-    assert.equal(fs.readFileSync(opaque, 'utf8'), 'postgres:\n  role: r\n  note: |\n    x\n');
+    assert.equal(fs.readFileSync(opaque, 'utf8'), 'postgres:\n  role: r\n      deep: x\n');
   } finally {
     fs.rmSync(outside, { recursive: true, force: true });
   }
@@ -842,6 +842,76 @@ test('an externals symlink is judged by its target: into a work tree refused, ou
     assert.ok(fs.lstatSync(externals).isSymbolicLink());
     assert.equal(JSON.parse(fs.readFileSync(target, 'utf8'))['redis-password'], 'FIXTURE-REDIS-KEY');
     assert.equal(fs.statSync(target).mode & 0o777, 0o600);
+  });
+});
+
+const pem = (body) => `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`;
+const blockOf = (header, value) => `  caCertificate: ${header}\n${value.trimEnd().split('\n').map((line) => `    ${line}\n`).join('')}`;
+
+test('merge: the CA is output-owned, one line or block scalar: a rotated one is replaced whole, an equal one is left as written', () => {
+  const doc = fixture('azure');
+  doc.postgres_ca_certificate.value = pem('TkVX');
+  const { fragment } = bind(doc);
+  const replaced = `  caCertificate: ${JSON.stringify(pem('TkVX'))}\n`;
+  const oneLine = mergeIntoSecretInputs(`postgres:\n  caCertificate: ${JSON.stringify(pem('T0xE'))}\n  role: r\n`, fragment);
+  assert.ok(oneLine.text.includes(replaced) && !oneLine.text.includes('T0xE'), oneLine.text);
+  for (const header of ['|', '|-', '|+', '|2', '| # pasted']) {
+    const rotated = mergeIntoSecretInputs(`postgres:\n${blockOf(header, pem('T0xE'))}\n  role: r\nllm:\n  model: m\n`, fragment);
+    assert.ok(rotated.text.includes(replaced), `${header}: ${rotated.text}`);
+    assert.doesNotMatch(rotated.text, /T0xE|BEGIN CERTIFICATE-----$/m);
+    assert.match(rotated.text, /^  role: r\n/m);
+    assert.match(rotated.text, /^llm:\n  model: m\n$/m);
+    assert.ok(rotated.report.replaced.some((line) => line.startsWith('postgres.caCertificate')));
+    assert.equal(mergeIntoSecretInputs(rotated.text, fragment).text, rotated.text);
+
+    // The block ends its section: keys are appended after it, not inside it.
+    const same = `postgres:\n  role: r\n${blockOf(header, pem('TkVX'))}`;
+    const equal = mergeIntoSecretInputs(same, fragment);
+    assert.ok(equal.text.startsWith(`${same}  directHost: `), `${header}: ${equal.text}`);
+    assert.ok(equal.report.same.includes('postgres.caCertificate'));
+  }
+});
+
+test('merge: a block scalar under a key the owner wins is kept as written', () => {
+  const { fragment } = bind(fixture('azure'));
+  const written = 'postgres:\n  directHost: >-\n    pg.acme\n    .internal\n  note: |\n    # content, not a comment\n';
+  const { text, report } = mergeIntoSecretInputs(written, fragment);
+  assert.ok(text.startsWith(written), text);
+  assert.match(report.kept[0], /^postgres\.directHost: the file declares "pg\.acme \.internal"/);
+});
+
+test('CLI: where the stack gives no CA, the one the owner wrote stays, in a merged file and under the banner', () => {
+  const doc = fixture('upcloud');
+  delete doc.postgres_ca_certificate;
+  inScratch(({ inputs, bindTo, plain }) => {
+    for (const banner of [false, true]) {
+      fs.rmSync(inputs, { force: true });
+      if (banner) assert.equal(bindTo(doc, ...plain).status, 0);
+      else fs.writeFileSync(inputs, '# mine\npostgres:\n  role: r\n');
+      fs.writeFileSync(inputs, fs.readFileSync(inputs, 'utf8').replace(/^postgres:\n/m, `postgres:\n${blockOf('|', pem('T1dO'))}`));
+      for (let pass = 0; pass < 2; pass += 1) {
+        const run = bindTo(doc, ...plain);
+        assert.equal(run.status, 0, run.stderr);
+        assert.ok(fs.readFileSync(inputs, 'utf8').includes(blockOf('|', pem('T1dO'))));
+        assert.match(run.stderr, /gives no value for a key the file declares \(left as declared[^\n]*\n  postgres\.caCertificate$/m);
+        assert.ok(!run.stderr.includes('T1dO'));
+      }
+    }
+  });
+});
+
+test('CLI: a rewrite of its own fragment names every key and line it drops, never a value', () => {
+  inScratch(({ inputs, bindTo, plain }) => {
+    const doc = fixture('azure');
+    assert.equal(bindTo(doc, ...plain).status, 0);
+    assert.doesNotMatch(bindTo(doc, ...plain).stderr, /dropped/);
+    fs.appendFileSync(inputs, 'temporal:\n  postgresRole: SECRETVALUE1\nextra:\n  nested:\n    a: SECRETVALUE2\n  "quoted": SECRETVALUE3\n');
+    const written = fs.readFileSync(inputs, 'utf8').split('\n');
+    const unread = written.findIndex((line) => line.includes('"quoted"')) + 1;
+    const run = bindTo(doc, ...plain);
+    assert.equal(run.status, 0, run.stderr);
+    assert.ok(run.stderr.includes(`written whole without these (add again what you need)\n  temporal.postgresRole\n  extra.nested\n  line ${unread}\n`), run.stderr);
+    assert.doesNotMatch(run.stderr, /SECRETVALUE/);
   });
 });
 

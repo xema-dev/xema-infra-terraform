@@ -201,11 +201,6 @@ output "extension_databases" {
   value       = { for k, r in azurerm_postgresql_flexible_server_database.extension : k => r.name }
 }
 
-# The BINDING CONTRACT: the one map a consumer reads to bind itself to this
-# substrate. Same key shape on every cloud (docs/CONTRACTS.md § Binding
-# contract); a key is null when its area is disabled, consumed elsewhere, or
-# not modelled by this cloud. Only non-secret facts live here — the credentials
-# are the sensitive outputs above, read separately on purpose.
 output "deployer_kubeconfig" {
   description = "Kubeconfig for the deployer ServiceAccount — the value a deployment's kubeconfigRef names. A credential and an OPERATOR step: `tofu output -raw deployer_kubeconfig` into the secret store whatever runs helm reads. Null when enable_deployer_identity = false."
   value       = one(module.deployer_identity[*].deployer_kubeconfig)
@@ -213,10 +208,16 @@ output "deployer_kubeconfig" {
 }
 
 output "postgres_ca_certificate" {
-  description = "PEM bundle that verifies the Postgres server with sslmode=verify-full. Null when this stack creates no server."
-  value       = one(module.postgres[*].ca_certificate)
+  description = "PEM bundle that verifies the Postgres server with sslmode=verify-full, whether this stack creates the Flexible Server or consumes one (the same public roots). Null when it does neither."
+  value = (var.enable_managed_postgres ? one(module.postgres[*].ca_certificate)
+  : var.existing_postgres_server_id != "" || var.existing_postgres_host != "" ? module.postgres_public_roots.ca_certificate : null)
 }
 
+# The BINDING CONTRACT: the one map a consumer reads to bind itself to this
+# substrate. Same key shape on every cloud (docs/CONTRACTS.md § Binding
+# contract); a key is null when its area is disabled, consumed elsewhere, or
+# not modelled by this cloud. Only non-secret facts live here — the credentials
+# are the sensitive outputs above, read separately on purpose.
 output "substrate" {
   description = "Non-secret facts a consumer binds to, in one map with the cross-cloud key shape documented in docs/CONTRACTS.md. Every value is null when its area is disabled or consumed elsewhere."
   value = {

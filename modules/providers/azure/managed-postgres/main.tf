@@ -158,10 +158,18 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "this" {
 # (`CONNECT`, or `CONNECT, TEMPORARY, CREATE` for its owner); PUBLIC loses it.
 # ---------------------------------------------------------------------------
 
+module "public_roots" {
+  source = "../postgres-public-roots"
+}
+
 module "tenancy" {
   source = "../../../postgres-tenancy"
+  # A password given alone creates the module too, so its check says it is
+  # ignored. Asked second: under OpenBao custody a password is unknown at plan,
+  # and it must not make the count of a tenancy that exists anyway unknown.
   count = (length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null
-  || var.pooler_auth != null || var.pooler_auth_grants != null) ? 1 : 0
+    || var.pooler_auth != null || var.pooler_auth_grants != null) ? 1 : (
+  nonsensitive(var.scoped_pool_admin_password != null || var.pooler_auth_password != null) ? 1 : 0)
 
   connecting_role     = var.administrator_login
   connecting_password = local.administrator_password

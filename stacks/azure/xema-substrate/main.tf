@@ -193,6 +193,11 @@ module "postgres" {
   extension_template = var.postgres_extension_template
 }
 
+# The roots that verify a Flexible Server, created here or consumed.
+module "postgres_public_roots" {
+  source = "../../../modules/providers/azure/postgres-public-roots"
+}
+
 # CONSUME MODE: the server already exists — another environment's, another
 # team's, a server shared between this deployment's dev and prod — so it has no
 # control plane this stack owns, and the tenancy is done INSIDE it, over SQL,

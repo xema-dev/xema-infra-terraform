@@ -343,7 +343,7 @@ Provisions a managed Postgres instance/cluster plus logical databases and roles.
 | `host` | `string` | Private host (preferred) or public host. |
 | `port` | `number` | Port (5432 typical). |
 | `uri` | `string` (sensitive) | Admin connection URI. |
-| `ca_certificate` | `string` | PEM bundle that verifies the server with `verify-full` (public, certificate blocks only); null when the provider exposes none. Each substrate stack passes it on as the output `postgres_ca_certificate`. |
+| `ca_certificate` | `string` | PEM bundle that verifies the server with `verify-full` (public, certificate blocks only); null when the provider exposes none. Each substrate stack passes it on as the output `postgres_ca_certificate`; the Azure and DigitalOcean stacks also output it for a server they only consume. |
 
 The SQL steps connect with `require` (certificate not checked) unless asked to verify: DigitalOcean takes `sql_sslmode` and reads the CA itself; UpCloud takes `sql_tls = { sslmode, ca_file }` with a CA you supply; Azure's SQL steps and provider always use `require`: neither the Azure module nor its stack has a verify input yet. Do not set `PGSSLROOTCERT=system` for an apply: libpq 16+ refuses it unless `sslmode` is `verify-full`, so the psql steps would fail.
 
@@ -357,6 +357,8 @@ The SQL steps connect with `require` (certificate not checked) unless asked to v
   access additionally needs the extra `delegated_subnet_id` (the cluster
   module's `delegated_subnet_id` output). Access mode is the closed set
   `network_access = private | public` — never inferred.
+- `public_firewall_rules` (a `public` server): each rule covers a /8 at most, and
+  `0.0.0.0`-`0.0.0.0` ("allow Azure services", every Azure customer) is refused.
 - `extensions` (optional `list(string)`, default `[]`) allow-lists PostgreSQL
   extensions through the `azure.extensions` server parameter, which Azure
   requires before `CREATE EXTENSION`. Entries are lowercase identifiers
@@ -366,7 +368,7 @@ The SQL steps connect with `require` (certificate not checked) unless asked to v
   the platform's extension claims).
 - `ca_certificate` is the two **public root CAs** Azure documents for Flexible
   Server (DigiCert Global Root G2 and Microsoft RSA Root CA 2017), committed
-  with their source and thumbprints in the module's `public-roots.pem`; there is
+  with their source and thumbprints in `providers/azure/postgres-public-roots/public-roots.pem`; there is
   no per-server CA.
 - Roles are created **inside** the server with the `cyrilgdn/postgresql`
   provider (Azure's API has no logical-role resource), so the **stack** must

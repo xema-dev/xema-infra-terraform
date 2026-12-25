@@ -68,3 +68,21 @@ run "ssh_ranges_shorter_than_8_are_refused" {
 
   expect_failures = [var.allowed_ssh_cidrs]
 }
+
+run "a_slash_8_is_the_widest_ssh_range_accepted" {
+  command = plan
+
+  variables {
+    allowed_ssh_cidrs = ["10.0.0.0/8"]
+  }
+}
+
+run "a_slash_7_ssh_range_is_refused" {
+  command = plan
+
+  variables {
+    allowed_ssh_cidrs = ["10.0.0.0/7"]
+  }
+
+  expect_failures = [var.allowed_ssh_cidrs]
+}
