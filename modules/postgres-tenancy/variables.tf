@@ -212,6 +212,10 @@ variable "sql_connection" {
     condition     = var.sql_connection == null ? true : length(trimspace(var.sql_connection.host)) > 0
     error_message = "sql_connection.host must name the server the postgresql provider connects to."
   }
+  validation {
+    condition     = var.sql_connection == null ? true : var.sql_connection.sslmode != "require" || var.sql_connection.sslrootcert == null
+    error_message = "sql_connection: `require` does not promise to check a certificate, so a wrong sslrootcert goes unnoticed. Set sslmode = \"verify-full\" (or \"verify-ca\") to check the server against it, or remove sslrootcert."
+  }
 }
 
 variable "connecting_password" {

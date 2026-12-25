@@ -78,12 +78,7 @@ data "external" "sql_ca_file" {
   }
 }
 
-module "tenancy" {
-  source = "../../../postgres-tenancy"
-  count  = var.tenancy != null && (length(var.roles) > 0 || length(var.databases) > 0) ? 1 : 0
-
-  connecting_role     = digitalocean_database_cluster.this.user
-  connecting_password = digitalocean_database_cluster.this.password
+locals {
   sql_connection = {
     host        = local.sql_host
     port        = digitalocean_database_cluster.this.port
@@ -91,7 +86,16 @@ module "tenancy" {
     sslmode     = var.sql_sslmode
     sslrootcert = one(data.external.sql_ca_file[*].result.path)
   }
-  ownership_marker = var.tenancy.ownership_marker
+}
+
+module "tenancy" {
+  source = "../../../postgres-tenancy"
+  count  = var.tenancy != null && (length(var.roles) > 0 || length(var.databases) > 0) ? 1 : 0
+
+  connecting_role     = digitalocean_database_cluster.this.user
+  connecting_password = digitalocean_database_cluster.this.password
+  sql_connection      = local.sql_connection
+  ownership_marker    = var.tenancy.ownership_marker
 
   databases          = var.databases
   database_owners    = var.tenancy.database_owners

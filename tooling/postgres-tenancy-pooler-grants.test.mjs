@@ -7,12 +7,13 @@
 // -refresh=false` with the real provider over a state that already holds the
 // roles: a mock provider keeps the id through a replacement, so it cannot show
 // it. What a whole new deployment runs comes from an apply with a mock provider:
-// the steps are real, only the server is not. Every case runs under each of tofu
-// and terraform found on PATH; CI must have both.
+// the steps are real, only the server is not. What a verify mode does without
+// its CA file runs the real `psql` against a server that only offers TLS. Every
+// case runs under each of tofu and terraform found on PATH; CI must have both.
 //
 //   node --test tooling/postgres-tenancy-pooler-grants.test.mjs
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   mkdirSync,
@@ -22,6 +23,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -76,7 +78,7 @@ const sourceSteps = new Map(
     ]),
 );
 
-function rootModule(sql, extra = '', managed = []) {
+function rootModule(sql, extra = '', managed = [], connection = { host: 'db.internal.example' }) {
   return `
 terraform {
   required_providers {
@@ -95,7 +97,7 @@ module "tenancy" {
 
   connecting_role     = "admin"
   connecting_password = ${JSON.stringify(password)}
-  sql_connection      = { host = "db.internal.example" }
+  sql_connection      = ${JSON.stringify(connection)}
   ownership_marker    = "xema-deploy:managed deployment=acme-dev"
   databases           = ${JSON.stringify(managed.map((role) => `${role}_biomes`))}
   roles               = ${JSON.stringify(managed)}
@@ -156,6 +158,45 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
     writeFileSync(join(root, 'main.tf'), rootModule(sql, extra));
     return tofu(['apply', '-auto-approve', '-input=false'], env);
   }
+
+  describe('postgres-tenancy verify mode', () => {
+    const tlsRoot = join(work, `${engine}-tls`);
+    // Answers libpq's two opening requests: no GSS, yes TLS. libpq looks for the
+    // CA file before the handshake, so no certificate is needed.
+    const server = createServer((socket) => {
+      socket.on('error', () => {});
+      socket.on('data', (data) => socket.write(data.readUInt32BE(4) === 80877103 ? 'S' : 'N'));
+    });
+    after(() => server.close());
+
+    it('fails the apply when the CA file is missing', async () => {
+      await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
+      const sslrootcert = join(work, 'missing-ca.pem');
+      mkdirSync(tlsRoot);
+      writeFileSync(
+        join(tlsRoot, 'main.tf'),
+        rootModule('SELECT 1;', '', [], {
+          host: '127.0.0.1',
+          port: server.address().port,
+          sslmode: 'verify-full',
+          sslrootcert,
+        }),
+      );
+      const init = tofu(['init', '-input=false'], {}, tlsRoot);
+      assert.equal(init.status, 0, init.output);
+      // Not spawnSync: the server answers from this process. PATH without the stub.
+      const child = spawn(engine, [`-chdir=${tlsRoot}`, 'apply', '-auto-approve', '-input=false', '-no-color'], {
+        env: { ...process.env, TMPDIR: scratch },
+        timeout: 120_000,
+      });
+      let output = '';
+      for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => (output += chunk));
+      const status = await new Promise((closed) => child.on('close', closed));
+      assert.notEqual(status, 0, output);
+      assert.match(output.replace(/[\s│]+/g, ' '), /root certificate file .*missing-ca\.pem.* does not exist/);
+      assert.ok(!output.includes(password));
+    });
+  });
 
   describe('postgres-tenancy pooler auth steps', () => {
     before(() => {

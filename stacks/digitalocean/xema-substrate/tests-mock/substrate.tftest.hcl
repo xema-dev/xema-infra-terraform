@@ -182,3 +182,15 @@ run "verified_sql_tenancy_has_no_provider_cycle" {
     error_message = "the verifying SQL tenancy plan must resolve."
   }
 }
+
+# An apply: the CA is read once the cluster exists.
+run "the_sql_mode_reaches_the_database_module" {
+  variables {
+    postgres_sslmode = "verify-full"
+  }
+
+  assert {
+    condition     = endswith(module.postgres[0].sql_sslrootcert, "/postgres-ca-acme-pg.pem")
+    error_message = "postgres_sslmode must reach the database module."
+  }
+}

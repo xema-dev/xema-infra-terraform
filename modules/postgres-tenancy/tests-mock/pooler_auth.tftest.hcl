@@ -104,3 +104,13 @@ run "psql_verifies_against_the_ca_file" {
     error_message = "psql must get the mode and the CA file."
   }
 }
+
+run "a_ca_file_with_require_is_refused" {
+  command = plan
+
+  variables {
+    sql_connection = { host = "db.internal.example", sslrootcert = "/etc/xema/ca.pem" }
+  }
+
+  expect_failures = [var.sql_connection]
+}
