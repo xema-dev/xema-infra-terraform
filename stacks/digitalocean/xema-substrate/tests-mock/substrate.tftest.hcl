@@ -184,6 +184,11 @@ run "without_a_database_no_cluster_is_read" {
     condition     = length(data.digitalocean_kubernetes_cluster.existing) == 0
     error_message = "the consumed cluster is read only for a database firewall or an in-cluster area."
   }
+
+  assert {
+    condition     = output.postgres_ca_certificate == null
+    error_message = "no server is created, so there is no CA to output."
+  }
 }
 
 run "verified_sql_tenancy_has_no_provider_cycle" {
@@ -211,5 +216,10 @@ run "the_sql_mode_reaches_the_database_module" {
   assert {
     condition     = endswith(module.postgres[0].sql_sslrootcert, "/postgres-ca-acme-pg.pem")
     error_message = "postgres_sslmode must reach the database module."
+  }
+
+  assert {
+    condition     = output.postgres_ca_certificate != "" && output.postgres_ca_certificate == module.postgres[0].ca_certificate
+    error_message = "the cluster's CA bundle must be passed on."
   }
 }

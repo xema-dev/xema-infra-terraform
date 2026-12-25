@@ -65,6 +65,11 @@ run "create" {
   }
 
   assert {
+    condition     = output.postgres_ca_certificate == null
+    error_message = "UpCloud's provider exposes no CA: null, not an empty bundle."
+  }
+
+  assert {
     condition     = module.postgres.termination_protection
     error_message = "by default the database must refuse deletion."
   }

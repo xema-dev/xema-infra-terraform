@@ -212,6 +212,11 @@ output "deployer_kubeconfig" {
   sensitive   = true
 }
 
+output "postgres_ca_certificate" {
+  description = "PEM bundle that verifies the Postgres server with sslmode=verify-full. Null when this stack creates no server."
+  value       = one(module.postgres[*].ca_certificate)
+}
+
 output "substrate" {
   description = "Non-secret facts a consumer binds to, in one map with the cross-cloud key shape documented in docs/CONTRACTS.md. Every value is null when its area is disabled or consumed elsewhere."
   value = {

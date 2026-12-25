@@ -343,7 +343,7 @@ Provisions a managed Postgres instance/cluster plus logical databases and roles.
 | `host` | `string` | Private host (preferred) or public host. |
 | `port` | `number` | Port (5432 typical). |
 | `uri` | `string` (sensitive) | Admin connection URI. |
-| `ca_certificate` | `string` (sensitive) | CA bundle for `verify-full`, `""` if N/A. |
+| `ca_certificate` | `string` | PEM bundle that verifies the server with `verify-full` (public, certificate blocks only); null when the provider exposes none. Each substrate stack passes it on as the output `postgres_ca_certificate`. |
 
 The SQL steps connect with `require` (certificate not checked) unless asked to verify: DigitalOcean takes `sql_sslmode` and reads the CA itself; UpCloud takes `sql_tls = { sslmode, ca_file }` with a CA you supply; Azure's SQL steps and provider always use `require`: neither the Azure module nor its stack has a verify input yet. Do not set `PGSSLROOTCERT=system` for an apply: libpq 16+ refuses it unless `sslmode` is `verify-full`, so the psql steps would fail.
 
@@ -364,11 +364,10 @@ The SQL steps connect with `require` (certificate not checked) unless asked to v
   comma-joined list. Empty writes no parameter, so Azure's default is unchanged.
   The substrate stack threads it as `postgres_extensions` (`extensions` there is
   the platform's extension claims).
-- `ca_certificate` is always `""`: Azure Database for PostgreSQL Flexible
-  Server serves a certificate chain anchored on **public root CAs** (DigiCert
-  Global Root G2 / Microsoft RSA Root CA 2017), so there is no per-server CA to
-  export. A client of the server can use `sslmode=verify-full` with the system
-  bundle (libpq 16+: `sslrootcert=system`).
+- `ca_certificate` is the two **public root CAs** Azure documents for Flexible
+  Server (DigiCert Global Root G2 and Microsoft RSA Root CA 2017), committed
+  with their source and thumbprints in the module's `public-roots.pem`; there is
+  no per-server CA.
 - Roles are created **inside** the server with the `cyrilgdn/postgresql`
   provider (Azure's API has no logical-role resource), so the **stack** must
   configure that provider against the server's admin credentials and must be

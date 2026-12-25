@@ -18,13 +18,15 @@ variables {
   node_pools = {
     system = { size = "Standard_D4s_v5", node_count = 1 }
   }
-  default_pool_id    = "system"
-  name               = "k-test"
-  region             = "westeurope"
-  kubernetes_version = "1.34"
-  vnet_id            = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net/providers/Microsoft.Network/virtualNetworks/vnet"
-  node_subnet_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net/providers/Microsoft.Network/virtualNetworks/vnet/subnets/aks"
-  route_table_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net/providers/Microsoft.Network/routeTables/rt"
+  default_pool_id = "system"
+  # Empty would fail the run: the module warns about an open API.
+  authorized_ip_ranges = ["203.0.113.0/24"]
+  name                 = "k-test"
+  region               = "westeurope"
+  kubernetes_version   = "1.34"
+  vnet_id              = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net/providers/Microsoft.Network/virtualNetworks/vnet"
+  node_subnet_id       = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net/providers/Microsoft.Network/virtualNetworks/vnet/subnets/aks"
+  route_table_id       = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/net/providers/Microsoft.Network/routeTables/rt"
 }
 
 run "managed_plans_the_assignments" {

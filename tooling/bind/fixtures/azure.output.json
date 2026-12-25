@@ -24,6 +24,7 @@
   "postgres_databases": { "sensitive": false, "type": ["set", "string"], "value": ["acme_prod_platform"] },
   "postgres_host": { "sensitive": false, "type": "string", "value": "acme-prod-pg.postgres.database.azure.com" },
   "postgres_port": { "sensitive": false, "type": "number", "value": 5432 },
+  "postgres_ca_certificate": { "sensitive": false, "type": "string", "value": "-----BEGIN CERTIFICATE-----\nZml4dHVyZQ==\n-----END CERTIFICATE-----\n" },
   "postgres_role_passwords": { "sensitive": true, "type": ["map", "string"], "value": { "acme_prod_app": "FIXTURE-APP-ROLE-PASSWORD", "acme_prod_provisioner": "FIXTURE-PROVISIONER-PASSWORD" } },
   "postgres_roles": { "sensitive": false, "type": ["set", "string"], "value": ["acme_prod_app", "acme_prod_provisioner"] },
   "postgres_uri": { "sensitive": true, "type": "string", "value": "postgresql://pgadmin:FIXTURE-ADMIN-PASSWORD@acme-prod-pg.postgres.database.azure.com:5432/postgres?sslmode=require" },

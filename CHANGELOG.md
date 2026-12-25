@@ -4,6 +4,23 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.51.0 — every cloud outputs its database CA, and a custody run's keys survive the next run
+
+One new output (minor). Read **Adopt** before upgrading.
+
+**Database CA.** **Why:** a workload that verifies its database (Temporal, from its first install) needs the CA, and no stack output it. **Now:** the Azure, DigitalOcean and UpCloud substrate stacks output `postgres_ca_certificate`, a public PEM bundle, and the modules `ca_certificate` (no longer sensitive). Azure: the two public roots Microsoft documents (`modules/providers/azure/managed-postgres/public-roots.pem`). DigitalOcean: the cluster's CA, now read in every `sql_sslmode`. UpCloud: null, because the provider exposes none; take it from `GET https://api.upcloud.com/1.3/database/certificate`. `bind-outputs.mjs` writes it to `secret-inputs.yaml#postgres.caCertificate`. Not yet proven against a live server.
+
+**Binder.** A file merged under `--deployment-custody openbao` loses the generated banner, so a later run without the option merges it instead of rewriting it. A key whose output became null is kept and reported by name. An `--externals` symlink with no target is refused.
+
+**Azure.** `pooler_auth` or `pooler_auth_grants` with no role or database is now applied. An empty `authorized_ip_ranges` on a public cluster plans with a warning (`check.api_is_restricted`).
+
+**Adopt:**
+
+- A root that re-exports the stack outputs adds `postgres_ca_certificate`, and binds with this release's binder: an older one refuses the output it does not know.
+- On an Azure or DigitalOcean deployment the binder now adds `postgres.caCertificate`, which declares the CA to the deployment.
+- A file that a v0.50.0 custody run merged still carries the banner: run the binder once more with `--deployment-custody openbao`, or delete the banner lines, before any run without it. From then on a changed derived value is reported and kept, except `privateEndpointAddress` and `objectStore.accessKey`.
+- A `terraform test` of a root with an Azure public cluster and no `cluster_authorized_ip_ranges` fails on the warning until the list is set.
+
 ## v0.50.0 — OpenBao deployments get their Terraform-authored credentials, the SQL steps can verify the database certificate, and the UpCloud stack creates the pool admin
 
 New inputs and options are off by default (minor). Read **Adopt** before upgrading: it lists what a root may have to change.

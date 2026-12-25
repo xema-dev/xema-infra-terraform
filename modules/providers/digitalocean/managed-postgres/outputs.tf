@@ -20,9 +20,8 @@ output "uri" {
 }
 
 output "ca_certificate" {
-  description = "The cluster's CA certificate (PEM) with a verify `sql_sslmode`; \"\" with `require`."
-  value       = local.verify_server ? data.digitalocean_database_ca.this[0].certificate : ""
-  sensitive   = true
+  description = "PEM bundle that verifies the server with sslmode=verify-full: the cluster's CA, read from the provider whatever `sql_sslmode` is."
+  value       = replace(data.digitalocean_database_ca.this.certificate, "\r\n", "\n")
 }
 
 output "sql_sslrootcert" {

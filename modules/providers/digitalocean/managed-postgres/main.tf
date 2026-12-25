@@ -55,9 +55,8 @@ locals {
   verify_server = var.sql_sslmode != "require"
 }
 
+# Read whatever the module's own SQL mode is: the workloads verify the server.
 data "digitalocean_database_ca" "this" {
-  count = local.verify_server ? 1 : 0
-
   cluster_id = digitalocean_database_cluster.this.id
 }
 
@@ -70,7 +69,7 @@ data "external" "sql_ca_file" {
   program = [
     "sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" >\"$1\" && cat", "sh",
     "${path.root}/.terraform/postgres-ca-${var.name}.pem",
-    data.digitalocean_database_ca.this[0].certificate,
+    data.digitalocean_database_ca.this.certificate,
   ]
   # The program echoes its input: the result is the written path.
   query = {

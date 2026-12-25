@@ -226,7 +226,7 @@ variable "maintenance_window_node_os" {
 }
 
 variable "authorized_ip_ranges" {
-  description = "CIDRs allowed to reach the Kubernetes API server. Empty (default) leaves the public endpoint unrestricted; a range shorter than /8 is refused."
+  description = "CIDRs allowed to reach the Kubernetes API server. Empty (default) leaves the public endpoint open to every address, with a warning; a range shorter than /8 is refused."
   type        = list(string)
   default     = []
 

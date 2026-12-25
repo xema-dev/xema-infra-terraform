@@ -357,3 +357,11 @@ resource "azurerm_kubernetes_cluster_node_pool" "additional" {
     ignore_changes = [upgrade_settings]
   }
 }
+
+# Warned, never refused: existing roots run with a public endpoint and no list.
+check "api_is_restricted" {
+  assert {
+    condition     = var.private_cluster_enabled || length(var.authorized_ip_ranges) > 0
+    error_message = "authorized_ip_ranges is empty on a public cluster: the Kubernetes API accepts connections from the whole internet (a credential is still needed). List the ranges that may reach it, or set private_cluster_enabled."
+  }
+}

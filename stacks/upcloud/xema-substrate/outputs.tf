@@ -83,6 +83,11 @@ output "deployer_kubeconfig" {
 
 # The BINDING CONTRACT (docs/CONTRACTS.md): one meaning per key on every
 # cloud; null where this stack does not model the fact. Non-secret only.
+output "postgres_ca_certificate" {
+  description = "PEM bundle that verifies the Postgres server with sslmode=verify-full. Null on UpCloud: the provider exposes no CA; take it from GET https://api.upcloud.com/1.3/database/certificate."
+  value       = module.postgres.ca_certificate
+}
+
 output "substrate" {
   description = "Non-secret facts a consumer binds to, with the cross-cloud key shape of docs/CONTRACTS.md."
   value = {

@@ -30,7 +30,7 @@ module "postgres" {
 - Roles and grants need the `postgresql` provider, configured by the root from the `host`, `administrator_login` and `administrator_password` outputs, with `superuser = false` and `sslmode = "require"`.
 - A `private` server answers only inside the VNet, so `terraform apply` must run from inside it (a VPN, bastion or runner). `network_access = "public"` needs explicit `public_firewall_rules`.
 - `node_count` is `1`, or `2` for zone-redundant HA.
-- `ca_certificate` is always `""`: the chain is anchored on public roots.
+- `ca_certificate` is the two public roots Microsoft documents (DigiCert Global Root G2, Microsoft RSA Root CA 2017), from [`public-roots.pem`](public-roots.pem). Microsoft announces a root change ahead of time; the file is then updated here. Trust only these roots, never an intermediate.
 - Passwords are generated and kept in state. Set `generate_administrator_password = false` to supply your own.
 - The `azurerm` provider is configured by the root.
 
