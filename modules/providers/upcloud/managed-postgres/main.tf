@@ -61,7 +61,7 @@ locals {
 
 module "tenancy" {
   source = "../../../postgres-tenancy"
-  count  = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null ? 1 : 0
+  count  = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null ? 1 : 0
 
   connecting_role     = upcloud_managed_database_postgresql.this.service_username
   connecting_password = upcloud_managed_database_postgresql.this.service_password

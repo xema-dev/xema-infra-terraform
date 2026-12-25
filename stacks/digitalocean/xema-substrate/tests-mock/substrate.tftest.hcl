@@ -20,7 +20,9 @@ mock_provider "postgresql" {}
 mock_provider "random" {}
 
 variables {
-  do_token                   = "fake-token"
+  do_token = "fake-token"
+  # Empty would fail the run: the cluster module warns about an open API.
+  api_allowed_addresses      = ["203.0.113.10/32"]
   region                     = "fra1"
   cluster_name               = "acme"
   kubernetes_version         = "1.34."
@@ -64,6 +66,9 @@ run "one_name_and_buckets" {
     default_pool_id = ""
     create_vpc      = true
     buckets         = ["files", "artifacts"]
+
+    do_spaces_access_id  = "not-a-real-id"
+    do_spaces_secret_key = "not-a-real-key"
   }
 
   assert {
@@ -71,7 +76,8 @@ run "one_name_and_buckets" {
       output.substrate.cluster_name == "acme-prod" &&
       output.substrate.blob_endpoint == "https://fra1.digitaloceanspaces.com" &&
       output.buckets["files"] == "acme-prod-files" &&
-      length(digitalocean_spaces_key.buckets[0].grant) == 2
+      length(digitalocean_spaces_key.buckets[0].grant) == 2 &&
+      output.blob_region == "fra1"
     )
     error_message = "names derive from deployment_name and the key covers exactly the buckets."
   }
@@ -82,6 +88,19 @@ run "buckets_without_a_name_are_refused" {
 
   variables {
     buckets = ["files"]
+  }
+
+  expect_failures = [terraform_data.input_guards]
+}
+
+run "buckets_without_the_spaces_keys_are_refused" {
+  command = plan
+
+  variables {
+    deployment_name      = "acme-prod"
+    buckets              = ["files"]
+    do_spaces_access_id  = "not-a-real-id"
+    do_spaces_secret_key = ""
   }
 
   expect_failures = [terraform_data.input_guards]

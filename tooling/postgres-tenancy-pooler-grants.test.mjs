@@ -186,7 +186,8 @@ for (const { bin: engine, registry } of engines) describe(engine, () => {
       assert.equal(init.status, 0, init.output);
       // Not spawnSync: the server answers from this process. PATH without the stub.
       const child = spawn(engine, [`-chdir=${tlsRoot}`, 'apply', '-auto-approve', '-input=false', '-no-color'], {
-        env: { ...process.env, TMPDIR: scratch },
+        // The timeout stops the engine only: this ends a psql that hangs.
+        env: { ...process.env, TMPDIR: scratch, PGCONNECT_TIMEOUT: '10' },
         timeout: 120_000,
       });
       let output = '';

@@ -90,3 +90,13 @@ run "out_of_range_threshold_is_refused" {
 
   expect_failures = [var.auto_scaler_profile]
 }
+
+run "api_ranges_shorter_than_8_are_refused" {
+  command = plan
+
+  variables {
+    authorized_ip_ranges = ["0.0.0.0/1", "128.0.0.0/1"]
+  }
+
+  expect_failures = [var.authorized_ip_ranges]
+}

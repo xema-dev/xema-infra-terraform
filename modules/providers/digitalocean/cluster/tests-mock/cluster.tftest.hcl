@@ -10,6 +10,8 @@ mock_provider "digitalocean" {
 }
 
 variables {
+  api_allowed_addresses = ["203.0.113.10/32"]
+
   name               = "acme"
   region             = "fra1"
   kubernetes_version = "1.34."
@@ -22,6 +24,12 @@ variables {
 
 run "unset_inputs_keep_the_plan" {
   command = plan
+
+  variables {
+    api_allowed_addresses = []
+  }
+
+  expect_failures = [check.api_is_firewalled]
 
   assert {
     condition = (

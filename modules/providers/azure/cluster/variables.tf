@@ -226,9 +226,14 @@ variable "maintenance_window_node_os" {
 }
 
 variable "authorized_ip_ranges" {
-  description = "CIDRs allowed to reach the Kubernetes API server. Empty (default) leaves the public endpoint unrestricted."
+  description = "CIDRs allowed to reach the Kubernetes API server. Empty (default) leaves the public endpoint unrestricted; a range shorter than /8 is refused."
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = alltrue([for a in var.authorized_ip_ranges : !can(regex("/0*[0-7]$", trimspace(a)))])
+    error_message = "authorized_ip_ranges must not contain a range shorter than /8: a few such ranges together open the Kubernetes API to the whole internet."
+  }
 }
 
 variable "outbound_type" {

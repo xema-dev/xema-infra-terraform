@@ -19,7 +19,7 @@ module "postgres" {
 }
 ```
 
-- `sql_sslmode` (default `require`: encrypted, certificate not checked) takes `verify-ca` or `verify-full`: the module then reads the CA (`digitalocean_database_ca`), returns it as `ca_certificate` and writes it to `.terraform/postgres-ca-<name>.pem` in the root on every plan (`sh` needed). Give the root's `postgresql` provider the same `sslmode` and `sslrootcert = <sql_sslrootcert output>`. A saved plan applies where the file was written. Not yet proven on a live cluster.
+- `sql_sslmode` (default `require`: encrypted, certificate not checked) takes `verify-ca` or `verify-full`: the module then reads the CA (`digitalocean_database_ca`), returns it as `ca_certificate` and writes it to `.terraform/postgres-ca-<name>.pem` in the root on every plan of an existing cluster, or during the apply that creates it (`sh` needed). Give the root's `postgresql` provider the same `sslmode` and `sslrootcert = <sql_sslrootcert output>`. A saved plan applies where the file was written. Not yet proven on a live cluster.
 - `host` and `uri` use the private values when private networking is attached.
 - The `digitalocean` provider is configured by the root.
 

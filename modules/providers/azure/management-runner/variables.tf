@@ -47,9 +47,14 @@ variable "ssh_public_keys" {
 }
 
 variable "allowed_ssh_cidrs" {
-  description = "Source CIDRs allowed to reach SSH. With a public IP it must be non-empty; without one it may be empty (no inbound SSH rule at all) or name private ranges (a VPN, a bastion subnet). The whole internet is always refused. Changing access at handoff is replacing this list."
+  description = "Source CIDRs allowed to reach SSH. With a public IP it must be non-empty; without one it may be empty (no inbound SSH rule at all) or name private ranges (a VPN, a bastion subnet). The whole internet and any range shorter than /8 are always refused. Changing access at handoff is replacing this list."
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = alltrue([for a in var.allowed_ssh_cidrs : !can(regex("/0*[0-7]$", trimspace(a)))])
+    error_message = "allowed_ssh_cidrs must not contain a range shorter than /8: a few such ranges together open SSH to the whole internet."
+  }
 }
 
 variable "public_ip_enabled" {

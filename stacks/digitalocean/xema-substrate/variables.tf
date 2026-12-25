@@ -113,7 +113,7 @@ variable "running" {
 }
 
 variable "api_allowed_addresses" {
-  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Empty sets no firewall; a range shorter than /8 is refused."
+  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Empty sets no firewall, leaving the API open to the internet, and the plan warns; a range shorter than /8 is refused."
   type        = set(string)
   default     = []
 }

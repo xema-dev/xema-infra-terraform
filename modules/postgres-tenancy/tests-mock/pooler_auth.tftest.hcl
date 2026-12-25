@@ -114,3 +114,13 @@ run "a_ca_file_with_require_is_refused" {
 
   expect_failures = [var.sql_connection]
 }
+
+run "a_weaker_sslmode_is_refused" {
+  command = plan
+
+  variables {
+    sql_connection = { host = "db.internal.example", sslmode = "prefer", sslrootcert = "/etc/xema/ca.pem" }
+  }
+
+  expect_failures = [var.sql_connection]
+}

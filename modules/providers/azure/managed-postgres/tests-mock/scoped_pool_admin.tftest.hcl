@@ -47,3 +47,21 @@ run "below_postgresql_16_is_refused" {
 
   expect_failures = [azurerm_postgresql_flexible_server.this]
 }
+
+run "an_extension_template_alone_reaches_tenancy" {
+  command = plan
+
+  variables {
+    roles                      = []
+    databases                  = []
+    database_owners            = {}
+    scoped_pool_admin          = null
+    scoped_pool_admin_password = null
+    extension_template         = { name = "acme_dev_extension_template" }
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "extension_template must not be dropped when no role or database is listed."
+  }
+}

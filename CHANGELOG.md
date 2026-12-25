@@ -4,21 +4,27 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
-## v0.50.0 — the binder can hand OpenBao deployments their Terraform-authored credentials, and the UpCloud stack creates the pool admin
+## v0.50.0 — OpenBao deployments get their Terraform-authored credentials, the SQL steps can verify the database certificate, and the UpCloud stack creates the pool admin
 
-No root has to change (minor): every new input and option is off by default.
+New inputs and options are off by default (minor). Read **Adopt** before upgrading: it lists what a root may have to change.
 
-**Binder.** **Why:** a deployment that keeps its secrets in OpenBao reads the role passwords and the S3 secret key that Terraform set, and nothing delivered them. **Now:** `bind-outputs.mjs --deployment-custody openbao` writes them to the externals file and the S3 endpoint, region and access key id to `objectStore` (`tooling/bind/README.md`). **Adopt:** re-export `blob_region` (new on the DigitalOcean and UpCloud stacks) with the other blob outputs.
+**Binder.** **Why:** a deployment that keeps its secrets in OpenBao reads the role passwords and the S3 secret key that Terraform set, and nothing delivered them. **Now:** `bind-outputs.mjs --deployment-custody openbao` writes them to the externals file and the S3 endpoint, region and access key id to `objectStore` (`tooling/bind/README.md`). Under the option, a file the binder wrote earlier is merged rather than rewritten, so the role names you added survive, and a nested map or list under a section is kept. The externals file is written 0600 and renamed into place.
+
+**Verified TLS (DigitalOcean, UpCloud).** **Why:** `require` encrypts but checks no certificate, also over the public route. **Now:** DigitalOcean: `postgres_sslmode` (module `sql_sslmode`) `verify-ca` or `verify-full`, with the CA from `digitalocean_database_ca`, written under `.terraform/`. UpCloud: `postgres_sql_tls` (module `sql_tls`) `{ sslmode, ca_file }`, the CA supplied by you. `postgres-tenancy` takes `sql_connection.sslrootcert`. A verify mode without a CA path, and a CA path with `require`, are refused (the latter in `postgres-tenancy` too). Azure has no verify input yet and stays on `require`. Verify modes are not yet proven on a live cluster.
 
 **Pool admin (UpCloud stack).** New and optional: `postgres_scoped_pool_admin` and `postgres_scoped_pool_admin_password`; `postgres_role_passwords` then carries the pool admin's too. The calling root generates the password, so one apply is enough. Not yet proven on a live database.
 
-## v0.49.0 — the DigitalOcean and UpCloud SQL steps can verify the database certificate
+**Adopt:**
 
-A root has to change only if it commits a lock file or installs from a provider mirror (minor): the default stays `require`.
-
-**Providers.** The DigitalOcean database module and stack now need `hashicorp/external`, also with `require`, and every PostgreSQL module and stack needs `cyrilgdn/postgresql` `>= 1.27` (1.24 to 1.26 check the host name under `verify-ca`, `psql` does not). **Adopt:** put both in the provider mirror. With a committed lock that holds `cyrilgdn/postgresql` below 1.27, delete that provider's block from `.terraform.lock.hcl`; then run plain `terraform init` and commit the lock (`init -upgrade` also moves your other providers). A read-only lock must be updated this way first. Provider 1.27 also reads `~/.postgresql/root.crt` as `psql` does: with such a file, `require` verifies the server against it.
-
-**Why:** `require` encrypts but checks no certificate, also over the public route. **Now:** DigitalOcean: `postgres_sslmode` (module `sql_sslmode`) `verify-ca` or `verify-full`, with the CA from `digitalocean_database_ca`, written under `.terraform/` on each plan. UpCloud: `postgres_sql_tls` (module `sql_tls`) `{ sslmode, ca_file }`, the CA supplied by you. `postgres-tenancy` takes `sql_connection.sslrootcert`. A verify mode without a CA path, and a CA path with `require`, are refused (the latter in `postgres-tenancy` too). Azure has no verify input yet and stays on `require`. Verify modes are not yet proven on a live cluster.
+- **Providers.** The DigitalOcean database module and stack now need `hashicorp/external`, also with `require`, and every PostgreSQL module and stack needs `cyrilgdn/postgresql` `>= 1.27` (1.24 to 1.26 check the host name under `verify-ca`, `psql` does not). Put both in your provider mirror. A lock that holds `cyrilgdn/postgresql` below 1.27, or a root that pins it below 1.27, must move: raise the root's pin; delete that provider's block from `.terraform.lock.hcl` (a committed lock, or the uncommitted one of a persistent working directory); run plain `terraform init` (`init -upgrade` also moves your other providers) and keep or commit the lock. A read-only lock is updated this way first. A lock shared across platforms and filled from a mirror: refill it with `terraform providers lock -platform=<os_arch>` for each platform (with `-fs-mirror` or `-net-mirror`).
+- Provider 1.27 reads `~/.postgresql/root.crt` as `psql` does: with such a file, `require` verifies the server against it.
+- A root that re-exports `blob_region` (new on the DigitalOcean and UpCloud stacks) binds with the v0.50.0 binder or later: an older one refuses the output it does not know.
+- `stacks/digitalocean/xema-substrate` with `buckets` or an extension's `object_buckets` needs `do_spaces_access_id` and `do_spaces_secret_key` as inputs, and is otherwise refused at plan. Keys given only as `SPACES_*` environment variables no longer pass: set `TF_VAR_do_spaces_access_id` and `TF_VAR_do_spaces_secret_key`.
+- The Azure `authorized_ip_ranges` and `allowed_ssh_cidrs` (and the stack inputs that feed them) refuse a range shorter than `/8`, as the DigitalOcean and UpCloud ones do since v0.48.0.
+- `postgres-tenancy` `sql_connection.sslmode` accepts `require`, `verify-ca` and `verify-full` only.
+- A DigitalOcean cluster with an empty `api_allowed_addresses` now plans with a warning: its Kubernetes API has no firewall. Nothing is refused, but a `terraform test` of your root fails on the warning until the list is set.
+- A PostgreSQL module given `extension_template` (on Azure and UpCloud also `scoped_pool_admin`) and no role or database used to ignore it; it now applies it, or refuses what it cannot.
+- With `pooler_auth_grants`, the first apply replaces that step once: it now also runs again when `connecting_role` changes. The grants converge.
 
 ## v0.48.0 — allowed ranges shorter than /8 are refused, and a consumed DigitalOcean cluster joins the database firewall
 
