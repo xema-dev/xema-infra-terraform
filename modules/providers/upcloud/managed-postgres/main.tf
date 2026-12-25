@@ -61,7 +61,11 @@ locals {
 
 module "tenancy" {
   source = "../../../postgres-tenancy"
-  count  = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null ? 1 : 0
+  # A password given alone creates the module too, so its check says it is
+  # ignored. Asked second: under OpenBao custody it is unknown at plan, and it
+  # must not make the count of a tenancy that exists anyway unknown.
+  count = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null ? 1 : (
+  nonsensitive(var.scoped_pool_admin_password != null) ? 1 : 0)
 
   connecting_role     = upcloud_managed_database_postgresql.this.service_username
   connecting_password = upcloud_managed_database_postgresql.this.service_password

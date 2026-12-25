@@ -223,3 +223,25 @@ run "the_sql_mode_reaches_the_database_module" {
     error_message = "the cluster's CA bundle must be passed on."
   }
 }
+
+run "a_consumed_database_outputs_its_cluster_ca" {
+  command = plan
+
+  variables {
+    enable_cluster               = false
+    enable_managed_postgres      = false
+    platform_databases           = []
+    postgres_roles               = []
+    existing_database_cluster_id = "consumed-database"
+  }
+
+  override_data {
+    target = data.digitalocean_database_ca.existing
+    values = { certificate = "consumed\r\nca" }
+  }
+
+  assert {
+    condition     = output.postgres_ca_certificate == "consumed\nca"
+    error_message = "the consumed cluster's CA must be passed on."
+  }
+}

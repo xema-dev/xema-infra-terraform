@@ -167,3 +167,32 @@ run "public_network_access_has_no_postgres_endpoint" {
     error_message = "no Postgres private endpoint: postgres_private_ip is null."
   }
 }
+
+run "a_consumed_server_outputs_the_same_roots" {
+  command = plan
+
+  variables {
+    enable_managed_postgres                       = false
+    existing_postgres_host                        = "pg.postgres.database.azure.com"
+    existing_postgres_admin_login                 = "pgadmin"
+    existing_postgres_admin_password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/shared"
+  }
+
+  assert {
+    condition     = startswith(output.postgres_ca_certificate, "-----BEGIN CERTIFICATE-----\n")
+    error_message = "a consumed Flexible Server is verified with the public roots."
+  }
+}
+
+run "no_server_no_ca" {
+  command = plan
+
+  variables {
+    enable_managed_postgres = false
+  }
+
+  assert {
+    condition     = output.postgres_ca_certificate == null
+    error_message = "neither created nor consumed: there is no CA to output."
+  }
+}

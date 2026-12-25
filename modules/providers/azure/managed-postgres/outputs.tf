@@ -20,10 +20,8 @@ output "uri" {
 }
 
 output "ca_certificate" {
-  description = "PEM bundle that verifies the server with sslmode=verify-full: the public roots Azure documents for Flexible Server, committed in public-roots.pem with their source. Certificate blocks only."
-  value = join("", [
-    for block in regexall("-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\\n]+-----END CERTIFICATE-----", replace(file("${path.module}/public-roots.pem"), "\r", "")) : "${block}\n"
-  ])
+  description = "PEM bundle that verifies the server with sslmode=verify-full: the public roots Azure documents for Flexible Server (modules/providers/azure/postgres-public-roots)."
+  value       = module.public_roots.ca_certificate
 }
 
 output "administrator_login" {

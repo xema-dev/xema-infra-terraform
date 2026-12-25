@@ -117,6 +117,19 @@ output "extension_databases" {
   value       = { for k, r in digitalocean_database_db.extension : k => r.name }
 }
 
+output "deployer_kubeconfig" {
+  description = "Kubeconfig for the deployer ServiceAccount — the value a deployment's kubeconfigRef names. A credential and an OPERATOR step: `tofu output -raw deployer_kubeconfig` into the secret store whatever runs helm reads. Null when enable_deployer_identity = false."
+  value       = one(module.deployer_identity[*].deployer_kubeconfig)
+  sensitive   = true
+}
+
+output "postgres_ca_certificate" {
+  description = "PEM bundle that verifies the Postgres server with sslmode=verify-full: the CA of the cluster this stack creates, or of the existing_database_cluster_id it consumes. Null when it has neither."
+  value = var.enable_managed_postgres ? one(module.postgres[*].ca_certificate) : one([
+    for ca in data.digitalocean_database_ca.existing : replace(ca.certificate, "\r\n", "\n")
+  ])
+}
+
 # The BINDING CONTRACT: the one map a consumer reads to bind itself to this
 # substrate. Each key means what it does on the Azure stack (docs/CONTRACTS.md
 # § Binding contract) so a consumer binds the same way on every cloud; the
@@ -125,17 +138,6 @@ output "extension_databases" {
 # and no gateway addon, so those keys are always null here). Only non-secret facts live here
 # — the credentials are the sensitive outputs above, read separately on
 # purpose.
-output "deployer_kubeconfig" {
-  description = "Kubeconfig for the deployer ServiceAccount — the value a deployment's kubeconfigRef names. A credential and an OPERATOR step: `tofu output -raw deployer_kubeconfig` into the secret store whatever runs helm reads. Null when enable_deployer_identity = false."
-  value       = one(module.deployer_identity[*].deployer_kubeconfig)
-  sensitive   = true
-}
-
-output "postgres_ca_certificate" {
-  description = "PEM bundle that verifies the Postgres server with sslmode=verify-full. Null when this stack creates no server."
-  value       = one(module.postgres[*].ca_certificate)
-}
-
 output "substrate" {
   description = "Non-secret facts a consumer binds to, in one map with the cross-cloud keys documented in docs/CONTRACTS.md. Every value is null when its area is disabled, consumed elsewhere, or not modelled on DigitalOcean."
   value = {
