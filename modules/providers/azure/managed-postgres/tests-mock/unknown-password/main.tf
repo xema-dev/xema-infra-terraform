@@ -1,6 +1,7 @@
 # A root whose pooler password is not known at plan, not even whether it is null,
 # and that asks for nothing that uses it. It resolves to null at apply.
 terraform {
+  required_version = ">= 1.6"
   required_providers {
     postgresql = { source = "cyrilgdn/postgresql" }
   }
