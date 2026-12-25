@@ -718,8 +718,8 @@ that cloud; a consumer branches on `null`, never on which cloud it is on.
 
 `cluster_identity` is an object only with `enable_deployer_identity = true`
 (on UpCloud also only with `cluster_endpoint` set), else `null`. The DigitalOcean
-and UpCloud stacks also output `buckets`, `blob_endpoint` and the sensitive
-`blob_access_key_id` / `blob_secret_access_key`.
+and UpCloud stacks also output `buckets`, `blob_endpoint`, `blob_region` and the
+sensitive `blob_access_key_id` / `blob_secret_access_key`.
 
 Adding a key is a change to EVERY stack in the same commit — a consumer must be
 able to read the same shape on every cloud, and a key present on one stack only

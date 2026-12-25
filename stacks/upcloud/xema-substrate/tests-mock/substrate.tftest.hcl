@@ -5,6 +5,11 @@
 # provider's and the API's own behaviour needs a live run.
 
 mock_provider "upcloud" {
+  mock_resource "upcloud_managed_object_storage" {
+    defaults = {
+      endpoint = [{ domain_name = "objects.example", type = "public", iam_url = "https://iam.example", sts_url = "https://sts.example", mode = "public" }]
+    }
+  }
   mock_resource "upcloud_network" {
     defaults = {
       id = "network-1"
@@ -205,4 +210,37 @@ run "verify_without_a_ca_is_refused" {
   }
 
   expect_failures = [var.postgres_sql_tls]
+}
+
+run "no_pool_admin_by_default" {
+  command = plan
+
+  assert {
+    condition     = module.postgres.pool_admin_role == null && output.postgres_role_passwords == {} && output.blob_region == null
+    error_message = "by default no pool admin is created, and without buckets there is no blob region."
+  }
+}
+
+run "pool_admin_password_reaches_the_output" {
+  command = plan
+
+  variables {
+    platform_databases                  = ["acme_prod_biomes"]
+    postgres_roles                      = ["acme_prod"]
+    postgres_database_owners            = { acme_prod_biomes = "acme_prod" }
+    postgres_ownership_marker           = "xema-deploy:managed deployment=acme-prod"
+    postgres_scoped_pool_admin          = { database = "acme_prod_biomes" }
+    postgres_scoped_pool_admin_password = "mock-pool-admin"
+    buckets                             = ["files"]
+  }
+
+  assert {
+    condition = (
+      module.postgres.pool_admin_role == "acme_prod_biomes_pool_admin" &&
+      nonsensitive(output.postgres_role_passwords["acme_prod_biomes_pool_admin"]) == "mock-pool-admin" &&
+      contains(keys(nonsensitive(output.postgres_role_passwords)), "acme_prod") &&
+      output.blob_region == "europe-2"
+    )
+    error_message = "the pool admin must be created and its password listed beside the roles'."
+  }
 }

@@ -573,3 +573,104 @@ test('a root-local name that is not an output of the root, a duplicate, itself, 
   doc[ROOT_LOCAL_OUTPUT].sensitive = true;
   assert.throws(() => bind(doc), /sensitive/);
 });
+
+// ── --deployment-custody openbao: Terraform authors the credentials ─────────
+
+const INPUTS = `postgres:
+  role: acme_prod_app
+  provisionerRole: "acme_prod_provisioner" # quoted, with a comment
+  sharedBiomeDatabase: acme_prod_biomes
+  extensions:
+    sharedBiomeDatabase: [vector]
+temporal:
+  postgresRole: acme_prod_temporal
+`;
+const ROLE_PASSWORDS = {
+  acme_prod_app: 'FIXTURE-APP',
+  acme_prod_provisioner: 'FIXTURE-PROVISIONER',
+  acme_prod_temporal: 'FIXTURE-TEMPORAL',
+  acme_prod_biomes_pool_admin: 'FIXTURE-POOL-ADMIN',
+  acme_prod_other: 'FIXTURE-OTHER',
+};
+const custodyDoc = () => {
+  const doc = fixture('upcloud');
+  doc.postgres_role_passwords.value = { ...ROLE_PASSWORDS };
+  return doc;
+};
+const OPENBAO = { custody: 'openbao', secretInputs: INPUTS };
+
+test('openbao custody: passwords and the S3 secret key go to the externals under the reader\'s names, the S3 binding to objectStore', () => {
+  const doc = custodyDoc();
+  const { fragment, externals, report } = bind(doc, OPENBAO);
+  assert.deepEqual(externals, {
+    'object-store-secret-key': 'FIXTURE-BLOB-KEY',
+    'infra-issued-postgres-role': 'FIXTURE-APP',
+    'infra-issued-postgres-provisioner': 'FIXTURE-PROVISIONER',
+    'infra-issued-temporal-postgres-role': 'FIXTURE-TEMPORAL',
+    'infra-issued-postgres-pool-admin': 'FIXTURE-POOL-ADMIN',
+  });
+  assert.deepEqual(fragment.objectStore, { endpoint: doc.blob_endpoint.value, region: doc.blob_region.value, accessKey: 'FIXTURE-BLOB-KEY-ID' });
+  const printed = JSON.stringify([fragment, report]);
+  for (const secret of [...Object.values(ROLE_PASSWORDS), 'FIXTURE-BLOB-KEY"', 'FIXTURE-ADMIN-PASSWORD']) {
+    assert.ok(!printed.includes(secret), `credential in the fragment or the report: ${secret}`);
+  }
+  assert.ok(report.ignored.some((l) => l.startsWith("postgres_role_passwords['acme_prod_other']")));
+});
+
+test('openbao custody: without the option a document with these values binds no credential and no objectStore key', () => {
+  const { fragment, externals } = bind(custodyDoc(), { secretInputs: INPUTS });
+  assert.deepEqual(externals, {});
+  assert.equal(fragment.objectStore, undefined);
+});
+
+test('openbao custody: an undeclared provisioner, Temporal role or pool admin is omitted loudly', () => {
+  const { externals, report } = bind(custodyDoc(), { custody: 'openbao', secretInputs: 'postgres:\n  role: acme_prod_app\n' });
+  assert.deepEqual(Object.keys(externals).sort(), ['infra-issued-postgres-role', 'object-store-secret-key']);
+  for (const name of ['provisioner', 'pool-admin']) assert.ok(report.omitted.some((l) => l.startsWith(`external infra-issued-postgres-${name}`)), name);
+  assert.ok(report.omitted.some((l) => l.startsWith('external infra-issued-temporal-postgres-role')));
+});
+
+test('openbao custody: a missing app role, a declared role without a password, and a missing output are refused', () => {
+  assert.throws(() => bind(custodyDoc(), { custody: 'openbao' }), /declares no postgres\.role/);
+  const noRole = custodyDoc();
+  delete noRole.postgres_role_passwords.value.acme_prod_temporal;
+  assert.throws(() => bind(noRole, OPENBAO), (e) => e instanceof BindError && /acme_prod_temporal/.test(e.message) && !e.message.includes('FIXTURE-'));
+  const noRegion = custodyDoc();
+  delete noRegion.blob_region;
+  assert.throws(() => bind(noRegion, OPENBAO), /'blob_region' is absent/);
+  assert.equal(bind(noRegion, { ...OPENBAO, consumed: ['blob_region'] }).fragment.objectStore.region, undefined);
+  assert.throws(() => bind(custodyDoc(), { custody: 'vault' }), /unknown/);
+});
+
+test('openbao custody: without buckets no S3 key is written; a null keycloak_url beside a realm is still refused', () => {
+  const doc = custodyDoc();
+  doc.substrate.value.blob_endpoint = null;
+  for (const n of ['blob_region', 'blob_access_key_id', 'blob_secret_access_key']) doc[n].value = null;
+  const { fragment, externals } = bind(doc, OPENBAO);
+  assert.equal(fragment.objectStore, undefined);
+  assert.equal(externals['object-store-secret-key'], undefined);
+  doc.substrate.value.realm_name = 'acme';
+  assert.throws(() => bind(doc, OPENBAO), /partial identity-realm/);
+});
+
+test('openbao custody, CLI: needs both files; merges the S3 keys, replaces a stale access key and prints no credential', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bind-custody-'));
+  const [from, inputs, externals] = ['outputs.json', 'secret-inputs.yaml', 'externals.json'].map((f) => path.join(dir, f));
+  try {
+    fs.writeFileSync(from, JSON.stringify(custodyDoc()));
+    fs.writeFileSync(inputs, `${INPUTS.replace(/  extensions:\n.*\n/, '')}objectStore:\n  accessKey: acme-bucket\n`);
+    const args = [SCRIPT, '--from', from, '--deployment-custody', 'openbao', '--secret-inputs', inputs];
+    const alone = spawnSync(process.execPath, args, { encoding: 'utf8' });
+    assert.equal(alone.status, 1);
+    assert.match(alone.stderr, /needs both/);
+    const run = spawnSync(process.execPath, [...args, '--externals', externals], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(fs.readFileSync(inputs, 'utf8'), /accessKey: "FIXTURE-BLOB-KEY-ID"/);
+    assert.equal(JSON.parse(fs.readFileSync(externals, 'utf8'))['infra-issued-postgres-role'], 'FIXTURE-APP');
+    for (const secret of [...Object.values(ROLE_PASSWORDS), 'FIXTURE-BLOB-KEY\n']) {
+      assert.ok(!(run.stdout + run.stderr).includes(secret) && !fs.readFileSync(inputs, 'utf8').includes(secret), secret);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

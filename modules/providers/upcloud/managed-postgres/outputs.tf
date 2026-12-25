@@ -66,3 +66,8 @@ output "databases" {
   description = "The databases ensured on the server."
   value       = length(module.tenancy) > 0 ? module.tenancy[0].databases : toset([])
 }
+
+output "pool_admin_role" {
+  description = "The scoped pool admin role (`<database>_pool_admin`), or null when scoped_pool_admin is unset."
+  value       = one(module.tenancy[*].pool_admin_role)
+}

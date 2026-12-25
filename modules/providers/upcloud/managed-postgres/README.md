@@ -13,8 +13,8 @@ The machine that applies needs `psql` and a route to the database: put its addre
 | `vpc_id`, `private_cidrs` | no | Private network and the ranges of it that may connect. |
 | `public_allowed_addresses` | no | Public addresses; empty (default) means private only; a range shorter than `/8` is refused (also in `private_cidrs`). |
 | `termination_protection` | no | Default `true`. **Deleting an UpCloud database erases its backups too**: take your own dump first. |
-| `databases`, `database_owners`, `roles`, `role_options`, `connect_grants`, `ownership_marker`, `extension_template` | no | As in `postgres-tenancy`. |
+| `databases`, `database_owners`, `roles`, `role_options`, `connect_grants`, `ownership_marker`, `extension_template`, `scoped_pool_admin`, `scoped_pool_admin_password` | no | As in `postgres-tenancy`. |
 
 `sql_tls = { sslmode, ca_file }` sets how the SQL steps check the server: `require` (default: encrypted, certificate not checked), `verify-ca` or `verify-full`, the last two with the path of the database CA certificate (from UpCloud's database certificate API). A root's `postgresql` provider takes the same `sslmode` and `sslrootcert`. A verify mode against this service is not yet proven on a live one.
 
-Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate` (`""`), `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`, `databases`, `storage_gib`, `termination_protection`.
+Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate` (`""`), `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`, `databases`, `pool_admin_role`, `storage_gib`, `termination_protection`.
