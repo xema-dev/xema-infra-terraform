@@ -25,9 +25,12 @@ output "postgres_uri" {
 }
 
 output "postgres_role_passwords" {
-  description = "Generated passwords keyed by role name."
-  value       = module.postgres.role_passwords
-  sensitive   = true
+  description = "Passwords keyed by role name: the generated ones and, when set, the pool admin's (as passed in)."
+  value = merge(
+    module.postgres.role_passwords,
+    { for role in module.postgres.pool_admin_role[*] : role => var.postgres_scoped_pool_admin_password },
+  )
+  sensitive = true
 }
 
 output "postgres_databases" {
@@ -53,6 +56,11 @@ output "buckets" {
 output "blob_endpoint" {
   description = "S3 endpoint URL of the object storage; null without buckets."
   value       = local.blob_endpoint
+}
+
+output "blob_region" {
+  description = "Region of the object storage, which S3 clients sign with; null without buckets."
+  value       = local.has_buckets ? var.object_storage_region : null
 }
 
 output "blob_access_key_id" {

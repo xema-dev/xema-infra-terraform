@@ -54,6 +54,11 @@ output "blob_endpoint" {
   value       = local.blob_endpoint
 }
 
+output "blob_region" {
+  description = "Region of the buckets, which S3 clients sign with; null without buckets."
+  value       = length(var.buckets) > 0 ? local.object_storage_region : null
+}
+
 output "blob_access_key_id" {
   description = "S3 access key id, limited to the buckets; null without buckets."
   value       = one(digitalocean_spaces_key.buckets[*].access_key)

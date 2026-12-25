@@ -1,6 +1,7 @@
 {
   "blob_access_key_id": {"sensitive": true, "type": "string", "value": "FIXTURE-BLOB-KEY-ID"},
   "blob_endpoint": {"sensitive": false, "type": "string", "value": "https://acme.upcloudobjects.com"},
+  "blob_region": {"sensitive": false, "type": "string", "value": "europe-1"},
   "blob_secret_access_key": {"sensitive": true, "type": "string", "value": "FIXTURE-BLOB-KEY"},
   "buckets": {"sensitive": false, "type": ["map", "string"], "value": {"files": "acme-prod-files"}},
   "cluster_id": {"sensitive": false, "type": "string", "value": "0d000000-0000-4000-8000-000000000000"},

@@ -61,6 +61,9 @@ module "postgres" {
   ownership_marker   = var.postgres_ownership_marker
   extension_template = var.postgres_extension_template
   tags               = var.tags
+
+  scoped_pool_admin          = var.postgres_scoped_pool_admin
+  scoped_pool_admin_password = var.postgres_scoped_pool_admin_password
 }
 
 # ── object storage: one service, one key limited to the buckets ────────────

@@ -20,7 +20,7 @@ terraform output -json \
 node tooling/bind/bind-outputs.mjs --from outputs.json --secret-inputs ... --externals ...
 ```
 
-`--secret-inputs` merges into the committed file: derived keys that are missing are added, everything else is preserved, and a key you declared with a different value is kept and reported, except a key the stack output owns (`postgres.privateEndpointAddress`), which is replaced and reported. A file whose shape the merge cannot read is refused and left untouched.
+`--secret-inputs` merges into the committed file: derived keys that are missing are added, everything else is preserved, and a key you declared with a different value is kept and reported, except a key the stack output owns (`postgres.privateEndpointAddress`, and `objectStore.accessKey` under `--deployment-custody`), which is replaced and reported. A file whose shape the merge cannot read is refused and left untouched.
 
 Run the deployment root's generator afterwards with `--externals` pointing at the externals file.
 
@@ -34,6 +34,7 @@ Run the deployment root's generator afterwards with `--externals` pointing at th
 | `--identity-client <key>` | the `realm_clients` key of the identity-api client (default `identity-api`) |
 | `--deployment <name>` | the deployment being bound: the deployment whose own-deployment outputs bind (default: the stack's `deployment_name`). Naming another deployment than the stack's own refuses `substrate.blob_container_prefix` (see below) |
 | `--consumed <output>[,...]` | a null output is an area consumed elsewhere, so its key is omitted instead of refused; `substrate.blob_container_prefix` declared here is omitted for a deployment that is not the stack's own |
+| `--deployment-custody openbao` | the deployment keeps its secrets in OpenBao and Terraform authors its role passwords and object-store key (below). Needs both `--secret-inputs` and `--externals` |
 
 The report on stderr lists what was written, omitted and ignored, and which credentials are operator steps.
 
@@ -51,13 +52,31 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | `custody_vault_urls`, `custody_broker_client_ids` | operator step | infra.yaml `hostCustody.credentialBroker.{vaultUrl,clientId}` (the report prints the `jq` block; nothing is written under `credentialCustody`) |
 | `substrate.blob_account`, `blob_endpoint` | secret-inputs | `objectStore.azureAccount`, `objectStore.azureBlobEndpoint` (one account may serve several deployments) |
 | `substrate.blob_endpoint` with no `blob_account` | operator step | an S3 endpoint (DigitalOcean, UpCloud): declare the deployment's S3 `objectStore` keys yourself |
-| `blob_access_key_id`, `blob_secret_access_key` | never written | operator steps |
+| `blob_access_key_id`, `blob_secret_access_key` | never written | operator steps (see `--deployment-custody` below) |
 | `substrate.blob_container_prefix` | secret-inputs | `objectStore.blobContainerPrefix`, only when `--deployment` is the stack's own `deployment_name`. For another deployment of a shared substrate it is refused: declare that deployment's own prefix in its `secret-inputs.yaml` and pass `--consumed substrate.blob_container_prefix` |
 | `postgres_uri`, `kubeconfig_raw`, `blob_primary_access_key`, `substrate.gateway` | never written | operator steps |
 | `substrate.blob_private_ip` | ignored | no deployment reader yet |
-| `postgres_role_passwords` | ignored | role passwords are reconciled from the deployment's sealed secret |
+| `postgres_role_passwords` | ignored | role passwords are reconciled from the deployment's sealed secret (see `--deployment-custody` below) |
 
 Every other stack output is ignored with a reason. An output the table does not know is refused by name, and a sensitive output is refused if it would land in the committed file. A root declares its own extra outputs as not-a-binding with an `xema_bind_root_local_outputs` output (a list of output names).
+
+## With `--deployment-custody openbao`
+
+These replace the rows above; without the option nothing changes.
+
+| Stack output | Goes to | Key |
+| --- | --- | --- |
+| `substrate.blob_endpoint` with no `blob_account`, `blob_region` | secret-inputs | `objectStore.endpoint`, `objectStore.region` (a value you declared is kept) |
+| `blob_access_key_id` | secret-inputs | `objectStore.accessKey`. The output owns this key: it pairs with the secret key |
+| `blob_secret_access_key` | externals | `object-store-secret-key` |
+| `postgres_role_passwords[postgres.role]` | externals | `infra-issued-postgres-role` (refused when `postgres.role` is undeclared) |
+| `postgres_role_passwords[postgres.provisionerRole]` | externals | `infra-issued-postgres-provisioner` |
+| `postgres_role_passwords[temporal.postgresRole]` | externals | `infra-issued-temporal-postgres-role` (declare the role: it is not derived here) |
+| `postgres_role_passwords[<postgres.sharedBiomeDatabase>_pool_admin]` | externals | `infra-issued-postgres-pool-admin` |
+
+The role names are read from `--secret-inputs`. A declared role with no password in the output is refused; an undeclared provisioner or Temporal role, and an absent pool admin, are reported as omitted. The S3 and password outputs must be re-exported by the root. The names are the ones xema-deploy reads at `deploy-secrets/external/<name>`.
+
+`objectStore.publicEndpoint` and `useSsl` are not written: declare them in `secret-inputs.yaml`.
 
 ## Tests
 

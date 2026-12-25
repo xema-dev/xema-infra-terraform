@@ -152,3 +152,19 @@ variable "sql_tls" {
     error_message = "sql_tls: verify-ca and verify-full need ca_file, the path of the database CA certificate (PEM) on the applying machine."
   }
 }
+
+variable "scoped_pool_admin" {
+  description = "The scoped database-pool admin (modules/postgres-tenancy § scoped_pool_admin). Null (default) creates none."
+  type = object({
+    database         = string
+    connection_limit = optional(number, 5)
+  })
+  default = null
+}
+
+variable "scoped_pool_admin_password" {
+  description = "The pool admin's password; required with scoped_pool_admin."
+  type        = string
+  sensitive   = true
+  default     = null
+}

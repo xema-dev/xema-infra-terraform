@@ -4,6 +4,14 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.50.0 — the binder can hand OpenBao deployments their Terraform-authored credentials, and the UpCloud stack creates the pool admin
+
+No root has to change (minor): every new input and option is off by default.
+
+**Binder.** **Why:** a deployment that keeps its secrets in OpenBao reads the role passwords and the S3 secret key that Terraform set, and nothing delivered them. **Now:** `bind-outputs.mjs --deployment-custody openbao` writes them to the externals file and the S3 endpoint, region and access key id to `objectStore` (`tooling/bind/README.md`). **Adopt:** re-export `blob_region` (new on the DigitalOcean and UpCloud stacks) with the other blob outputs.
+
+**Pool admin (UpCloud stack).** New and optional: `postgres_scoped_pool_admin` and `postgres_scoped_pool_admin_password`; `postgres_role_passwords` then carries the pool admin's too. The calling root generates the password, so one apply is enough. Not yet proven on a live database.
+
 ## v0.49.0 — the DigitalOcean and UpCloud SQL steps can verify the database certificate
 
 No root has to change (minor): the default stays `require`.

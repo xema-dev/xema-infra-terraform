@@ -51,7 +51,7 @@ check "public_primary_route" {
 
 module "tenancy" {
   source = "../../../postgres-tenancy"
-  count  = length(var.roles) > 0 || length(var.databases) > 0 ? 1 : 0
+  count  = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null ? 1 : 0
 
   connecting_role     = upcloud_managed_database_postgresql.this.service_username
   connecting_password = upcloud_managed_database_postgresql.this.service_password
@@ -70,4 +70,7 @@ module "tenancy" {
   role_options       = var.role_options
   connect_grants     = var.connect_grants
   extension_template = var.extension_template
+
+  scoped_pool_admin          = var.scoped_pool_admin
+  scoped_pool_admin_password = var.scoped_pool_admin_password
 }
