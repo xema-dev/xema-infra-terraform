@@ -72,6 +72,7 @@
 //
 // WHAT IT DELIBERATELY DOES NOT BIND — read this before "fixing" it
 // ----------------------------------------------------------------
+// This is the rule without --deployment-custody openbao (the option is below).
 // The deployment root MINTS the Postgres role password itself
 // (`shared-postgres-credentials.password` is a GENERATED key of its secret
 // surface, not an external), and its database bootstrap script tells the
@@ -122,6 +123,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -228,7 +230,7 @@ export const DISPOSITIONS = Object.freeze({
   'substrate.blob_endpoint': fif(
     'objectStore.azureBlobEndpoint',
     'substrate.blob_account',
-    'the S3 endpoint of the stack\'s buckets (no blob account, so it is not an Azure endpoint). NOT merged: declare the S3-shaped objectStore keys of the deployment from this value and the `buckets` output, and supply blob_access_key_id / blob_secret_access_key to the deploy\'s external credentials',
+    'the S3 endpoint of the stack\'s buckets (no blob account, so it is not an Azure endpoint). NOT merged: declare the S3-shaped objectStore keys of the deployment from this value and the `buckets` output, and supply blob_access_key_id / blob_secret_access_key to the deploy\'s external credentials (--deployment-custody openbao binds all of it)',
     WhenNull.Omit,
     'no platform object storage on this stack (null)',
   ),
@@ -274,7 +276,7 @@ export const DISPOSITIONS = Object.freeze({
   postgres_host: ign('duplicate of substrate.postgres_host'),
   postgres_port: ign('duplicate of substrate.postgres_port'),
   postgres_uri: op('the ADMIN credential the database bootstrap runs under: `psql "$(terraform output -raw postgres_uri)" -f deployments/<d>/bootstrap/postgres-databases.sql`. It is NOT the role password: the deployment root mints shared-postgres-credentials.password itself and its bootstrap says to create the role with THAT value — no externals name receives a Postgres credential today'),
-  postgres_role_passwords: ign('the passwords the stack happened to set when it created the roles. They are NOT an authority for any role password — the deployment declares those in its sealed secret surface and a scripted path reconciles Postgres to them (apply-postgres-bootstrap.sh for the deployment-wide postgres.role, the provision-service-database-roles workflow for the per-service migrator/runtime pairs). Whatever the stack set is superseded on the next reconcile, so copying it anywhere creates a second value for a fact that already has one'),
+  postgres_role_passwords: ign('without --deployment-custody openbao, the passwords the stack happened to set when it created the roles. They are NOT an authority for any role password — the deployment declares those in its sealed secret surface and a scripted path reconciles Postgres to them (apply-postgres-bootstrap.sh for the deployment-wide postgres.role, the provision-service-database-roles workflow for the per-service migrator/runtime pairs). Whatever the stack set is superseded on the next reconcile, so copying it anywhere creates a second value for a fact that already has one'),
   postgres_databases: ign('duplicate of substrate.postgres_databases'),
   postgres_roles: ign('the roles the stack ensured; the deployment root names its role in postgres.role'),
   kubelet_identity_object_id: ign('duplicate of substrate.kubelet_identity_object_id'),
@@ -295,8 +297,8 @@ export const DISPOSITIONS = Object.freeze({
   rwx_snapshot_age_command: ign('a read-only operator check of snapshot age, scheduled by the deployment if wanted; not a deployment input'),
   blob_region: ign('the region of the stack\'s buckets; bound only with --deployment-custody openbao'),
   buckets: ign('bucket names of the stack\'s platform buckets; the deployment root names them in its own objectStore keys (see substrate.blob_endpoint)'),
-  blob_access_key_id: op('the S3 access key id limited to the stack\'s buckets. Never written by the binder: `terraform output -raw blob_access_key_id` into the deploy\'s external credential for the object store'),
-  blob_secret_access_key: op('the S3 secret access key limited to the stack\'s buckets. Never written by the binder: `terraform output -raw blob_secret_access_key` into the deploy\'s external credential for the object store'),
+  blob_access_key_id: op('the S3 access key id limited to the stack\'s buckets. Without --deployment-custody openbao the binder does not write it: `terraform output -raw blob_access_key_id` into the deploy\'s external credential for the object store'),
+  blob_secret_access_key: op('the S3 secret access key limited to the stack\'s buckets. Without --deployment-custody openbao the binder does not write it: `terraform output -raw blob_secret_access_key` into the deploy\'s external credential for the object store'),
   redis_host: ign('duplicate of substrate.redis_host'),
   redis_port: ign('duplicate of substrate.redis_port'),
   redis_primary_key: x('redis-password', WhenNull.Omit, 'no managed cache on this cloud, or enable_cache = false'),
@@ -324,7 +326,8 @@ const isNil = (v) => v === null || v === undefined;
 function toYamlFragment(sections) {
   const lines = [
     '# GENERATED by xema-infra-terraform tooling/bind/bind-outputs.mjs from `terraform output -json`.',
-    '# Credential-free by construction: every value below came from a NON-sensitive stack output.',
+    '# No password or secret key is written here. The one value from a sensitive output is objectStore.accessKey,',
+    '# an identifier, written under --deployment-custody openbao only.',
     '# Merge into deployments/<d>/secret-inputs.yaml; an explicit key there wins over a derived one.',
   ];
   for (const [section, keys] of Object.entries(sections)) {
@@ -342,6 +345,20 @@ const FRAGMENT_BANNER = '# GENERATED by xema-infra-terraform tooling/bind/bind-o
 // objectStore.accessKey is written under OpenBao custody only, as one pair with the secret key in the externals file.
 const OUTPUT_OWNED_TARGETS = () => new Set([...Object.values(DISPOSITIONS).filter((row) => row.outputOwned).map((row) => row.target), 'objectStore.accessKey']);
 
+// A line that belongs to the block under a `  key:` header: indented further
+// than the key, or a list item at the key's own indent.
+const NESTED_LINE = /^(?: {3,}\S|  -(?:\s|$))/;
+
+/** The last line of the block that the `  key:` header at `at` opens, or `at` when none follows. */
+function blockEnd(lines, at) {
+  let end = at;
+  for (let i = at + 1; i < lines.length; i += 1) {
+    if (NESTED_LINE.test(lines[i])) end = i;
+    else if (!/^\s*(#.*)?$/.test(lines[i])) break;
+  }
+  return end;
+}
+
 /** A two-level secret-inputs file as `section → { header, keys, end, opaque }`, with what makes it unreadable. */
 function indexSecretInputs(lines) {
   // Index: section → { header: line index, keys: Map<key, { index, value }>, end: last line index of the section }
@@ -358,14 +375,25 @@ function indexSecretInputs(lines) {
       sections.set(header[1], current);
       continue;
     }
+    // A nested map or list under a key: its end is provable by indentation.
+    const opens = line.match(/^  ([A-Za-z_][\w-]*):\s*(#.*)?$/);
+    if (opens && current) {
+      const end = blockEnd(lines, i);
+      if (end > i) {
+        current.keys.set(opens[1], { index: i, raw: null, nested: true });
+        current.end = end;
+        i = end;
+        continue;
+      }
+    }
     const scalar = line.match(/^  ([A-Za-z_][\w-]*):\s*(\S.*?)\s*$/);
     if (scalar && current && !/^[|>]/.test(scalar[2])) {
       current.keys.set(scalar[1], { index: i, raw: scalar[2] });
       current.end = i;
       continue;
     }
-    // Anything else — a top-level scalar, a nested mapping, a list item, a
-    // block scalar — belongs to the current section and makes it unreadable
+    // Anything else — a top-level scalar, a block scalar, an indentation this
+    // does not know — belongs to the current section and makes it unreadable
     // here. It is a problem only if the fragment needs to write into it.
     if (current) {
       current.opaque ??= [];
@@ -397,20 +425,20 @@ const unquote = (raw) => {
 /**
  * A committed `secret-inputs.yaml` is a two-level mapping — `<section>:` at
  * column 0, `  <key>: <scalar>` two spaces in — with comments and blank lines
- * anywhere. That shape is edited LINE BY LINE so every byte the owner wrote
+ * anywhere; a key may also open a nested map or list, kept as it is. That shape is edited LINE BY LINE so every byte the owner wrote
  * survives: a derived key the file lacks is appended at the end of its
  * section (or the section is appended at the end of the file); a key the file
  * carries is left as it is, and reported as `same` or `kept` (differs from
  * the stack — the owner's value wins). A line inside a TARGET section that is
- * not one of those shapes (a nested mapping, a block scalar, a list) is
- * refused by line number: this merge cannot prove where such a section ends,
- * so it will not write into it. Sections the fragment does not touch are
+ * not one of those shapes (a block scalar, another indentation) is refused by
+ * line number: this merge cannot prove where such a section ends, so it will
+ * not write into it. Sections the fragment does not touch are
  * never read closely and never changed.
  *
  * Zero dependencies on purpose — the script ships in the release tree with
  * nothing to install — so this is not a YAML parser and does not claim to be.
  */
-export function mergeIntoSecretInputs(existing, fragment) {
+export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = false } = {}) {
   const lines = existing.split('\n');
   const trailingNewline = existing.endsWith('\n');
   if (trailingNewline) lines.pop();
@@ -438,7 +466,7 @@ export function mergeIntoSecretInputs(existing, fragment) {
     }
     if (section.opaque) {
       throw new BindError(
-        `cannot merge into section '${sectionName}' of the existing secret-inputs file: line(s) ${section.opaque.join(', ')} are not \`  key: value\` scalars, so this merge cannot tell where the section ends. It is left untouched; add ${Object.keys(keys).map((k) => `${sectionName}.${k}`).join(', ')} by hand.`,
+        `cannot merge into section '${sectionName}' of the existing secret-inputs file: line(s) ${section.opaque.join(', ')} are not \`  key: value\` scalars or a \`  key:\` block, so this merge cannot tell where the section ends. It is left untouched; add ${Object.keys(keys).map((k) => `${sectionName}.${k}`).join(', ')} by hand.`,
       );
     }
     for (const [key, value] of Object.entries(keys)) {
@@ -449,9 +477,12 @@ export function mergeIntoSecretInputs(existing, fragment) {
         report.added.push(`${sectionName}.${key}`);
         continue;
       }
+      if (present.nested) {
+        throw new BindError(`cannot merge: the existing secret-inputs file declares ${sectionName}.${key} as a nested block (line ${present.index + 1}), and the stack output is a scalar. It is left untouched.`);
+      }
       const declared = unquote(present.raw);
       if (declared === String(value)) report.same.push(`${sectionName}.${key}`);
-      else if (owned.has(`${sectionName}.${key}`)) {
+      else if (outputOwnsAll || owned.has(`${sectionName}.${key}`)) {
         // The output owns this key: the new value replaces the old one, and the
         // report says both. A trailing comment is dropped with the old value.
         lines[present.index] = `  ${key}: ${JSON.stringify(String(value))}`;
@@ -553,7 +584,9 @@ function bindOpenBaoCustody({ entries, consumedSet, secretInputs, fragment, exte
   const { sections } = indexSecretInputs((secretInputs ?? '').split('\n'));
   const declared = (target) => {
     const [section, key] = target.split('.');
-    const raw = sections.get(section)?.keys.get(key)?.raw;
+    const present = sections.get(section)?.keys.get(key);
+    if (present?.nested) throw new BindError(`secret-inputs.yaml declares ${target} as a nested block, not a role name`);
+    const raw = present?.raw;
     return raw === undefined ? fragment[section]?.[key] : unquote(raw);
   };
   const bound = new Set();
@@ -801,40 +834,65 @@ function printReport(report) {
   section('ignored (no consumer in the deployment root)', report.ignored);
 }
 
+/**
+ * Write credentials to `target`, 0600 from the first byte: a new file beside
+ * it, renamed over it, so a looser mode on an existing file never holds them.
+ */
+function writeSecretFile(target, text) {
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temporary, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    fs.chmodSync(temporary, 0o600);
+    fs.renameSync(temporary, target);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+}
+
 export function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   const raw = args.from ? fs.readFileSync(args.from, 'utf8') : fs.readFileSync(0, 'utf8');
   let doc;
   try {
     doc = JSON.parse(raw);
-  } catch (error) {
-    throw new BindError(`input is not the JSON that 'terraform output -json' prints: ${error.message}`);
+  } catch {
+    // Never the parser's own message: it quotes the input, which holds credentials.
+    throw new BindError("input is not the JSON that 'terraform output -json' prints");
   }
-  if (args.externals) assertOutsideWorkTree(args.externals);
+  // A symlink is written through, so both its own directory and its target's must be outside.
+  let externalsTarget = args.externals;
+  if (args.externals) {
+    assertOutsideWorkTree(args.externals);
+    if (fs.existsSync(args.externals)) {
+      externalsTarget = fs.realpathSync(args.externals);
+      assertOutsideWorkTree(externalsTarget);
+    }
+  }
   const existing = args.secretInputs && fs.existsSync(args.secretInputs) ? fs.readFileSync(args.secretInputs, 'utf8') : null;
   const { fragment, externals, report } = bind(doc, { identityClient: args.identityClient, consumed: args.consumed, deployment: args.deployment, custody: args.custody, secretInputs: existing });
   if (args.secretInputs) {
     const keyCount = Object.values(fragment).reduce((n, s) => n + Object.keys(s).length, 0);
-    if (existing === null || existing.startsWith(FRAGMENT_BANNER) || existing.trim() === '') {
+    const ownFragment = existing?.startsWith(FRAGMENT_BANNER) ?? false;
+    if (existing === null || existing.trim() === '' || (ownFragment && args.custody === null)) {
       // Absent, empty, or a prior fragment of this script's own: written whole.
       fs.writeFileSync(args.secretInputs, toYamlFragment(fragment), 'utf8');
-      process.stderr.write(`wrote ${args.secretInputs} (${keyCount} key(s), no sensitive value)\n`);
+      process.stderr.write(`wrote ${args.secretInputs} (${keyCount} key(s), no password or secret key)\n`);
     } else {
       // A file somebody else wrote — the committed secret-inputs.yaml: MERGED,
       // every existing byte preserved; an explicit key wins over a derived one.
-      const merged = mergeIntoSecretInputs(existing, fragment);
+      // A prior fragment of this script's own reaches here under custody only:
+      // the keys the owner added survive, and the outputs own the derived ones.
+      const merged = mergeIntoSecretInputs(existing, fragment, { outputOwnsAll: ownFragment });
       if (merged.text !== existing) fs.writeFileSync(args.secretInputs, merged.text, 'utf8');
       process.stderr.write(
-        `merged into ${args.secretInputs}: ${merged.report.added.length} key(s) added, ${merged.report.same.length} already equal, ${merged.report.replaced.length} replaced, ${merged.report.kept.length} kept as declared (no sensitive value)\n`,
+        `merged into ${args.secretInputs}: ${merged.report.added.length} key(s) added, ${merged.report.same.length} already equal, ${merged.report.replaced.length} replaced, ${merged.report.kept.length} kept as declared (no password or secret key)\n`,
       );
       report.merged = merged.report;
     }
   }
   if (args.externals) {
-    // JSON is YAML; the generator loads the file with a YAML parser. 0600 on
-    // create, and chmod afterwards for the case the file already existed.
-    fs.writeFileSync(args.externals, `${JSON.stringify(externals, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-    fs.chmodSync(args.externals, 0o600);
+    // JSON is YAML; the generator loads the file with a YAML parser.
+    writeSecretFile(externalsTarget, `${JSON.stringify(externals, null, 2)}\n`);
     process.stderr.write(`wrote ${args.externals} (${Object.keys(externals).length} credential(s), mode 0600)\n`);
   }
   printReport(report);

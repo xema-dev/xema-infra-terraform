@@ -20,7 +20,7 @@ terraform output -json \
 node tooling/bind/bind-outputs.mjs --from outputs.json --secret-inputs ... --externals ...
 ```
 
-`--secret-inputs` merges into the committed file: derived keys that are missing are added, everything else is preserved, and a key you declared with a different value is kept and reported, except a key the stack output owns (`postgres.privateEndpointAddress`, and `objectStore.accessKey` under `--deployment-custody`), which is replaced and reported. A file whose shape the merge cannot read is refused and left untouched.
+`--secret-inputs` merges into the committed file: derived keys that are missing are added, everything else is preserved, and a key you declared with a different value is kept and reported, except a key the stack output owns (`postgres.privateEndpointAddress`, and `objectStore.accessKey` under `--deployment-custody`), which is replaced and reported. A nested map or list under a key is kept as it is. A file whose shape the merge cannot read is refused and left untouched. A file the binder wrote whole (its generated banner) is rewritten whole; under `--deployment-custody` it is merged instead, the outputs owning every derived key, so the role names you added to it survive.
 
 Run the deployment root's generator afterwards with `--externals` pointing at the externals file.
 
@@ -52,7 +52,7 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | `custody_vault_urls`, `custody_broker_client_ids` | operator step | infra.yaml `hostCustody.credentialBroker.{vaultUrl,clientId}` (the report prints the `jq` block; nothing is written under `credentialCustody`) |
 | `substrate.blob_account`, `blob_endpoint` | secret-inputs | `objectStore.azureAccount`, `objectStore.azureBlobEndpoint` (one account may serve several deployments) |
 | `substrate.blob_endpoint` with no `blob_account` | operator step | an S3 endpoint (DigitalOcean, UpCloud): declare the deployment's S3 `objectStore` keys yourself |
-| `blob_access_key_id`, `blob_secret_access_key` | never written | operator steps (see `--deployment-custody` below) |
+| `blob_access_key_id`, `blob_secret_access_key` | not written without `--deployment-custody` | operator steps (see `--deployment-custody` below) |
 | `substrate.blob_container_prefix` | secret-inputs | `objectStore.blobContainerPrefix`, only when `--deployment` is the stack's own `deployment_name`. For another deployment of a shared substrate it is refused: declare that deployment's own prefix in its `secret-inputs.yaml` and pass `--consumed substrate.blob_container_prefix` |
 | `postgres_uri`, `kubeconfig_raw`, `blob_primary_access_key`, `substrate.gateway` | never written | operator steps |
 | `substrate.blob_private_ip` | ignored | no deployment reader yet |
@@ -62,7 +62,7 @@ Every other stack output is ignored with a reason. An output the table does not 
 
 ## With `--deployment-custody openbao`
 
-These replace the rows above; without the option nothing changes.
+These replace the rows above; without the option nothing changes. The externals file is written 0600 and renamed into place.
 
 | Stack output | Goes to | Key |
 | --- | --- | --- |
