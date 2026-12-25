@@ -127,3 +127,18 @@ run "stated_limits_override_the_app_and_org_provisioner_roles" {
     error_message = "a stated connection_limit overrides per role; the attributes it leaves unset keep the stack's options."
   }
 }
+
+run "a_valid_postgres_firewall_rule_reaches_the_server" {
+  command = plan
+
+  variables {
+    postgres_network_access        = "public"
+    postgres_public_firewall_rules = { office = { start_ip_address = "203.0.113.0", end_ip_address = "203.0.113.255" } }
+  }
+
+  assert {
+    condition = (module.postgres[0].public_firewall_rules
+    == { office = { start_ip_address = "203.0.113.0", end_ip_address = "203.0.113.255" } })
+    error_message = "the stack's firewall rules must be the ones created on the server"
+  }
+}

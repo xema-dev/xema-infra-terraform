@@ -8,7 +8,7 @@ was committed, but what a `main.tf` + tfvars have to say differently.
 
 Two inputs are stricter (minor). Read **Adopt** before upgrading.
 
-**Database CA.** **Why:** a rotated CA was never taken over, and a consumed server had none. **Now:** `bind-outputs.mjs` owns `postgres.caCertificate`: a run after a CA rotation replaces it. It stays where the stack has none (UpCloud), and where the file keeps your own `postgres.directHost` that differs from the stack's. The Azure and DigitalOcean stacks output `postgres_ca_certificate` also for a database they only consume (DigitalOcean: `existing_database_cluster_id`, read with a token that has `database:read`; the id must be known at plan). The value does nothing until the deployment is rendered by an `xema-deploy` that reads `postgres.caCertificate` (on its `develop` since `74d28bffde`, in no tagged release yet). Not yet proven against a live server.
+**Database CA.** **Why:** a rotated CA was never taken over, and a consumed server had none. **Now:** `bind-outputs.mjs` owns `postgres.caCertificate`: a run after a CA rotation replaces it. It stays where the stack has none (UpCloud), and beside a `postgres.directHost` of your own that the stack does not report as its host, a consumed database included; where the stack reports another host, none is added. The Azure and DigitalOcean stacks output `postgres_ca_certificate` also for a database they only consume (DigitalOcean: `existing_database_cluster_id`, read with a token that has `database:read`; the id must be known at plan). The value does nothing until the deployment is rendered by an `xema-deploy` that reads `postgres.caCertificate` (on its `develop` since `74d28bffde`, in no tagged release yet). Not yet proven against a live server.
 
 **Binder.** A value may be written as a block scalar (`caCertificate: |`). A run that rewrites a bannered file names the keys it drops.
 
@@ -22,7 +22,8 @@ Two inputs are stricter (minor). Read **Adopt** before upgrading.
 
 - List narrower Azure firewall ranges. A server that relied on "allow Azure services" must name the addresses that reach it. The rules are checked on a private server too, which ignores them: remove or narrow them there.
 - A `terraform test` of a root that passes one of those passwords with nothing that uses it now fails on the warning.
-- On an Azure or DigitalOcean deployment a different `postgres.caCertificate` you wrote is replaced, unless your own `postgres.directHost` is kept.
+- On an Azure or DigitalOcean deployment a different `postgres.caCertificate` you wrote is replaced, unless it is beside a `postgres.directHost` of your own as above. On a consumed database check that an added CA is that database's, and after its rotation delete the key and run the binder again.
+- DigitalOcean consume mode: `do_token` needs `database:read`, and `existing_database_cluster_id` must be known at plan.
 - A source mirror or vendored copy of `providers/azure/managed-postgres` needs its new sibling `providers/azure/postgres-public-roots`.
 
 ## v0.51.0 — every cloud outputs its database CA, and a custody run's keys survive the next run

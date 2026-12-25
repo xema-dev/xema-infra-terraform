@@ -876,7 +876,7 @@ variable "existing_postgres_server_id" {
 }
 
 variable "existing_postgres_host" {
-  description = "FQDN of that existing server, for the postgresql provider when enable_managed_postgres = false (platform_databases tenancy, extension owner roles). Terraform connects to it DIRECTLY over SQL, so it must resolve and be reachable from where Terraform runs. It must be a Flexible Server: postgres_ca_certificate gives its public roots, which verify no other host — for a private server, an in-VNet runner whose VNet is linked to the server's privatelink zone (README § Consume mode)."
+  description = "FQDN of that existing server, for the postgresql provider when enable_managed_postgres = false (platform_databases tenancy, extension owner roles). Terraform connects to it DIRECTLY over SQL, so it must resolve and be reachable from where Terraform runs. — for a private server, an in-VNet runner whose VNet is linked to the server's privatelink zone (README § Consume mode). It must be a Flexible Server: postgres_ca_certificate gives the Flexible Server public roots, which verify no other host."
   type        = string
   default     = ""
 }
