@@ -2,8 +2,7 @@
 #   tofu test -test-directory=tests-mock
 #
 # A public server's firewall rules may not open it to the internet or to every
-# Azure customer, and a password given alone still reaches modules/postgres-tenancy,
-# whose checks say it is ignored.
+# Azure customer, and a password given alone is reported as unused.
 
 mock_provider "azurerm" {
   mock_resource "azurerm_postgresql_flexible_server" {
@@ -59,6 +58,26 @@ run "one_address_more_than_a_slash_8_is_refused" {
   expect_failures = [var.public_firewall_rules]
 }
 
+run "an_end_below_the_start_is_refused" {
+  command = plan
+
+  variables {
+    public_firewall_rules = { reversed = { start_ip_address = "10.0.0.2", end_ip_address = "10.0.0.1" } }
+  }
+
+  expect_failures = [var.public_firewall_rules]
+}
+
+run "allow_azure_services_written_with_zeros_is_refused" {
+  command = plan
+
+  variables {
+    public_firewall_rules = { azure = { start_ip_address = "000.000.000.000", end_ip_address = "0.0.0.0" } }
+  }
+
+  expect_failures = [var.public_firewall_rules]
+}
+
 run "something_that_is_no_address_is_refused" {
   command = plan
 
@@ -79,42 +98,24 @@ run "allow_azure_services_is_refused" {
   expect_failures = [var.public_firewall_rules]
 }
 
-# The module is created only to warn, and a test fails on any warning:
-# targeting it leaves its check unjudged.
-run "a_pool_admin_password_alone_reaches_tenancy" {
+run "a_pool_admin_password_alone_warns_and_creates_no_tenancy" {
   command = plan
-
-  plan_options {
-    target = [module.tenancy]
-  }
 
   variables {
     scoped_pool_admin_password = "minted-by-the-secrets-phase"
-    ownership_marker           = "xema-deploy:managed deployment=acme"
   }
 
-  assert {
-    condition     = length(module.tenancy) == 1
-    error_message = "the module that warns about the ignored password must be created."
-  }
+  expect_failures = [check.password_without_tenancy]
 }
 
-run "a_pooler_auth_password_alone_reaches_tenancy" {
+run "a_pooler_auth_password_alone_warns_and_creates_no_tenancy" {
   command = plan
-
-  plan_options {
-    target = [module.tenancy]
-  }
 
   variables {
     pooler_auth_password = "minted-by-the-secrets-phase"
-    ownership_marker     = "xema-deploy:managed deployment=acme"
   }
 
-  assert {
-    condition     = length(module.tenancy) == 1
-    error_message = "the module that warns about the ignored password must be created."
-  }
+  expect_failures = [check.password_without_tenancy]
 }
 
 run "nothing_asked_creates_no_tenancy" {

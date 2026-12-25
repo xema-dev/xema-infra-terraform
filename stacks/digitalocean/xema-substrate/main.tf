@@ -31,15 +31,16 @@ module "cluster" {
 # When NOT creating the cluster, read the existing one by name: the
 # kubernetes/helm providers target it for the in-cluster addons, and the
 # database firewall admits it.
-# A consumed database cluster's CA, for the workloads that verify it.
-data "digitalocean_database_ca" "existing" {
-  count      = !var.enable_managed_postgres && var.existing_database_cluster_id != "" ? 1 : 0
-  cluster_id = var.existing_database_cluster_id
-}
-
 data "digitalocean_kubernetes_cluster" "existing" {
   count = (!var.enable_cluster && (local.needs_kube || local.firewall_needs_consumed_cluster)) ? 1 : 0
   name  = local.cluster_name
+}
+
+# A consumed database cluster's CA, for the workloads that verify it. The token
+# needs database:read, and the id must be known at plan (it decides the count).
+data "digitalocean_database_ca" "existing" {
+  count      = !var.enable_managed_postgres && var.existing_database_cluster_id != "" ? 1 : 0
+  cluster_id = var.existing_database_cluster_id
 }
 
 check "consumed_cluster_admitted" {

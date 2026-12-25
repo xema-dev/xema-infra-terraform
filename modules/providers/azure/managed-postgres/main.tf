@@ -162,14 +162,24 @@ module "public_roots" {
   source = "../postgres-public-roots"
 }
 
+# Whether anything is asked of the server's inside. No password counts: under
+# OpenBao custody one is unknown at plan, and a count may not be.
+locals {
+  tenancy_requested = (length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null
+  || var.extension_template != null || var.pooler_auth != null || var.pooler_auth_grants != null)
+}
+
+# Without a tenancy no module is there to say a password is ignored.
+check "password_without_tenancy" {
+  assert {
+    condition     = local.tenancy_requested ? true : nonsensitive(var.scoped_pool_admin_password == null && var.pooler_auth_password == null)
+    error_message = "scoped_pool_admin_password or pooler_auth_password is set with nothing that uses it: the password is unused."
+  }
+}
+
 module "tenancy" {
   source = "../../../postgres-tenancy"
-  # A password given alone creates the module too, so its check says it is
-  # ignored. Asked second: under OpenBao custody a password is unknown at plan,
-  # and it must not make the count of a tenancy that exists anyway unknown.
-  count = (length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null
-    || var.pooler_auth != null || var.pooler_auth_grants != null) ? 1 : (
-  nonsensitive(var.scoped_pool_admin_password != null || var.pooler_auth_password != null) ? 1 : 0)
+  count  = local.tenancy_requested ? 1 : 0
 
   connecting_role     = var.administrator_login
   connecting_password = local.administrator_password

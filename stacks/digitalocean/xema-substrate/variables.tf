@@ -337,7 +337,7 @@ variable "postgres_roles" {
 }
 
 variable "existing_database_cluster_id" {
-  description = "Provider id of an existing managed-Postgres cluster to host extension-claimed dedicated databases when enable_managed_postgres = false."
+  description = "Provider id of an existing managed-Postgres cluster to host extension-claimed dedicated databases when enable_managed_postgres = false. Its CA is read for the postgres_ca_certificate output: do_token needs the database:read scope, and the id must be known at plan."
   type        = string
   default     = ""
 }

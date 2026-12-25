@@ -82,18 +82,22 @@ variable "public_firewall_rules" {
   }))
   default = {}
 
+  # The one copy of the rule: the Azure substrate stack's input passes through here.
   validation {
     condition = alltrue([for r in values(var.public_firewall_rules) : try(
       can(cidrnetmask("${r.start_ip_address}/32")) && can(cidrnetmask("${r.end_ip_address}/32")) &&
       sum([for i, octet in split(".", r.end_ip_address) : tonumber(octet) * pow(256, 3 - i)]) -
+      sum([for i, octet in split(".", r.start_ip_address) : tonumber(octet) * pow(256, 3 - i)]) >= 0 &&
+      sum([for i, octet in split(".", r.end_ip_address) : tonumber(octet) * pow(256, 3 - i)]) -
       sum([for i, octet in split(".", r.start_ip_address) : tonumber(octet) * pow(256, 3 - i)]) < pow(2, 24),
     false)])
-    error_message = "public_firewall_rules entries must be IPv4 ranges no wider than /8: a few wider ones together open the database to the whole internet."
+    error_message = "public_firewall_rules (the stack input postgres_public_firewall_rules) entries must be IPv4 ranges, the end not below the start, no wider than /8: a few wider ones together open the database to the whole internet."
   }
 
   validation {
-    condition     = alltrue([for r in values(var.public_firewall_rules) : !(r.start_ip_address == "0.0.0.0" && r.end_ip_address == "0.0.0.0")])
-    error_message = "public_firewall_rules must not contain 0.0.0.0-0.0.0.0: Azure reads it as \"allow Azure services\", which admits every Azure customer."
+    condition = alltrue([for r in values(var.public_firewall_rules) : try(
+    sum([for octet in concat(split(".", r.start_ip_address), split(".", r.end_ip_address)) : tonumber(octet)]) > 0, false)])
+    error_message = "public_firewall_rules (the stack input postgres_public_firewall_rules) must not contain 0.0.0.0-0.0.0.0: Azure reads it as \"allow Azure services\", which admits every Azure customer."
   }
 }
 

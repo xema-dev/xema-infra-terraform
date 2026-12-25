@@ -915,6 +915,34 @@ test('CLI: a rewrite of its own fragment names every key and line it drops, neve
   });
 });
 
+test('merge: a rotated block scalar that ends the file, with a section still to append', () => {
+  const doc = fixture('azure');
+  doc.postgres_ca_certificate.value = pem('TkVX');
+  const { fragment } = bind(doc);
+  const only = { postgres: { caCertificate: fragment.postgres.caCertificate }, keycloak: fragment.keycloak };
+  const { text } = mergeIntoSecretInputs(`postgres:\n${blockOf('|', pem('T0xE'))}`, only);
+  assert.equal(text, `postgres:\n  caCertificate: ${JSON.stringify(pem('TkVX'))}\n\nkeycloak:\n  issuer: ${JSON.stringify(fragment.keycloak.issuer)}\n`);
+});
+
+test('merge: the CA stays with a host the owner keeps, and follows the stack with the stack\'s host', () => {
+  const doc = fixture('azure');
+  doc.postgres_ca_certificate.value = pem('TkVX');
+  const { fragment } = bind(doc);
+  const mine = JSON.stringify(pem('T0xE'));
+  const file = (hostLine) => `postgres:\n${hostLine}  caCertificate: ${mine}\n`;
+
+  const kept = mergeIntoSecretInputs(file('  directHost: pg.acme.internal\n'), fragment);
+  assert.ok(kept.text.includes(`  caCertificate: ${mine}\n`), kept.text);
+  assert.deepEqual(kept.report.replaced, []);
+  assert.ok(kept.report.kept.some((line) => line.startsWith('postgres.caCertificate: kept as declared, because postgres.directHost')));
+
+  for (const hostLine of ['', `  directHost: ${fragment.postgres.directHost}\n`]) {
+    assert.ok(!mergeIntoSecretInputs(file(hostLine), fragment).text.includes(mine), hostLine);
+  }
+  // The binder's own fragment: the host is replaced, so the CA is too.
+  assert.ok(!mergeIntoSecretInputs(file('  directHost: pg.acme.internal\n'), fragment, { outputOwnsAll: true }).text.includes(mine));
+});
+
 // `terraform output -json` leaves a null root output out altogether.
 test('the database CA is bound where the stack outputs one, and its absence is an omission', () => {
   const doc = fixture('digitalocean');

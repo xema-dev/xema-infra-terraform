@@ -28,7 +28,7 @@ module "postgres" {
 ```
 
 - Roles and grants need the `postgresql` provider, configured by the root from the `host`, `administrator_login` and `administrator_password` outputs, with `superuser = false` and `sslmode = "require"`.
-- A `private` server answers only inside the VNet, so `terraform apply` must run from inside it (a VPN, bastion or runner). `network_access = "public"` needs explicit `public_firewall_rules`, each a /8 at most; `0.0.0.0`-`0.0.0.0` ("allow Azure services", which admits every Azure customer) is refused.
+- A `private` server answers only inside the VNet, so `terraform apply` must run from inside it (a VPN, bastion or runner). `network_access = "public"` needs explicit `public_firewall_rules`, each ending no lower than it starts and a /8 at most; `0.0.0.0`-`0.0.0.0` ("allow Azure services", which admits every Azure customer) is refused.
 - `node_count` is `1`, or `2` for zone-redundant HA.
 - `ca_certificate` is the two public roots Microsoft documents (DigiCert Global Root G2, Microsoft RSA Root CA 2017), from [`postgres-public-roots`](../postgres-public-roots/README.md).
 - Passwords are generated and kept in state. Set `generate_administrator_password = false` to supply your own.

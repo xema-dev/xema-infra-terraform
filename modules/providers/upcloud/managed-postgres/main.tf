@@ -59,13 +59,23 @@ locals {
   }
 }
 
+# Whether anything is asked of the server's inside. The password does not count:
+# under OpenBao custody it is unknown at plan, and a count may not be.
+locals {
+  tenancy_requested = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null
+}
+
+# Without a tenancy no module is there to say the password is ignored.
+check "password_without_tenancy" {
+  assert {
+    condition     = local.tenancy_requested ? true : nonsensitive(var.scoped_pool_admin_password == null)
+    error_message = "scoped_pool_admin_password is set with nothing that uses it: the password is unused."
+  }
+}
+
 module "tenancy" {
   source = "../../../postgres-tenancy"
-  # A password given alone creates the module too, so its check says it is
-  # ignored. Asked second: under OpenBao custody it is unknown at plan, and it
-  # must not make the count of a tenancy that exists anyway unknown.
-  count = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null ? 1 : (
-  nonsensitive(var.scoped_pool_admin_password != null) ? 1 : 0)
+  count  = local.tenancy_requested ? 1 : 0
 
   connecting_role     = upcloud_managed_database_postgresql.this.service_username
   connecting_password = upcloud_managed_database_postgresql.this.service_password
