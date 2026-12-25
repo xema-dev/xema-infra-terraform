@@ -424,7 +424,7 @@ variable "cluster_auto_scaler_profile" {
 }
 
 variable "cluster_authorized_ip_ranges" {
-  description = "CIDRs allowed to reach the Kubernetes API server (created cluster only). Empty leaves it unrestricted; a range shorter than /8 is refused."
+  description = "CIDRs allowed to reach the Kubernetes API server (created cluster only). Empty leaves it open to every address, with a warning; a range shorter than /8 is refused."
   type        = list(string)
   default     = []
 }

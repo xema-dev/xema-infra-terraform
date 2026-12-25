@@ -97,4 +97,4 @@ REVOKE "<auth_user>", "<auth database owner>" FROM "<former role>" GRANTED BY "<
 | `extension_template` | no | `{ name, extensions = [] }`: the org database pool's extension template; see above. |
 | `scoped_pool_admin_password` | with `scoped_pool_admin` | The pool admin password, from the secrets phase or the calling root (sensitive); set without `scoped_pool_admin`, a warning and nothing created. |
 
-Outputs: `databases`, `roles`, `role_passwords`, `role_ownership_markers`, `extensions`, `extension_template`, `pool_admin_role`.
+Outputs: `databases`, `roles`, `role_passwords`, `role_ownership_markers`, `extensions`, `extension_template`, `pool_admin_role`, `role_settings`, `connect_grants`, `sql_connection`.

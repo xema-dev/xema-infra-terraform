@@ -59,7 +59,7 @@ module "cluster" {
 | `node_os_upgrade_channel` | no | `NodeImage`, `SecurityPatch`, `Unmanaged`, `None`, or null (Azure's NodeImage). |
 | `maintenance_window_auto_upgrade` | no | Window for automatic cluster upgrades; null sets none. |
 | `maintenance_window_node_os` | no | Window for node OS upgrades; null sets none. |
-| `authorized_ip_ranges` | no | CIDRs allowed to reach the Kubernetes API server. |
+| `authorized_ip_ranges` | no | CIDRs allowed to reach the Kubernetes API server. Empty on a public cluster leaves it open to every address: the `api_is_restricted` check warns. |
 | `outbound_type` | no | AKS egress: "loadBalancer" (default — AKS provisions its own public egress address), "userDefinedRouting... |
 | `route_table_id` | no | Id of the route table associated with node_subnet_id. |
 | `custom_ca_trust_certificates` | no | PEM CA certificates added to every node's OS trust store. |

@@ -62,7 +62,7 @@ variable "management_runner" {
     reaches the private services over SSH. null = no runner (only when every
     backing service is public and the PostgreSQL server is public too).
       - ssh_public_keys   : required, non-empty — password login is disabled
-      - allowed_ssh_cidrs : required, non-empty — the whole internet is refused
+      - allowed_ssh_cidrs : required, non-empty; a range shorter than /8 is refused
       - vm_size           : optional, default Standard_B2als_v2
       - zone              : optional availability zone "1", "2" or "3"; empty lets Azure choose
   EOT

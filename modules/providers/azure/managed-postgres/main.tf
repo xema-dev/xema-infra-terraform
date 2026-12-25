@@ -160,7 +160,8 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "this" {
 
 module "tenancy" {
   source = "../../../postgres-tenancy"
-  count  = length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null ? 1 : 0
+  count = (length(var.roles) > 0 || length(var.databases) > 0 || var.scoped_pool_admin != null || var.extension_template != null
+  || var.pooler_auth != null || var.pooler_auth_grants != null) ? 1 : 0
 
   connecting_role     = var.administrator_login
   connecting_password = local.administrator_password

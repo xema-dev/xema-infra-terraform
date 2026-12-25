@@ -65,3 +65,79 @@ run "an_extension_template_alone_reaches_tenancy" {
     error_message = "extension_template must not be dropped when no role or database is listed."
   }
 }
+
+run "pooler_auth_alone_reaches_tenancy" {
+  command = plan
+
+  variables {
+    roles                      = []
+    databases                  = []
+    database_owners            = {}
+    scoped_pool_admin          = null
+    scoped_pool_admin_password = null
+    pooler_auth = {
+      auth_user        = "acme_pooler_auth"
+      owner            = "acme_pooler_owner"
+      database         = "acme_pooler"
+      connection_limit = 2
+      bootstrap_sql    = "SELECT 1;"
+      database_sql     = "SELECT 1;"
+    }
+    pooler_auth_password = "minted-by-the-secrets-phase"
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "pooler_auth must not be dropped when no role or database is listed."
+  }
+}
+
+run "pooler_auth_grants_alone_reaches_tenancy" {
+  command = plan
+
+  variables {
+    roles                      = []
+    databases                  = []
+    database_owners            = {}
+    scoped_pool_admin          = null
+    scoped_pool_admin_password = null
+    pooler_auth_grants         = { owner = "acme_pooler_owner", database = "acme_pooler", sql = "SELECT 1;" }
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "pooler_auth_grants must not be dropped when no role or database is listed."
+  }
+}
+
+# modules/postgres-tenancy refuses these (its own tests). The refusal is only
+# reachable if the lone input creates the module, which a run of this module can
+# assert with the child overridden: expect_failures cannot name its resources.
+run "a_lone_scoped_pool_admin_reaches_the_tenancy_refusal" {
+  command = plan
+
+  variables {
+    roles              = []
+    databases          = []
+    database_owners    = {}
+    extension_template = null
+  }
+
+  override_module {
+    target = module.tenancy
+    outputs = {
+      databases              = []
+      role_settings          = {}
+      role_passwords         = {}
+      role_ownership_markers = {}
+      connect_grants         = {}
+      extension_template     = null
+      pool_admin_role        = null
+    }
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "scoped_pool_admin must not be dropped when nothing else is listed."
+  }
+}
