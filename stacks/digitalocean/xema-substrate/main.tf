@@ -154,6 +154,10 @@ resource "terraform_data" "input_guards" {
       error_message = "create_vpc and buckets need deployment_name: every name is derived from it."
     }
     precondition {
+      condition     = (length(var.buckets) == 0 && length(local.ext_buckets) == 0) || (var.do_spaces_access_id != "" && var.do_spaces_secret_key != "")
+      error_message = "buckets (var.buckets or an extension's object_buckets) need do_spaces_access_id and do_spaces_secret_key: Spaces does not accept do_token."
+    }
+    precondition {
       condition     = var.postgres_allowed_addresses == null || var.enable_cluster || var.cluster_name != "" || local.needs_kube || try(length(var.postgres_allowed_addresses) > 0, false)
       error_message = "postgres_allowed_addresses = [] means \"the cluster only\", and this stack neither creates one nor is given cluster_name: it would set no firewall. Set cluster_name, list the addresses or leave it null."
     }

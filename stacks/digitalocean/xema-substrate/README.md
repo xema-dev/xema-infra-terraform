@@ -39,7 +39,7 @@ Extension-claimed databases and users are not affected.
 
 ## Verified TLS for the SQL steps
 
-`postgres_sslmode = "verify-ca"` or `"verify-full"` checks the server's certificate. It needs `sh` on the applying machine. Every plan writes the cluster's CA to `.terraform/postgres-ca-<postgres_name>.pem` in the root, and `psql` and the `postgresql` provider read it at apply. A saved plan applied on another machine or in a fresh checkout does not write it again: carry that file with the plan, or the apply fails.
+`postgres_sslmode = "verify-ca"` or `"verify-full"` checks the server's certificate. It needs `sh` on the applying machine. Terraform writes the cluster's CA to `.terraform/postgres-ca-<postgres_name>.pem` in the root, and `psql` and the `postgresql` provider read it at apply. It is written on every plan of an existing cluster, and during the apply when that apply creates the cluster. A saved plan that already wrote it does not write it again on another machine or in a fresh checkout: carry the file with the plan, or the apply fails at its first SQL step (an apply with no SQL work does not need it).
 
 ## State
 
@@ -59,7 +59,7 @@ The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](..
 | --- | --- | --- |
 | `deployment_name` | no | Name of the installation; `cluster_name` and `postgres_name` (`-pg`) default from it; required for `create_vpc` and `buckets`. |
 | `running` | no | Default `true`; `false` sets every node pool to 0 (not yet proven on a live cluster: the provider docs call `min_nodes = 0` a private preview, so an ordinary account is likely to be refused). The database, disks and files are never touched. |
-| `api_allowed_addresses` | no | Addresses allowed to reach the Kubernetes API; empty sets no firewall. |
+| `api_allowed_addresses` | no | Addresses allowed to reach the Kubernetes API; empty sets no firewall, so the API accepts connections from the whole internet and the plan warns. |
 | `cluster_ha` | no | Highly available control plane; `null` leaves it unset; cannot be turned off. |
 | `create_vpc` / `network_cidr` | no | Create a VPC for the cluster and database. |
 | `postgres_storage_gib` | no | Database storage; `null` keeps the size's storage. |
@@ -122,4 +122,4 @@ The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](..
 | `deployer_manage_namespaces` | no | Create the deployer's namespaces here. |
 | `deployer_context_name` | no | The alias written into the emitted kubeconfig's context/cluster/user. |
 
-Outputs: `cluster_id`, `cluster_endpoint`, `kubeconfig_raw`, `vpc_id`, `postgres_host`, `postgres_port`, `postgres_uri`, `postgres_role_passwords`, `buckets`, `blob_endpoint`, `blob_access_key_id`, `blob_secret_access_key`, `dns_domain`, `dns_record_ids`, `storage_class_name`, `workload_namespaces`, `postgres_databases`, `realm_id`, `realm_client_secrets`, `extension_buckets`, `extension_databases`, `deployer_kubeconfig`, `substrate`.
+Outputs: `cluster_id`, `cluster_endpoint`, `kubeconfig_raw`, `vpc_id`, `postgres_host`, `postgres_port`, `postgres_uri`, `postgres_role_passwords`, `buckets`, `blob_endpoint`, `blob_region`, `blob_access_key_id`, `blob_secret_access_key`, `dns_domain`, `dns_record_ids`, `storage_class_name`, `workload_namespaces`, `postgres_databases`, `realm_id`, `realm_client_secrets`, `extension_buckets`, `extension_databases`, `deployer_kubeconfig`, `substrate`.

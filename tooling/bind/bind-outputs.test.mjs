@@ -321,15 +321,21 @@ test('bind: a null postgres_private_ip is omitted loudly; blob_private_ip is ign
   assert.ok(azure.report.ignored.includes('substrate.blob_private_ip: no deployment reader yet'));
 });
 
-test('merge: a target section this merge cannot read (a nested mapping) is REFUSED by line, and the file is not touched', () => {
+test('merge: a nested map or list under a key is kept whole, and new keys are appended after it', () => {
   const { fragment } = bind(fixture('azure'));
-  const nested = 'postgres:\n  role: r\n  pooler:\n    host: x\n';
-  assert.throws(() => mergeIntoSecretInputs(nested, fragment), /cannot merge into section 'postgres'.*line\(s\) 3, 4 are not/);
+  const nested = 'postgres:\n  role: acme_prod_app\n  extensions:\n    biomes: [vector]\n    # trailing note\n  adoptRoles:\n  - a\n  - b\nllm:\n  models:\n    - a\n';
+  const { text } = mergeIntoSecretInputs(nested, fragment);
+  assert.ok(text.startsWith('postgres:\n  role: acme_prod_app\n  extensions:\n    biomes: [vector]\n    # trailing note\n  adoptRoles:\n  - a\n  - b\n  directHost: '), text);
+  assert.match(text, /^llm:\n  models:\n    - a\n/m);
+  assert.equal(mergeIntoSecretInputs(text, fragment).text, text);
+  assert.throws(() => mergeIntoSecretInputs('postgres:\n  directHost:\n    a: b\n', fragment), /postgres\.directHost as a nested block/);
+});
+
+test('merge: a target section this merge cannot read (a block scalar, another indentation) is REFUSED by line', () => {
+  const { fragment } = bind(fixture('azure'));
+  assert.throws(() => mergeIntoSecretInputs('postgres:\n  role: r\n  note: |\n    x\n', fragment), /cannot merge into section 'postgres'.*line\(s\) 3, 4 are not/);
+  assert.throws(() => mergeIntoSecretInputs('postgres:\n    role: r\n', fragment), /line\(s\) 2 are not/);
   assert.throws(() => mergeIntoSecretInputs('just a scalar\n', fragment), /not a section header/);
-  // A section the fragment does NOT write into may hold anything.
-  const elsewhere = 'llm:\n  models:\n    - a\n    - b\npostgres:\n  role: acme_prod_app\n';
-  const { text } = mergeIntoSecretInputs(elsewhere, fragment);
-  assert.match(text, /^llm:\n  models:\n    - a\n    - b\n/m);
 });
 
 test('CLI: aimed at a committed secret-inputs.yaml, --secret-inputs MERGES (55 lines stay 55+); a prior fragment of its own is rewritten whole', () => {
@@ -357,11 +363,11 @@ test('CLI: aimed at a committed secret-inputs.yaml, --secret-inputs MERGES (55 l
 
     // An unreadable target is refused and left byte-identical.
     const opaque = path.join(outside, 'opaque.yaml');
-    fs.writeFileSync(opaque, 'postgres:\n  role: r\n  pooler:\n    host: x\n');
+    fs.writeFileSync(opaque, 'postgres:\n  role: r\n  note: |\n    x\n');
     const refused = spawnSync(process.execPath, [SCRIPT, '--from', path.join(HERE, 'fixtures', 'azure.output.json'), '--secret-inputs', opaque], { encoding: 'utf8' });
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /cannot merge into section 'postgres'/);
-    assert.equal(fs.readFileSync(opaque, 'utf8'), 'postgres:\n  role: r\n  pooler:\n    host: x\n');
+    assert.equal(fs.readFileSync(opaque, 'utf8'), 'postgres:\n  role: r\n  note: |\n    x\n');
   } finally {
     fs.rmSync(outside, { recursive: true, force: true });
   }
@@ -658,7 +664,7 @@ test('openbao custody, CLI: needs both files; merges the S3 keys, replaces a sta
   const [from, inputs, externals] = ['outputs.json', 'secret-inputs.yaml', 'externals.json'].map((f) => path.join(dir, f));
   try {
     fs.writeFileSync(from, JSON.stringify(custodyDoc()));
-    fs.writeFileSync(inputs, `${INPUTS.replace(/  extensions:\n.*\n/, '')}objectStore:\n  accessKey: acme-bucket\n`);
+    fs.writeFileSync(inputs, `${INPUTS}objectStore:\n  accessKey: acme-bucket\n`);
     const args = [SCRIPT, '--from', from, '--deployment-custody', 'openbao', '--secret-inputs', inputs];
     const alone = spawnSync(process.execPath, args, { encoding: 'utf8' });
     assert.equal(alone.status, 1);
@@ -673,4 +679,68 @@ test('openbao custody, CLI: needs both files; merges the S3 keys, replaces a sta
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('openbao custody: Azure binds the role passwords and no S3 key', () => {
+  const { fragment, externals, report } = bind(fixture('azure'), { custody: 'openbao', secretInputs: 'postgres:\n  role: acme_prod_app\n  provisionerRole: acme_prod_provisioner\n' });
+  assert.equal(externals['infra-issued-postgres-role'], 'FIXTURE-APP-ROLE-PASSWORD');
+  assert.equal(externals['infra-issued-postgres-provisioner'], 'FIXTURE-PROVISIONER-PASSWORD');
+  assert.equal(externals['object-store-secret-key'], undefined);
+  assert.equal(fragment.objectStore.accessKey, undefined);
+  assert.ok(report.omitted.some((l) => l.startsWith('objectStore S3 keys')));
+});
+
+test('openbao custody: a credential output not marked sensitive, and a partial set of S3 outputs, are refused', () => {
+  for (const name of ['blob_access_key_id', 'blob_secret_access_key', 'postgres_role_passwords']) {
+    const doc = custodyDoc();
+    doc[name].sensitive = false;
+    assert.throws(() => bind(doc, OPENBAO), (e) => e instanceof BindError && e.message === `output '${name}' must be marked sensitive — refusing`);
+  }
+  for (const name of ['blob_region', 'blob_access_key_id', 'blob_secret_access_key']) {
+    const doc = custodyDoc();
+    doc[name].value = null;
+    assert.throws(() => bind(doc, OPENBAO), new RegExp(`'${name}' is null`));
+  }
+});
+
+test('openbao custody: DigitalOcean with buckets binds the region and the key pair', () => {
+  const doc = fixture('digitalocean');
+  doc.substrate.value.blob_endpoint = 'https://fra1.digitaloceanspaces.com';
+  doc.blob_endpoint.value = doc.substrate.value.blob_endpoint;
+  doc.blob_region.value = 'fra1';
+  doc.blob_access_key_id.value = 'FIXTURE-SPACES-ID';
+  doc.blob_secret_access_key.value = 'FIXTURE-SPACES-SECRET';
+  doc.postgres_role_passwords.value = { acme_prod_app: 'FIXTURE-APP' };
+  const { fragment, externals } = bind(doc, { custody: 'openbao', secretInputs: 'postgres:\n  role: acme_prod_app\n' });
+  assert.deepEqual(fragment.objectStore, { endpoint: 'https://fra1.digitaloceanspaces.com', region: 'fra1', accessKey: 'FIXTURE-SPACES-ID' });
+  assert.equal(externals['object-store-secret-key'], 'FIXTURE-SPACES-SECRET');
+});
+
+test('openbao custody, CLI: a prior fragment keeps the keys the owner added and takes the new output values', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bind-fragment-'));
+  const [from, inputs, externals] = ['outputs.json', 'secret-inputs.yaml', 'externals.json'].map((f) => path.join(dir, f));
+  try {
+    const doc = custodyDoc();
+    fs.writeFileSync(from, JSON.stringify(doc));
+    assert.equal(spawnSync(process.execPath, [SCRIPT, '--from', from, '--secret-inputs', inputs], { encoding: 'utf8' }).status, 0);
+    const first = fs.readFileSync(inputs, 'utf8').replace(/^postgres:\n/m, 'postgres:\n  role: acme_prod_app\n').replace(/directPort: "11550"/, 'directPort: "1"');
+    fs.writeFileSync(inputs, `${first}temporal:\n  postgresRole: acme_prod_temporal\n`);
+    fs.writeFileSync(externals, '{}', { mode: 0o644 });
+    fs.chmodSync(externals, 0o644);
+    const run = spawnSync(process.execPath, [SCRIPT, '--from', from, '--deployment-custody', 'openbao', '--secret-inputs', inputs, '--externals', externals], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    const after = fs.readFileSync(inputs, 'utf8');
+    for (const kept of [/^  role: acme_prod_app$/m, /^  postgresRole: acme_prod_temporal$/m, /^  directPort: "11550"$/m]) assert.match(after, kept);
+    assert.equal(fs.statSync(externals).mode & 0o777, 0o600);
+    assert.equal(JSON.parse(fs.readFileSync(externals, 'utf8'))['infra-issued-temporal-postgres-role'], 'FIXTURE-TEMPORAL');
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['externals.json', 'outputs.json', 'secret-inputs.yaml']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('CLI: input that is not JSON is refused without quoting it', () => {
+  const run = spawnSync(process.execPath, [SCRIPT, '--secret-inputs', path.join(os.tmpdir(), 'bind-never-written.yaml')], { encoding: 'utf8', input: 'FIXTURE-SECRET-not-json' });
+  assert.equal(run.status, 1);
+  assert.doesNotMatch(run.stderr, /FIXTURE-SECRET/);
 });

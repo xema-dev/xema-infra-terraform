@@ -90,7 +90,7 @@ locals {
 
 module "tenancy" {
   source = "../../../postgres-tenancy"
-  count  = var.tenancy != null && (length(var.roles) > 0 || length(var.databases) > 0) ? 1 : 0
+  count  = var.tenancy != null && (length(var.roles) > 0 || length(var.databases) > 0 || try(var.tenancy.extension_template, null) != null) ? 1 : 0
 
   connecting_role     = digitalocean_database_cluster.this.user
   connecting_password = digitalocean_database_cluster.this.password

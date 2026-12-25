@@ -88,11 +88,15 @@ run "verify_full_with_a_ca" {
   command = plan
 
   variables {
-    sql_tls = { sslmode = "verify-full", ca_file = "/etc/xema/upcloud-ca.pem" }
+    sql_tls          = { sslmode = "verify-full", ca_file = "/etc/xema/upcloud-ca.pem" }
+    ownership_marker = "xema-deploy:managed deployment=acme"
+    databases        = ["acme_core"]
+    roles            = ["acme_app"]
+    database_owners  = { acme_core = "acme_app" }
   }
 
   assert {
-    condition     = local.sql_connection.sslmode == "verify-full" && local.sql_connection.sslrootcert == "/etc/xema/upcloud-ca.pem"
+    condition     = module.tenancy[0].sql_connection.sslmode == "verify-full" && module.tenancy[0].sql_connection.sslrootcert == "/etc/xema/upcloud-ca.pem"
     error_message = "the mode and the CA file must reach the tenancy module."
   }
 }
@@ -125,4 +129,18 @@ run "an_unverified_mode_name_is_refused" {
   }
 
   expect_failures = [var.sql_tls]
+}
+
+run "an_extension_template_alone_reaches_tenancy" {
+  command = plan
+
+  variables {
+    ownership_marker   = "xema-deploy:managed deployment=acme"
+    extension_template = { name = "acme_app_extension_template" }
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "extension_template must not be dropped when no role or database is listed."
+  }
 }

@@ -66,3 +66,8 @@ output "extension_template" {
     }
   ])
 }
+
+output "sql_connection" {
+  description = "Where the `psql` steps connect, as given (no credential), or null."
+  value       = var.sql_connection
+}

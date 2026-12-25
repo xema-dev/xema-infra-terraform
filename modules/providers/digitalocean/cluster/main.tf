@@ -76,3 +76,11 @@ resource "digitalocean_kubernetes_node_pool" "additional" {
     }
   }
 }
+
+# A warning, not a refusal: roots that never set the list keep planning.
+check "api_is_firewalled" {
+  assert {
+    condition     = length(var.api_allowed_addresses) > 0
+    error_message = "api_allowed_addresses is empty: no control plane firewall is set, so the Kubernetes API accepts connections from the whole internet (a credential is still needed). List the addresses that may reach it."
+  }
+}

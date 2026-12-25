@@ -58,3 +58,13 @@ run "disabled_omits_the_timer" {
     error_message = "disabled must install nothing"
   }
 }
+
+run "ssh_ranges_shorter_than_8_are_refused" {
+  command = plan
+
+  variables {
+    allowed_ssh_cidrs = ["0.0.0.0/1", "128.0.0.0/1"]
+  }
+
+  expect_failures = [var.allowed_ssh_cidrs]
+}

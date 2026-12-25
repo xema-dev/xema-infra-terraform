@@ -108,10 +108,11 @@ run "verified_mode_and_ca_reach_tenancy" {
 
   variables {
     sql_sslmode = "verify-ca"
+    tenancy     = { ownership_marker = "xema-deploy:managed deployment=acme" }
   }
 
   assert {
-    condition     = local.sql_connection.sslmode == "verify-ca" && local.sql_connection.sslrootcert == output.sql_sslrootcert && endswith(local.sql_connection.sslrootcert, ".pem")
+    condition     = module.tenancy[0].sql_connection.sslmode == "verify-ca" && module.tenancy[0].sql_connection.sslrootcert == output.sql_sslrootcert && endswith(module.tenancy[0].sql_connection.sslrootcert, ".pem")
     error_message = "the mode and the CA file must reach the tenancy module."
   }
 }
@@ -124,4 +125,22 @@ run "an_unverified_mode_name_is_refused" {
   }
 
   expect_failures = [var.sql_sslmode]
+}
+
+run "an_extension_template_alone_reaches_tenancy" {
+  command = plan
+
+  variables {
+    databases = []
+    roles     = []
+    tenancy = {
+      ownership_marker   = "xema-deploy:managed deployment=acme"
+      extension_template = { name = "acme_app_extension_template" }
+    }
+  }
+
+  assert {
+    condition     = length(module.tenancy) == 1
+    error_message = "extension_template must not be dropped when no role or database is listed."
+  }
 }
