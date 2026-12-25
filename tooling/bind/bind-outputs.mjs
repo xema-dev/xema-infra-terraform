@@ -334,9 +334,11 @@ const FRAGMENT_HEADER = Object.freeze([
 ]);
 /**
  * @deprecated Recognised only so that a file written by v0.50.0 or earlier
- * loses its whole banner when it is merged. Delete it once this, run in every
- * deployment root, prints nothing:
+ * loses its whole banner when it is merged. Delete it in a major release whose
+ * CHANGELOG tells every holder of a deployment root, ours and customers', to
+ * bind again each root where this prints a file:
  * `grep -l 'Credential-free by construction' deployments/*\/secret-inputs.yaml`
+ * Customers' roots cannot be searched from here, so the changelog is what ends it.
  */
 const RETIRED_HEADER_LINES = Object.freeze(['# Credential-free by construction: every value below came from a NON-sensitive stack output.']);
 
@@ -509,7 +511,7 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
   const lines = existing.split('\n');
   const trailingNewline = existing.endsWith('\n');
   if (trailingNewline) lines.pop();
-  const report = { added: [], same: [], kept: [], replaced: [], unsourced: [] };
+  const report = { added: [], same: [], kept: [], replaced: [], unsourced: [], check: [] };
   const owned = OUTPUT_OWNED_TARGETS();
 
   const { sections, problems } = indexSecretInputs(lines);
@@ -524,12 +526,16 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
     if (sections.get(section)?.keys.has(key)) report.unsourced.push(target);
   }
 
-  // A CA verifies one server: where the owner's host is kept over the stack's,
-  // the stack's CA belongs to another server and the owner's CA is kept too.
+  // A CA verifies one server. The stack's is for the server it reports as the
+  // host, or, where it reports none, for the database it consumes: nothing says
+  // that is the one a host of the owner's names (on DigitalOcean the consumed
+  // cluster is where extension databases land). So beside a host of the owner's
+  // a declared CA stays, and where the stack reports another host none is added.
   const [hostSection, hostKey] = HOST_TARGET.split('.');
   const host = sections.get(hostSection)?.keys.get(hostKey);
   const stackHost = fragment[hostSection]?.[hostKey];
-  const keepsOwnHost = !outputOwnsAll && host !== undefined && !host.nested && stackHost !== undefined && declaredValue(host) !== String(stackHost);
+  const keepsOwnHost = host !== undefined && !host.nested && (stackHost === undefined || (!outputOwnsAll && declaredValue(host) !== String(stackHost)));
+  const otherHost = keepsOwnHost && stackHost !== undefined;
 
   // Edits are collected as insertions AFTER a line index, applied from the
   // bottom up so earlier indexes stay valid.
@@ -553,6 +559,13 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
     for (const [key, value] of Object.entries(keys)) {
       const present = section.keys.get(key);
       if (!present) {
+        if (keepsOwnHost && `${sectionName}.${key}` === CA_TARGET) {
+          if (otherHost) {
+            report.check.push(`${CA_TARGET}: not added, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server`);
+            continue;
+          }
+          report.check.push(`${CA_TARGET}: added; it is the CA of the database the stack consumes. Check ${HOST_TARGET} is that database, and put its CA there if it is not`);
+        }
         insertions.push({ after: section.end, line: `  ${key}: ${JSON.stringify(String(value))}` });
         section.end += 0; // insertions after the same index keep declaration order below
         report.added.push(`${sectionName}.${key}`);
@@ -565,7 +578,9 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
       const declared = declaredValue(present);
       const stated = present.block ? String(value).replace(/\n+$/, '') : String(value);
       if (declared === stated) report.same.push(`${sectionName}.${key}`);
-      else if (keepsOwnHost && `${sectionName}.${key}` === CA_TARGET) report.kept.push(`${CA_TARGET}: kept as declared, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server`);
+      else if (keepsOwnHost && `${sectionName}.${key}` === CA_TARGET) report.kept.push(otherHost
+        ? `${CA_TARGET}: kept as declared, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server`
+        : `${CA_TARGET}: kept as declared, because ${HOST_TARGET} is yours and the stack reports no host to compare it with; delete it to take the stack's CA`);
       else if (outputOwnsAll || owned.has(`${sectionName}.${key}`)) {
         // The output owns this key: the new value replaces the old one, and the
         // report says both. A trailing comment is dropped with the old value.
@@ -937,6 +952,7 @@ function printReport(report) {
   section('dropped — the file carried the generated banner and was written whole without these (add again what you need)', report.dropped ?? []);
   if (report.merged) {
     section('merged: added to the existing file', report.merged.added);
+    section('merged: CHECK — a CA beside a database host of yours', report.merged.check);
     section('merged: already declared with the same value', report.merged.same);
     section('merged: REPLACED — the stack output owns this key', report.merged.replaced);
     section('merged: KEPT — the file declares a different value than the stack (the explicit key wins)', report.merged.kept);

@@ -285,9 +285,11 @@ test('merge: every existing byte survives; missing derived keys are added in the
   assert.match(text, /^  directParams: sslmode=require\n  directPort: "5432"\n/m, 'directPort was not appended at the end of postgres:');
   assert.match(text, /^\nredis:\n  host: "acme-prod-redis\.redis\.cache\.windows\.net"\n  port: "6380"\n/m, 'the redis section was not appended after postgres:');
   assert.match(text, /^objectStore:\n  azureAccount: "acmeprodblob"\n  azureBlobEndpoint: "https:\/\/acmeprodblob\.blob\.core\.windows\.net\/"\n  blobContainerPrefix: "acme-prod"\n$/m, 'the objectStore section was not appended at the end of the file');
-  assert.deepEqual(report.added.sort(), ['objectStore.azureAccount', 'objectStore.azureBlobEndpoint', 'objectStore.blobContainerPrefix', 'postgres.caCertificate', 'postgres.directPort', 'postgres.privateEndpointAddress', 'redis.host', 'redis.port']);
+  assert.deepEqual(report.added.sort(), ['objectStore.azureAccount', 'objectStore.azureBlobEndpoint', 'objectStore.blobContainerPrefix', 'postgres.directPort', 'postgres.privateEndpointAddress', 'redis.host', 'redis.port']);
   // Kept: the owner's directHost differs from the stack's — the explicit key wins, loudly.
   assert.equal(report.kept.length, 1);
+  // The owner's host is another server than the stack's: no CA for it is added.
+  assert.doesNotMatch(text, /caCertificate/);
   assert.match(report.kept[0], /^postgres\.directHost: the file declares "pg\.acme\.internal", the stack says "acme-prod-pg\.postgres\.database\.azure\.com" — the explicit key wins/);
   assert.match(text, /^  directHost: pg\.acme\.internal      # the operator's alias; the stack disagrees$/m);
   // Same: role and issuer are already declared with the stack's value (quoted or not).
@@ -349,7 +351,7 @@ test('CLI: aimed at a committed secret-inputs.yaml, --secret-inputs MERGES (55 l
     const after = fs.readFileSync(committed, 'utf8');
     assert.ok(after.split('\n').length > before, `the file shrank: ${before} → ${after.split('\n').length}`);
     assert.ok(after.startsWith('# secret-inputs for acme-prod'), 'the owner\'s header was replaced');
-    assert.match(run.stderr, /merged into .*secret-inputs\.yaml: 8 key\(s\) added, 2 already equal, 0 replaced, 1 kept as declared/);
+    assert.match(run.stderr, /merged into .*secret-inputs\.yaml: 7 key\(s\) added, 2 already equal, 0 replaced, 1 kept as declared/);
     assert.match(run.stderr, /KEPT — the file declares a different value/);
 
     // A prior fragment of the script's own is regenerated whole, as before.
@@ -941,6 +943,30 @@ test('merge: the CA stays with a host the owner keeps, and follows the stack wit
   }
   // The binder's own fragment: the host is replaced, so the CA is too.
   assert.ok(!mergeIntoSecretInputs(file('  directHost: pg.acme.internal\n'), fragment, { outputOwnsAll: true }).text.includes(mine));
+});
+
+test('merge: beside a host of the owner\'s, no CA of another server is added or written over theirs', () => {
+  const doc = fixture('azure');
+  doc.postgres_ca_certificate.value = pem('TkVX');
+  const { fragment } = bind(doc);
+  const mine = JSON.stringify(pem('T0xE'));
+  const own = 'postgres:\n  directHost: pg.acme.internal\n';
+
+  // The stack reports another host: nothing is added.
+  const other = mergeIntoSecretInputs(own, fragment);
+  assert.ok(!other.text.includes('caCertificate'), other.text);
+  assert.ok(other.report.check.some((line) => line.startsWith('postgres.caCertificate: not added')));
+
+  // Consume mode: the stack reports no host, only the CA of what it consumes.
+  const consumed = { postgres: { caCertificate: fragment.postgres.caCertificate } };
+  for (const options of [undefined, { outputOwnsAll: true }]) {
+    const kept = mergeIntoSecretInputs(`${own}  caCertificate: ${mine}\n`, consumed, options);
+    assert.ok(kept.text.includes(`  caCertificate: ${mine}\n`), kept.text);
+    assert.ok(kept.report.kept.some((line) => line.includes('the stack reports no host')));
+  }
+  const added = mergeIntoSecretInputs(own, consumed);
+  assert.ok(added.text.includes(`  caCertificate: ${JSON.stringify(pem('TkVX'))}\n`), added.text);
+  assert.ok(added.report.check.some((line) => line.startsWith('postgres.caCertificate: added')));
 });
 
 // `terraform output -json` leaves a null root output out altogether.
