@@ -20,14 +20,14 @@ output "uri" {
 }
 
 output "ca_certificate" {
-  description = <<-EOT
-    CA bundle for verify-full. DigitalOcean exposes no CA attribute on the managed
-    database cluster resource, so this is always "". Fetch the CA out-of-band with
-    `doctl databases get <cluster-id> --format ... ` / `doctl databases connection`
-    (see README). Do not rely on this output for a CA value.
-  EOT
-  value       = ""
+  description = "The cluster's CA certificate (PEM) with a verify `sql_sslmode`; \"\" with `require`."
+  value       = local.verify_server ? data.digitalocean_database_ca.this[0].certificate : ""
   sensitive   = true
+}
+
+output "sql_sslrootcert" {
+  description = "Path of the CA file, for the root's postgresql provider; null with `require`."
+  value       = one(data.external.sql_ca_file[*].result.path)
 }
 
 output "administrator_login" {

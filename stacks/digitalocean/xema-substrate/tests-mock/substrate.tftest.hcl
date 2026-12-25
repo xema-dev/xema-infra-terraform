@@ -166,3 +166,19 @@ run "without_a_database_no_cluster_is_read" {
     error_message = "the consumed cluster is read only for a database firewall or an in-cluster area."
   }
 }
+
+run "verified_sql_tenancy_has_no_provider_cycle" {
+  command = plan
+
+  variables {
+    postgres_sql_tenancy      = true
+    postgres_sslmode          = "verify-full"
+    postgres_database_owners  = { acme_core = "acme_app" }
+    postgres_ownership_marker = "xema-deploy:managed deployment=acme"
+  }
+
+  assert {
+    condition     = output.substrate.cluster_name == "acme"
+    error_message = "the verifying SQL tenancy plan must resolve."
+  }
+}

@@ -133,3 +133,22 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "sql_tls" {
+  description = "How the SQL steps check the server: `sslmode` require (default, encrypted, certificate not checked), verify-ca or verify-full; `ca_file` is the path of the CA certificate (PEM) on the applying machine, required for the verify modes. UpCloud publishes it through its database certificate API, not the Terraform provider."
+  type = object({
+    sslmode = optional(string, "require")
+    ca_file = optional(string)
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = contains(["require", "verify-ca", "verify-full"], var.sql_tls.sslmode)
+    error_message = "sql_tls.sslmode must be require, verify-ca or verify-full."
+  }
+  validation {
+    condition     = var.sql_tls.sslmode == "require" || try(length(trimspace(var.sql_tls.ca_file)) > 0, false)
+    error_message = "sql_tls: verify-ca and verify-full need ca_file, the path of the database CA certificate (PEM) on the applying machine."
+  }
+}

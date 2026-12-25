@@ -82,3 +82,25 @@ run "refused_without_installation_ownership" {
 
   expect_failures = [terraform_data.pooler_auth]
 }
+
+run "psql_keeps_its_own_ca_lookup" {
+  command = plan
+
+  assert {
+    condition     = nonsensitive(!contains(keys(local.psql_session), "PGSSLROOTCERT") && local.psql_session["PGSSLMODE"] == "require")
+    error_message = "without sslrootcert, psql's CA lookup is left alone."
+  }
+}
+
+run "psql_verifies_against_the_ca_file" {
+  command = plan
+
+  variables {
+    sql_connection = { host = "db.internal.example", sslmode = "verify-full", sslrootcert = "/etc/xema/ca.pem" }
+  }
+
+  assert {
+    condition     = nonsensitive(local.psql_session["PGSSLROOTCERT"] == "/etc/xema/ca.pem" && local.psql_session["PGSSLMODE"] == "verify-full")
+    error_message = "psql must get the mode and the CA file."
+  }
+}

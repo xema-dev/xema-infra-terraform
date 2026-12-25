@@ -168,12 +168,15 @@ resource "postgresql_grant_role" "connecting_role" {
 # search_path=pg_catalog: no function or operator the owner created can run in it
 # under a built-in's name. SQL these steps run names its schema.
 locals {
-  psql_session = {
+  psql_session = merge({
     PGSSLMODE  = try(var.sql_connection.sslmode, "require")
     PGUSER     = var.connecting_role
     PGPASSWORD = var.connecting_password == null ? "" : var.connecting_password
     PGOPTIONS  = "-c search_path=pg_catalog"
-  }
+    },
+    # Unset leaves libpq's own lookup (the caller's PGSSLROOTCERT, ~/.postgresql).
+    { for name, value in { PGSSLROOTCERT = try(var.sql_connection.sslrootcert, null) } : name => value if value != null },
+  )
 }
 
 # EVERY ROLE CARRIES ITS INSTALLATION'S OWNERSHIP MARKER, AS ITS COMMENT.

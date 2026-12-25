@@ -83,3 +83,31 @@ run "open_private_range_is_refused" {
 
   expect_failures = [var.private_cidrs]
 }
+
+run "verify_full_with_a_ca" {
+  command = plan
+
+  variables {
+    sql_tls = { sslmode = "verify-full", ca_file = "/etc/xema/upcloud-ca.pem" }
+  }
+}
+
+run "verify_without_a_ca_is_refused" {
+  command = plan
+
+  variables {
+    sql_tls = { sslmode = "verify-ca" }
+  }
+
+  expect_failures = [var.sql_tls]
+}
+
+run "an_unverified_mode_name_is_refused" {
+  command = plan
+
+  variables {
+    sql_tls = { sslmode = "disable" }
+  }
+
+  expect_failures = [var.sql_tls]
+}

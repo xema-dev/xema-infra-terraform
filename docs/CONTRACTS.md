@@ -345,6 +345,8 @@ Provisions a managed Postgres instance/cluster plus logical databases and roles.
 | `uri` | `string` (sensitive) | Admin connection URI. |
 | `ca_certificate` | `string` (sensitive) | CA bundle for `verify-full`, `""` if N/A. |
 
+The SQL steps connect with `require` (certificate not checked) unless asked to verify: DigitalOcean takes `sql_sslmode` and reads the CA itself; UpCloud takes `sql_tls = { sslmode, ca_file }` with a CA you supply; Azure serves certificates from public roots, so it needs no CA input (`psql` 16+ reads the system store with `PGSSLROOTCERT=system`).
+
 **Azure specifics** (`providers/azure/managed-postgres`)
 
 - `size` is the Flexible Server **SKU name** (e.g. `"B_Standard_B2s"`,

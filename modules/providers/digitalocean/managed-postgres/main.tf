@@ -51,14 +51,47 @@ locals {
   sql_database = "defaultdb"
 }
 
+locals {
+  verify_server = var.sql_sslmode != "require"
+}
+
+data "digitalocean_database_ca" "this" {
+  count = local.verify_server ? 1 : 0
+
+  cluster_id = digitalocean_database_cluster.this.id
+}
+
+# psql and the postgresql provider take the CA only as a file. A data source
+# writes it on every plan, so a fresh runner has it before anything connects;
+# a resource would be missing there until applied.
+data "external" "sql_ca_file" {
+  count = local.verify_server ? 1 : 0
+
+  program = [
+    "sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" >\"$1\" && cat", "sh",
+    "${path.root}/.terraform/postgres-ca-${var.name}.pem",
+    data.digitalocean_database_ca.this[0].certificate,
+  ]
+  # The program echoes its input: the result is the written path.
+  query = {
+    path = "${path.root}/.terraform/postgres-ca-${var.name}.pem"
+  }
+}
+
 module "tenancy" {
   source = "../../../postgres-tenancy"
   count  = var.tenancy != null && (length(var.roles) > 0 || length(var.databases) > 0) ? 1 : 0
 
   connecting_role     = digitalocean_database_cluster.this.user
   connecting_password = digitalocean_database_cluster.this.password
-  sql_connection      = { host = local.sql_host, port = digitalocean_database_cluster.this.port, database = local.sql_database }
-  ownership_marker    = var.tenancy.ownership_marker
+  sql_connection = {
+    host        = local.sql_host
+    port        = digitalocean_database_cluster.this.port
+    database    = local.sql_database
+    sslmode     = var.sql_sslmode
+    sslrootcert = one(data.external.sql_ca_file[*].result.path)
+  }
+  ownership_marker = var.tenancy.ownership_marker
 
   databases          = var.databases
   database_owners    = var.tenancy.database_owners

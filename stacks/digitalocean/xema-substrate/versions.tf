@@ -10,6 +10,10 @@ terraform {
       source  = "cyrilgdn/postgresql"
       version = ">= 1.24"
     }
+    external = {
+      source  = "hashicorp/external"
+      version = ">= 2.3"
+    }
     random = {
       source  = "hashicorp/random"
       version = ">= 3.5"

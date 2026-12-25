@@ -1,7 +1,13 @@
 # Needs mock_provider (OpenTofu 1.8+, Terraform 1.7+): run as
 #   tofu test -test-directory=tests-mock
 
-mock_provider "digitalocean" {}
+mock_provider "digitalocean" {
+  mock_data "digitalocean_database_ca" {
+    defaults = {
+      certificate = "test-ca"
+    }
+  }
+}
 mock_provider "postgresql" {}
 mock_provider "random" {}
 
@@ -70,4 +76,39 @@ run "two_halves_are_refused" {
   }
 
   expect_failures = [var.trusted_sources]
+}
+
+run "require_reads_no_ca" {
+  command = plan
+
+  assert {
+    condition     = length(data.digitalocean_database_ca.this) == 0 && length(data.external.sql_ca_file) == 0 && output.sql_sslrootcert == null
+    error_message = "by default nothing is read or written."
+  }
+}
+
+# The external provider is real here: the file is written.
+run "verify_full_writes_the_ca_file" {
+  command = apply
+
+  variables {
+    sql_sslmode = "verify-full"
+    databases   = []
+    roles       = []
+  }
+
+  assert {
+    condition     = file(output.sql_sslrootcert) == "test-ca\n"
+    error_message = "the verify modes must write the cluster's CA to the returned path."
+  }
+}
+
+run "an_unverified_mode_name_is_refused" {
+  command = plan
+
+  variables {
+    sql_sslmode = "disable"
+  }
+
+  expect_failures = [var.sql_sslmode]
 }

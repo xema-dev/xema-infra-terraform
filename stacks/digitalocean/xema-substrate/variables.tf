@@ -638,3 +638,15 @@ variable "deployer_context_name" {
   type        = string
   default     = "default"
 }
+
+variable "postgres_sslmode" {
+  description = "How the SQL steps check the database server: require (default, certificate not checked), verify-ca or verify-full (the CA is read from DigitalOcean)."
+  type        = string
+  default     = "require"
+  nullable    = false
+
+  validation {
+    condition     = contains(["require", "verify-ca", "verify-full"], var.postgres_sslmode)
+    error_message = "postgres_sslmode must be require, verify-ca or verify-full."
+  }
+}

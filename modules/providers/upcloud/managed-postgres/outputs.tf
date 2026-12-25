@@ -30,7 +30,7 @@ output "uri" {
 }
 
 output "ca_certificate" {
-  description = "Always \"\": the provider resource exposes no CA. Fetch it from the database certificate API for `verify-ca`."
+  description = "Always \"\": the provider resource exposes no CA. Fetch it from the database certificate API and pass its path as `sql_tls.ca_file` for a verify mode."
   value       = ""
   sensitive   = true
 }

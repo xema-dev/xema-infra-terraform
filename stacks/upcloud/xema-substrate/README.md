@@ -39,7 +39,7 @@ Size names, plan names, regions and the account's rights are not checked by `val
 
 - **Credentials.** Cluster credentials are read with an ephemeral resource on every run and are never saved. For a deployer kubeconfig, set `cluster_endpoint` and `cluster_ca_certificate_b64` (both non-secret) once the cluster exists; while empty, `substrate.cluster_identity` is `null`.
 - **Pause.** `running = false` sets the node groups to 0 nodes. The control plane, database, disks, load balancers and object storage stay, and stay billed.
-- **Database access.** Private by default. SQL steps need a route: `postgres_allowed_addresses`, or run inside the private network. `substrate.postgres_host` is always the private host.
+- **Database access.** Private by default. SQL steps need a route: `postgres_allowed_addresses`, or run inside the private network. `substrate.postgres_host` is always the private host. SQL steps use `sslmode=require` (certificate not checked); `postgres_sql_tls = { sslmode = "verify-full", ca_file = "..." }` checks it against the CA you fetch from UpCloud's database certificate API.
 - **State.** Database admin and role passwords and the bucket secret key are stored in Terraform state: protect the state backend (private, encrypted, restricted access).
 - **Database names** are used verbatim, as on DigitalOcean.
 - **Buckets** are private; no versioning, expiry or CORS. A deleted object cannot be recovered.

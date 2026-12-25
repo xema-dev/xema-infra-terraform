@@ -196,3 +196,13 @@ run "protection_flag_reaches_the_database" {
     error_message = "postgres_termination_protection = false must reach the same database."
   }
 }
+
+run "verify_without_a_ca_is_refused" {
+  command = plan
+
+  variables {
+    postgres_sql_tls = { sslmode = "verify-full" }
+  }
+
+  expect_failures = [var.postgres_sql_tls]
+}

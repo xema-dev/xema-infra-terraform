@@ -59,6 +59,7 @@ module "postgres" {
   storage_size_mib = var.postgres_storage_gib != null ? var.postgres_storage_gib * 1024 : null
   trusted_sources  = local.postgres_trusted_sources
   tenancy          = local.postgres_tenancy
+  sql_sslmode      = var.postgres_sslmode
 
   databases = var.platform_databases
   roles     = var.postgres_roles

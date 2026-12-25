@@ -4,6 +4,12 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.49.0 — the DigitalOcean and UpCloud SQL steps can verify the database certificate
+
+No root has to change (minor): the default stays `require`.
+
+**Why:** `require` encrypts but checks no certificate, also over the public route. **Now:** DigitalOcean: `postgres_sslmode` (module `sql_sslmode`) `verify-ca` or `verify-full`, with the CA from `digitalocean_database_ca`, written under `.terraform/` on each plan; the module and stack now need the `hashicorp/external` provider (run `init -upgrade` if your lock file is read-only). UpCloud: `postgres_sql_tls` (module `sql_tls`) `{ sslmode, ca_file }`, the CA supplied by you; a verify mode without it is refused. `postgres-tenancy` takes `sql_connection.sslrootcert`. Azure serves public-root certificates and needs no CA input. Verify modes are not yet proven on a live cluster.
+
 ## v0.48.0 — allowed ranges shorter than /8 are refused, and a consumed DigitalOcean cluster joins the database firewall
 
 A root has to change only if it allows a range shorter than `/8` (minor).
