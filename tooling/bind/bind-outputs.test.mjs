@@ -638,6 +638,25 @@ test('openbao custody: an undeclared provisioner, Temporal role or pool admin is
   assert.ok(report.omitted.some((l) => l.startsWith('external infra-issued-temporal-postgres-role')));
 });
 
+test('openbao custody: a placeholder role declares none: the stack\'s app role is taken, an optional one is omitted', () => {
+  const stackRole = custodyDoc();
+  stackRole.substrate.value.postgres_app_role = 'acme_prod_app';
+  for (const unset of UNSET) {
+    const secretInputs = `postgres:\n  role:${unset}\n  provisionerRole:${unset}\n  sharedBiomeDatabase:${unset}\ntemporal:\n  postgresRole:${unset}\n`;
+    const { fragment, externals, report } = bind(stackRole, { custody: 'openbao', secretInputs });
+    assert.equal(externals['infra-issued-postgres-role'], 'FIXTURE-APP', unset);
+    assert.equal(fragment.postgres.role, 'acme_prod_app', unset);
+    assert.deepEqual(Object.keys(externals).sort(), ['infra-issued-postgres-role', 'object-store-secret-key'], unset);
+    for (const target of ['postgres.provisionerRole', 'temporal.postgresRole', 'postgres.sharedBiomeDatabase']) {
+      assert.ok(report.omitted.some((line) => line.includes(`declares no ${target}`)), `${target}: ${unset}`);
+    }
+    // The stack gives no app role: a placeholder is still no role.
+    assert.throws(() => bind(custodyDoc(), { custody: 'openbao', secretInputs }), /declares no postgres\.role/, unset);
+  }
+  // Quoted, it is the string.
+  assert.throws(() => bind(stackRole, { custody: 'openbao', secretInputs: 'postgres:\n  role: "null"\n' }), /no password for role 'null'/);
+});
+
 test('openbao custody: a missing app role, a declared role without a password, and a missing output are refused', () => {
   assert.throws(() => bind(custodyDoc(), { custody: 'openbao' }), /declares no postgres\.role/);
   const noRole = custodyDoc();
@@ -980,7 +999,7 @@ test('merge: beside a host of the owner\'s, an empty or UNFILLED CA declares non
   const own = 'postgres:\n  directHost: pg.acme.internal\n';
   const filled = `  caCertificate: ${JSON.stringify(pem('TkVX'))}\n`;
 
-  for (const held of ['""', "''", '"UNFILLED:DATABASE-CA"', 'UNFILLED:DATABASE-CA # to fill', '|']) {
+  for (const held of ['""', "''", '"UNFILLED:DATABASE-CA"', 'UNFILLED:DATABASE-CA # to fill', '|', 'null', '~ # to fill']) {
     const file = `${own}  caCertificate: ${held}\n  role: r\n`;
 
     const added = mergeIntoSecretInputs(file, consumed);
@@ -997,7 +1016,7 @@ test('merge: beside a host of the owner\'s, an empty or UNFILLED CA declares non
 });
 
 // What an owner writes for "not filled in yet".
-const UNSET = ['', ' # to fill', ' ""', " ''", ' "UNFILLED:DATABASE"', ' UNFILLED:DATABASE # to fill'];
+const UNSET = ['', ' # to fill', ' ""', " ''", ' "UNFILLED:DATABASE"', ' UNFILLED:DATABASE # to fill', ' null', ' Null', ' NULL # to fill', ' ~'];
 
 test('merge: an empty or UNFILLED directHost is no host of the owner\'s: it is filled, and the CA follows the stack', () => {
   const doc = fixture('azure');
