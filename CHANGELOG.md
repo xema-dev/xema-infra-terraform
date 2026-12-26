@@ -8,7 +8,7 @@ was committed, but what a `main.tf` + tfvars have to say differently.
 
 No input changes; nothing to adopt.
 
-**Binder.** A key the stack gives a value for, declared empty (`caCertificate:` with nothing after it, `""`) or as `UNFILLED:<id>`, is filled in. Before, a bare key made the merge refuse its whole section, and an empty or `UNFILLED:` `postgres.directHost` was kept as your own host, so no `postgres.caCertificate` was added beside it.
+**Binder.** A key the stack gives a value for, declared empty (`caCertificate:` with nothing after it, `""`, `null`, `~`) or as `UNFILLED:<id>`, is filled in. Before, a bare key made the merge refuse its whole section, and an empty or `UNFILLED:` `postgres.directHost` was kept as your own host, so no `postgres.caCertificate` was added beside it. Under `--deployment-custody openbao` such a role (`postgres.role`, for one) is read as undeclared, so the stack's app role is used.
 
 **Docs (Azure).** The firewall rule inputs say that they are ignored for `private_endpoint` as for `private`, and that an over-wide range is refused on a private server too.
 

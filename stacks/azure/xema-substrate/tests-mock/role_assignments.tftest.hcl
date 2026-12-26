@@ -105,11 +105,16 @@ run "managed_lists_the_grants" {
   }
 }
 
+# Applied: the vault ids in the list are unknown at plan under Terraform's mocks. The database
+# grants no role, and applying it would run psql; one seeded secret, in place of its admin password,
+# keeps the deployer's grant on the operator vault.
 run "external_lists_the_same_grants" {
-  command = plan
+  command = apply
 
   variables {
     manage_role_assignments = false
+    enable_managed_postgres = false
+    key_vault_secrets       = { seeded = "value" }
   }
 
   assert {

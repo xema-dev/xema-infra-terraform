@@ -297,7 +297,7 @@ variable "default_pool_id" {
 # --- postgres ---
 
 variable "postgres_network_access" {
-  description = "\"private\" (VNet-injected) or \"public\" (firewall rules)."
+  description = "\"private\" (VNet-injected), \"private_endpoint\" (no public access; a private endpoint) or \"public\" (firewall rules)."
   type        = string
   default     = "private"
 }

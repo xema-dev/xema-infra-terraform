@@ -485,7 +485,8 @@ const unquote = (raw) => {
     }
   }
   if (/^'.*'$/.test(raw)) return raw.slice(1, -1).replace(/''/g, "'");
-  return raw;
+  // Unquoted, YAML's null is no value.
+  return /^(?:~|null|Null|NULL)$/.test(raw) ? '' : raw;
 };
 
 /** What an indexed key of `indexSecretInputs` declares. */
@@ -718,8 +719,9 @@ function bindOpenBaoCustody({ entries, consumedSet, secretInputs, fragment, exte
     const [section, key] = target.split('.');
     const present = sections.get(section)?.keys.get(key);
     if (present?.nested) throw new BindError(`secret-inputs.yaml declares ${target} as a nested block, not a role name`);
-    if (!present) return fragment[section]?.[key];
-    return declaredValue(present);
+    // A placeholder declares no role: the merge fills it with the stack's.
+    const value = present && declaredValue(present);
+    return value === undefined || isPlaceholder(value) ? fragment[section]?.[key] : value;
   };
   const bound = new Set();
   const password = (name, role) => {
