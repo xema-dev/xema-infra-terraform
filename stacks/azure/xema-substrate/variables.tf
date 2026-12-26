@@ -671,7 +671,7 @@ variable "postgres_zone" {
 }
 
 variable "postgres_public_firewall_rules" {
-  description = "Firewall rules for a PUBLIC server, keyed by a stable id: { start_ip_address, end_ip_address }. Ignored when private. A rule may cover no more than a /8 (16777216 addresses), and 0.0.0.0-0.0.0.0, which Azure reads as \"every Azure service of every customer\", is refused. modules/providers/azure/managed-postgres checks it."
+  description = "Firewall rules for a PUBLIC server, keyed by a stable id: { start_ip_address, end_ip_address }. Ignored when postgres_network_access is \"private\" or \"private_endpoint\": no rule is created. A rule may cover no more than a /8 (16777216 addresses), and 0.0.0.0-0.0.0.0, which Azure reads as \"every Azure service of every customer\", is refused. Both are refused on every server, a private one too: the same value would open the database the day the server is made public. modules/providers/azure/managed-postgres checks it."
   type = map(object({
     start_ip_address = string
     end_ip_address   = string

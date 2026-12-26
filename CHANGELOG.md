@@ -4,6 +4,14 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.52.2 — the binder fills an empty database host and CA
+
+No input changes; nothing to adopt.
+
+**Binder.** A key the stack gives a value for, declared empty (`caCertificate:` with nothing after it, `""`) or as `UNFILLED:<id>`, is filled in. Before, a bare key made the merge refuse its whole section, and an empty or `UNFILLED:` `postgres.directHost` was kept as your own host, so no `postgres.caCertificate` was added beside it.
+
+**Docs (Azure).** The firewall rule inputs say that they are ignored for `private_endpoint` as for `private`, and that an over-wide range is refused on a private server too.
+
 ## v0.52.1 — the binder says how to keep a database CA current
 
 No input changes; nothing to adopt.

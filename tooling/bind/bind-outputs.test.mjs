@@ -996,6 +996,58 @@ test('merge: beside a host of the owner\'s, an empty or UNFILLED CA declares non
   }
 });
 
+// What an owner writes for "not filled in yet".
+const UNSET = ['', ' # to fill', ' ""', " ''", ' "UNFILLED:DATABASE"', ' UNFILLED:DATABASE # to fill'];
+
+test('merge: an empty or UNFILLED directHost is no host of the owner\'s: it is filled, and the CA follows the stack', () => {
+  const doc = fixture('azure');
+  doc.postgres_ca_certificate.value = pem('TkVX');
+  const { fragment } = bind(doc);
+  const stack = { postgres: { directHost: fragment.postgres.directHost, caCertificate: fragment.postgres.caCertificate } };
+  const host = `  directHost: ${JSON.stringify(fragment.postgres.directHost)}\n`;
+  const ca = `  caCertificate: ${JSON.stringify(pem('TkVX'))}\n`;
+
+  for (const unset of UNSET) {
+    const without = mergeIntoSecretInputs(`postgres:\n  directHost:${unset}\n  role: r\n`, stack);
+    assert.equal(without.text, `postgres:\n${host}  role: r\n${ca}`, unset);
+    assert.deepEqual(without.report.added, ['postgres.directHost', 'postgres.caCertificate'], unset);
+    assert.deepEqual([without.report.kept, without.report.check], [[], []], unset);
+
+    const stale = mergeIntoSecretInputs(`postgres:\n  directHost:${unset}\n  caCertificate: ${JSON.stringify(pem('T0xE'))}\n`, stack);
+    assert.equal(stale.text, `postgres:\n${host}${ca}`, unset);
+    assert.deepEqual([stale.report.kept, stale.report.check], [[], []], unset);
+  }
+});
+
+test('merge: a key with no value is empty, not unreadable: every derived one is filled, once', () => {
+  const doc = fixture('azure');
+  doc.postgres_ca_certificate.value = pem('TkVX');
+  const { fragment } = bind(doc);
+  const keys = Object.keys(fragment.postgres);
+  const file = `postgres:\n${keys.map((key) => `  ${key}:\n`).join('')}  note:\n`;
+
+  const { text, report } = mergeIntoSecretInputs(file, { postgres: fragment.postgres });
+  assert.equal(text, `postgres:\n${keys.map((key) => `  ${key}: ${JSON.stringify(String(fragment.postgres[key]))}\n`).join('')}  note:\n`);
+  assert.deepEqual(report.added, keys.map((key) => `postgres.${key}`));
+  assert.equal(mergeIntoSecretInputs(text, { postgres: fragment.postgres }).text, text);
+
+  // Beside a host of the owner's: their host is kept, a bare CA declares none.
+  const own = 'postgres:\n  directHost: pg.acme.internal\n  caCertificate:\n';
+  const kept = mergeIntoSecretInputs(own, { postgres: { directHost: fragment.postgres.directHost, caCertificate: fragment.postgres.caCertificate } });
+  assert.equal(kept.text, own);
+  assert.ok(kept.report.kept[0].startsWith('postgres.directHost: the file declares "pg.acme.internal"'));
+  assert.ok(kept.report.check.some((line) => line.startsWith('postgres.caCertificate: not added, because postgres.directHost is yours')));
+  const consumed = mergeIntoSecretInputs(own, { postgres: { caCertificate: fragment.postgres.caCertificate } });
+  assert.equal(consumed.text, `postgres:\n  directHost: pg.acme.internal\n  caCertificate: ${JSON.stringify(pem('TkVX'))}\n`);
+});
+
+test('merge: a bare key above lines that are not its block is still refused', () => {
+  const { fragment } = bind(fixture('azure'));
+  for (const under of [' directHost: x', '\t- x']) {
+    assert.throws(() => mergeIntoSecretInputs(`postgres:\n  caCertificate:\n${under}\n`, fragment), /cannot merge into section 'postgres'[^\n]*line\(s\) 3 /);
+  }
+});
+
 test('CLI: a CA added beside a declared host of a consumed database is printed under CHECK', () => {
   const doc = fixture('azure');
   doc.substrate.value.postgres_host = null;
