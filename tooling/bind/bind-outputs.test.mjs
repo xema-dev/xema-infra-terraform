@@ -937,6 +937,8 @@ test('merge: the CA stays with a host the owner keeps, and follows the stack wit
   assert.ok(kept.text.includes(`  caCertificate: ${mine}\n`), kept.text);
   assert.deepEqual(kept.report.replaced, []);
   assert.ok(kept.report.kept.some((line) => line.startsWith('postgres.caCertificate: kept as declared, because postgres.directHost')));
+  // An alias of the stack's server is told how to get the new CA: deleting the key does not.
+  assert.ok(kept.report.kept.some((line) => line.includes('write the new CA by hand') && line.includes(`set postgres.directHost to the stack's host, "${fragment.postgres.directHost}"`)));
 
   for (const hostLine of ['', `  directHost: ${fragment.postgres.directHost}\n`]) {
     assert.ok(!mergeIntoSecretInputs(file(hostLine), fragment).text.includes(mine), hostLine);
@@ -955,18 +957,56 @@ test('merge: beside a host of the owner\'s, no CA of another server is added or 
   // The stack reports another host: nothing is added.
   const other = mergeIntoSecretInputs(own, fragment);
   assert.ok(!other.text.includes('caCertificate'), other.text);
-  assert.ok(other.report.check.some((line) => line.startsWith('postgres.caCertificate: not added')));
+  assert.ok(other.report.check.some((line) => line.startsWith('postgres.caCertificate: not added') && line.includes('write its CA as postgres.caCertificate by hand') && line.includes(fragment.postgres.directHost)));
 
   // Consume mode: the stack reports no host, only the CA of what it consumes.
   const consumed = { postgres: { caCertificate: fragment.postgres.caCertificate } };
   for (const options of [undefined, { outputOwnsAll: true }]) {
     const kept = mergeIntoSecretInputs(`${own}  caCertificate: ${mine}\n`, consumed, options);
     assert.ok(kept.text.includes(`  caCertificate: ${mine}\n`), kept.text);
-    assert.ok(kept.report.kept.some((line) => line.includes('the stack reports no host')));
+    // A host in the binder's own fragment may be one it wrote: it is not called the owner's.
+    assert.ok(kept.report.kept.some((line) => line.includes('the stack reports no host') && !line.includes('yours')));
   }
   const added = mergeIntoSecretInputs(own, consumed);
   assert.ok(added.text.includes(`  caCertificate: ${JSON.stringify(pem('TkVX'))}\n`), added.text);
   assert.ok(added.report.check.some((line) => line.startsWith('postgres.caCertificate: added')));
+});
+
+test('merge: beside a host of the owner\'s, an empty or UNFILLED CA declares none', () => {
+  const doc = fixture('azure');
+  doc.postgres_ca_certificate.value = pem('TkVX');
+  const { fragment } = bind(doc);
+  const consumed = { postgres: { caCertificate: fragment.postgres.caCertificate } };
+  const own = 'postgres:\n  directHost: pg.acme.internal\n';
+  const filled = `  caCertificate: ${JSON.stringify(pem('TkVX'))}\n`;
+
+  for (const held of ['""', "''", '"UNFILLED:DATABASE-CA"', 'UNFILLED:DATABASE-CA # to fill', '|']) {
+    const file = `${own}  caCertificate: ${held}\n  role: r\n`;
+
+    const added = mergeIntoSecretInputs(file, consumed);
+    assert.equal(added.text, `${own}${filled}  role: r\n`, held);
+    assert.deepEqual(added.report.added, ['postgres.caCertificate'], held);
+    assert.deepEqual(added.report.kept, [], held);
+    assert.ok(added.report.check.some((line) => line.startsWith('postgres.caCertificate: added')), held);
+
+    // The stack reports another host: its CA is not for this one.
+    const other = mergeIntoSecretInputs(file, { postgres: { directHost: fragment.postgres.directHost, ...consumed.postgres } });
+    assert.equal(other.text, file, held);
+    assert.ok(other.report.check.some((line) => line.startsWith('postgres.caCertificate: not added')), held);
+  }
+});
+
+test('CLI: a CA added beside a declared host of a consumed database is printed under CHECK', () => {
+  const doc = fixture('azure');
+  doc.substrate.value.postgres_host = null;
+  doc.substrate.value.postgres_port = null;
+  inScratch(({ inputs, bindTo, plain }) => {
+    fs.writeFileSync(inputs, 'postgres:\n  directHost: pg.acme.internal\n');
+    const run = bindTo(doc, ...plain, '--consumed', 'substrate.postgres_host,substrate.postgres_port');
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stderr, /^merged: CHECK — a CA beside postgres\.directHost\n  postgres\.caCertificate: added; it is the CA of the database the stack consumes\. Check postgres\.directHost is that database/m);
+    assert.ok(fs.readFileSync(inputs, 'utf8').includes(`  caCertificate: ${JSON.stringify(doc.postgres_ca_certificate.value)}\n`));
+  });
 });
 
 // `terraform output -json` leaves a null root output out altogether.

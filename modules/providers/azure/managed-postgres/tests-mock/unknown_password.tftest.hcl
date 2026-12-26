@@ -6,7 +6,7 @@
 mock_provider "azurerm" {}
 mock_provider "postgresql" {}
 
-run "an_unknown_password_alone_plans_and_applies" {
+run "unknown_passwords_alone_plan_and_apply" {
   command = apply
 
   module {

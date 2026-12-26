@@ -4,6 +4,14 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.52.1 — the binder says how to keep a database CA current
+
+No input changes; nothing to adopt.
+
+**Binder.** Beside a `postgres.directHost` of your own, an empty or `UNFILLED:` `postgres.caCertificate` no longer counts as a CA you declared: the stack's is filled in where it reports no host. Where your host is another name of the stack's server, the report now says to write the CA by hand or to declare the stack's host. It no longer calls a host yours where it cannot tell.
+
+**Docs (Azure).** The `public_firewall_rules` output is empty for `private_endpoint` as for `private`.
+
 ## v0.52.0 — the database CA stays current, and Azure firewall ranges are limited
 
 Two inputs are stricter (minor). Read **Adopt** before upgrading.

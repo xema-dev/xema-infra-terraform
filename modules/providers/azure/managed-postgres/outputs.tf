@@ -77,7 +77,7 @@ output "extension_template" {
 }
 
 output "public_firewall_rules" {
-  description = "The firewall rules created on the server, as `id => { start_ip_address, end_ip_address }`; empty when network_access = \"private\"."
+  description = "The firewall rules created on the server, as `id => { start_ip_address, end_ip_address }`; empty when network_access is \"private\" or \"private_endpoint\"."
   value = { for id, rule in azurerm_postgresql_flexible_server_firewall_rule.this :
   id => { start_ip_address = rule.start_ip_address, end_ip_address = rule.end_ip_address } }
 }

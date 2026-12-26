@@ -38,6 +38,23 @@ run "a_slash_8_and_a_single_address_are_accepted" {
   }
 }
 
+# The rules given are ignored off the public endpoint, so none is reported.
+run "a_private_server_reports_no_firewall_rule" {
+  command = plan
+
+  variables {
+    network_access        = "private"
+    private_dns_zone_id   = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Network/privateDnsZones/pg.postgres.database.azure.com"
+    delegated_subnet_id   = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/pg"
+    public_firewall_rules = { one = { start_ip_address = "203.0.113.7", end_ip_address = "203.0.113.7" } }
+  }
+
+  assert {
+    condition     = length(output.public_firewall_rules) == 0
+    error_message = "a private server must report no firewall rule."
+  }
+}
+
 run "the_whole_internet_is_refused" {
   command = plan
 
