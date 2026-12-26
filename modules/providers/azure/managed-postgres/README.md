@@ -28,7 +28,7 @@ module "postgres" {
 ```
 
 - Roles and grants need the `postgresql` provider, configured by the root from the `host`, `administrator_login` and `administrator_password` outputs, with `superuser = false` and `sslmode = "require"`.
-- A `private` server answers only inside the VNet, so `terraform apply` must run from inside it (a VPN, bastion or runner). `network_access = "public"` needs explicit `public_firewall_rules`, each ending no lower than it starts and a /8 at most; `0.0.0.0`-`0.0.0.0` ("allow Azure services", which admits every Azure customer) is refused.
+- A `private` server answers only inside the VNet, so `terraform apply` must run from inside it (a VPN, bastion or runner). `network_access = "public"` needs explicit `public_firewall_rules`, each ending no lower than it starts and a /8 at most; `0.0.0.0`-`0.0.0.0` ("allow Azure services", which admits every Azure customer) is refused. No rule is created on a `private` or `private_endpoint` server, but a range refused for a public one is refused there too: the same value would open the database the day the server is made public.
 - `node_count` is `1`, or `2` for zone-redundant HA.
 - `ca_certificate` is the two public roots Microsoft documents (DigiCert Global Root G2, Microsoft RSA Root CA 2017), from [`postgres-public-roots`](../postgres-public-roots/README.md).
 - Passwords are generated and kept in state. Set `generate_administrator_password = false` to supply your own.
@@ -48,7 +48,7 @@ module "postgres" {
 | `delegated_subnet_id` | no | Id of a subnet delegated to Microsoft.DBforPostgreSQL/flexibleServers (providers/azure/cluster exposes one... |
 | `private_dns_zone_name` | no | Name of the private DNS zone created for a private server. |
 | `private_dns_zone_id` | no | Id of an EXISTING private DNS zone for a private server, owned outside this module (e.g, by an enterprise l... |
-| `public_firewall_rules` | no | Firewall rules for a PUBLIC server, keyed by a stable id: { start_ip_address, end_ip_address }. |
+| `public_firewall_rules` | no | Firewall rules for a PUBLIC server, keyed by a stable id: { start_ip_address, end_ip_address }. Not created otherwise; the range limits still apply. |
 | `storage_mb` | no | Provisioned storage in MB (Azure accepts fixed steps: 32768, 65536, 131072, …). |
 | `auto_grow_enabled` | no | Let Azure grow storage automatically when it fills. |
 | `backup_retention_days` | no | Backup retention in days (7-35). |

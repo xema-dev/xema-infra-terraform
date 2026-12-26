@@ -9,8 +9,9 @@
 //         --externals     <a path OUTSIDE any git work tree>
 //
 // `--secret-inputs` MERGES. Aimed at the committed secret-inputs.yaml — the
-// file every procedure names — it adds the derived keys the file lacks and
-// keeps every key the owner declared, byte for byte, comments included; a key
+// file every procedure names — it adds the derived keys the file lacks, fills
+// those declared empty or `UNFILLED:`, and keeps every other key the owner
+// declared, byte for byte, comments included; a key
 // the owner declared with a DIFFERENT value than the stack's is kept and
 // reported (an explicit key wins over a derived one, and the disagreement is
 // printed rather than absorbed). Until v0.6.1 it REPLACED the file with the
@@ -433,16 +434,15 @@ function indexSecretInputs(lines) {
       sections.set(header[1], current);
       continue;
     }
-    // A nested map or list under a key: its end is provable by indentation.
-    const opens = line.match(/^  ([A-Za-z_][\w-]*):\s*(#.*)?$/);
+    // A key with nothing after its colon: a nested map or list, whose end is
+    // provable by indentation, or, with nothing under it, an empty value.
+    const opens = line.match(/^  ([A-Za-z_][\w-]*):(?:\s+#.*)?\s*$/);
     if (opens && current) {
       const end = blockEnd(lines, i);
-      if (end > i) {
-        current.keys.set(opens[1], { index: i, raw: null, nested: true });
-        current.end = end;
-        i = end;
-        continue;
-      }
+      current.keys.set(opens[1], end > i ? { index: i, raw: null, nested: true } : { index: i, raw: '' });
+      current.end = end;
+      i = end;
+      continue;
     }
     const opened = line.match(BLOCK_SCALAR);
     if (opened && current) {
@@ -499,9 +499,10 @@ const isPlaceholder = (value) => value.trim() === '' || value.startsWith('UNFILL
  * column 0, `  <key>: <scalar>` two spaces in (a block scalar included) — with
  * comments and blank lines anywhere; a key may also open a nested map or list, kept as it is. That shape is edited LINE BY LINE so every byte the owner wrote
  * survives: a derived key the file lacks is appended at the end of its
- * section (or the section is appended at the end of the file); a key the file
- * carries is left as it is, and reported as `same` or `kept` (differs from
- * the stack — the owner's value wins). A line inside a TARGET section that is
+ * section (or the section is appended at the end of the file); a placeholder
+ * (`isPlaceholder`) is filled in; any other key the file carries is left as it
+ * is (unless the output owns it), and reported as `same` or `kept` (differs
+ * from the stack — the owner's value wins). A line inside a TARGET section that is
  * not one of those shapes (another indentation, say) is refused by
  * line number: this merge cannot prove where such a section ends, so it will
  * not write into it. Sections the fragment does not touch are
@@ -533,12 +534,13 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
   // host, or, where it reports none, for the database it consumes: nothing says
   // that is the one a host of the owner's names (on DigitalOcean the consumed
   // cluster is where extension databases land). So beside a host of the owner's
-  // a declared CA stays (a placeholder declares none), and where the stack
-  // reports another host none is added.
+  // a declared CA stays, and where the stack reports another host none is
+  // added. A placeholder declares neither a host nor a CA.
   const [hostSection, hostKey] = HOST_TARGET.split('.');
   const host = sections.get(hostSection)?.keys.get(hostKey);
   const stackHost = fragment[hostSection]?.[hostKey];
-  const keepsOwnHost = host !== undefined && !host.nested && (stackHost === undefined || (!outputOwnsAll && declaredValue(host) !== String(stackHost)));
+  const declaresNothing = (present) => !present.nested && isPlaceholder(declaredValue(present));
+  const keepsOwnHost = host !== undefined && !host.nested && !declaresNothing(host) && (stackHost === undefined || (!outputOwnsAll && declaredValue(host) !== String(stackHost)));
   const otherHost = keepsOwnHost && stackHost !== undefined;
   // What the owner can do where their host is an alias of the stack's server.
   const sameServer = `If ${HOST_TARGET} is another name of the stack's server`;
@@ -574,7 +576,7 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
     for (const [key, value] of Object.entries(keys)) {
       const present = section.keys.get(key);
       const heldCa = keepsOwnHost && `${sectionName}.${key}` === CA_TARGET;
-      if (!present || (heldCa && !present.nested && isPlaceholder(declaredValue(present)))) {
+      if (!present || declaresNothing(present)) {
         if (heldCa) {
           if (otherHost) {
             report.check.push(`${CA_TARGET}: not added, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server. ${sameServer}: write its CA as ${CA_TARGET} by hand. ${declareStackHost}`);

@@ -303,7 +303,7 @@ variable "postgres_network_access" {
 }
 
 variable "postgres_public_firewall_rules" {
-  description = "Firewall rules for a PUBLIC server, keyed by a stable id."
+  description = "Firewall rules for a PUBLIC server, keyed by a stable id. postgres_public_firewall_rules of stacks/azure/xema-substrate describes what is ignored and what is refused."
   type = map(object({
     start_ip_address = string
     end_ip_address   = string

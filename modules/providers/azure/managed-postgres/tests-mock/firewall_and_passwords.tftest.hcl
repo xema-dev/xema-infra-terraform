@@ -55,6 +55,20 @@ run "a_private_server_reports_no_firewall_rule" {
   }
 }
 
+run "a_private_endpoint_server_reports_no_firewall_rule" {
+  command = plan
+
+  variables {
+    network_access        = "private_endpoint"
+    public_firewall_rules = { one = { start_ip_address = "203.0.113.7", end_ip_address = "203.0.113.7" } }
+  }
+
+  assert {
+    condition     = length(output.public_firewall_rules) == 0
+    error_message = "a private_endpoint server must report no firewall rule."
+  }
+}
+
 run "the_whole_internet_is_refused" {
   command = plan
 
