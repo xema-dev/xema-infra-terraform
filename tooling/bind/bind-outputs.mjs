@@ -491,6 +491,9 @@ const unquote = (raw) => {
 /** What an indexed key of `indexSecretInputs` declares. */
 const declaredValue = (present) => (present.block ? present.block.value : unquote(present.raw));
 
+/** A value that declares nothing yet: empty, or an `UNFILLED:<id>` token still to be replaced. */
+const isPlaceholder = (value) => value.trim() === '' || value.startsWith('UNFILLED:');
+
 /**
  * A committed `secret-inputs.yaml` is a two-level mapping — `<section>:` at
  * column 0, `  <key>: <scalar>` two spaces in (a block scalar included) — with
@@ -530,12 +533,24 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
   // host, or, where it reports none, for the database it consumes: nothing says
   // that is the one a host of the owner's names (on DigitalOcean the consumed
   // cluster is where extension databases land). So beside a host of the owner's
-  // a declared CA stays, and where the stack reports another host none is added.
+  // a declared CA stays (a placeholder declares none), and where the stack
+  // reports another host none is added.
   const [hostSection, hostKey] = HOST_TARGET.split('.');
   const host = sections.get(hostSection)?.keys.get(hostKey);
   const stackHost = fragment[hostSection]?.[hostKey];
   const keepsOwnHost = host !== undefined && !host.nested && (stackHost === undefined || (!outputOwnsAll && declaredValue(host) !== String(stackHost)));
   const otherHost = keepsOwnHost && stackHost !== undefined;
+  // What the owner can do where their host is an alias of the stack's server.
+  const sameServer = `If ${HOST_TARGET} is another name of the stack's server`;
+  const declareStackHost = `To have the binder keep the CA current, set ${HOST_TARGET} to the stack's host, ${JSON.stringify(String(stackHost))}`;
+
+  // Replaces the lines of a declared key by its new scalar. A trailing comment
+  // goes with the old value, and so do a block scalar's other lines (dropped
+  // below, so no index moves).
+  const overwrite = (present, key, value) => {
+    lines[present.index] = `  ${key}: ${JSON.stringify(String(value))}`;
+    lines.fill(null, present.index + 1, (present.block?.end ?? present.index) + 1);
+  };
 
   // Edits are collected as insertions AFTER a line index, applied from the
   // bottom up so earlier indexes stay valid.
@@ -558,16 +573,17 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
     }
     for (const [key, value] of Object.entries(keys)) {
       const present = section.keys.get(key);
-      if (!present) {
-        if (keepsOwnHost && `${sectionName}.${key}` === CA_TARGET) {
+      const heldCa = keepsOwnHost && `${sectionName}.${key}` === CA_TARGET;
+      if (!present || (heldCa && !present.nested && isPlaceholder(declaredValue(present)))) {
+        if (heldCa) {
           if (otherHost) {
-            report.check.push(`${CA_TARGET}: not added, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server`);
+            report.check.push(`${CA_TARGET}: not added, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server. ${sameServer}: write its CA as ${CA_TARGET} by hand. ${declareStackHost}`);
             continue;
           }
           report.check.push(`${CA_TARGET}: added; it is the CA of the database the stack consumes. Check ${HOST_TARGET} is that database, and put its CA there if it is not`);
         }
-        insertions.push({ after: section.end, line: `  ${key}: ${JSON.stringify(String(value))}` });
-        section.end += 0; // insertions after the same index keep declaration order below
+        if (present) overwrite(present, key, value);
+        else insertions.push({ after: section.end, line: `  ${key}: ${JSON.stringify(String(value))}` });
         report.added.push(`${sectionName}.${key}`);
         continue;
       }
@@ -578,15 +594,13 @@ export function mergeIntoSecretInputs(existing, fragment, { outputOwnsAll = fals
       const declared = declaredValue(present);
       const stated = present.block ? String(value).replace(/\n+$/, '') : String(value);
       if (declared === stated) report.same.push(`${sectionName}.${key}`);
-      else if (keepsOwnHost && `${sectionName}.${key}` === CA_TARGET) report.kept.push(otherHost
-        ? `${CA_TARGET}: kept as declared, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server`
-        : `${CA_TARGET}: kept as declared, because ${HOST_TARGET} is yours and the stack reports no host to compare it with; delete it to take the stack's CA`);
+      else if (heldCa) report.kept.push(otherHost
+        ? `${CA_TARGET}: kept as declared, because ${HOST_TARGET} is yours and differs from the stack's: the stack's CA is for the stack's server. ${sameServer}: after a CA rotation write the new CA by hand (deleting the key does not bring it). ${declareStackHost}`
+        : `${CA_TARGET}: kept as declared, because the stack reports no host to compare ${HOST_TARGET} with; delete ${CA_TARGET} to take the stack's CA`);
       else if (outputOwnsAll || owned.has(`${sectionName}.${key}`)) {
         // The output owns this key: the new value replaces the old one, and the
-        // report says both. A trailing comment is dropped with the old value.
-        lines[present.index] = `  ${key}: ${JSON.stringify(String(value))}`;
-        // A block scalar's other lines go with it (dropped below, so no index moves).
-        lines.fill(null, present.index + 1, (present.block?.end ?? present.index) + 1);
+        // report says both.
+        overwrite(present, key, value);
         report.replaced.push(`${sectionName}.${key}: the file declared ${JSON.stringify(declared)}, the stack output says ${JSON.stringify(String(value))} — replaced`);
       } else report.kept.push(`${sectionName}.${key}: the file declares ${JSON.stringify(declared)}, the stack says ${JSON.stringify(String(value))} — the explicit key wins; delete it to take the stack's value`);
     }
@@ -952,7 +966,7 @@ function printReport(report) {
   section('dropped — the file carried the generated banner and was written whole without these (add again what you need)', report.dropped ?? []);
   if (report.merged) {
     section('merged: added to the existing file', report.merged.added);
-    section('merged: CHECK — a CA beside a database host of yours', report.merged.check);
+    section(`merged: CHECK — a CA beside ${HOST_TARGET}`, report.merged.check);
     section('merged: already declared with the same value', report.merged.same);
     section('merged: REPLACED — the stack output owns this key', report.merged.replaced);
     section('merged: KEPT — the file declares a different value than the stack (the explicit key wins)', report.merged.kept);
