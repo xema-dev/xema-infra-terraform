@@ -32,7 +32,7 @@ Each decision's behaviour is tested in the stack's and modules' own mock tests: 
 `postgres_extensions` and `postgres_required_connections` come from xema-deploy, never typed. In a xema-deploy checkout:
 
 ```sh
-node scripts/postgres-tfvars.mjs --deployment aura-prod > postgres.auto.tfvars.json   # or: pnpm report:postgres-tfvars --deployment aura-prod
+node scripts/postgres-tfvars.mjs --deployment acme-prod > postgres.auto.tfvars.json   # or: pnpm report:postgres-tfvars --deployment acme-prod
 ```
 
 Copy `postgres.auto.tfvars.json` next to this example; Terraform and OpenTofu auto-load `*.auto.tfvars.json`.

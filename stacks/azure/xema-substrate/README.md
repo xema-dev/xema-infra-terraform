@@ -105,7 +105,7 @@ A starting point, not a guarantee. "Repo" means [`examples/azure/terraform.tfvar
 | Setting | Value | Basis |
 | --- | --- | --- |
 | VM size | `Standard_D4s_v5` (4 vCPU, 16 GiB) | repo: the `generic` pool default and example |
-| Autoscaler | `min_nodes = 3`, `max_nodes = 10` | min 3 is the repo default `node_count`; 10 is the ceiling the AURA deployment currently runs (3 to 10 nodes) |
+| Autoscaler | `min_nodes = 3`, `max_nodes = 10` | min 3 is the repo default `node_count`; 10 is the ceiling a production deployment currently runs (3 to 10 nodes) |
 | Scale-down | `cluster_auto_scaler_profile = { scale_down_unneeded = "5m" }`, optionally `expander = "least-waste"` | `scale_down_unneeded` shortens how long an idle node waits before removal; unset keeps Azure's default (10m). Whether 5m is right is an estimate: watch for scale-up/scale-down flapping in the cluster autoscaler status (`kubectl -n kube-system get cm cluster-autoscaler-status -o yaml`) and lengthen it if nodes churn |
 
 How many nodes 20 users need depends on the workload's pod requests, which this stack does not know. Measure: sum the CPU and memory requests of the pods under peak load and divide by a node's allocatable capacity (`kubectl describe node`); `max_nodes` is that count plus headroom.
