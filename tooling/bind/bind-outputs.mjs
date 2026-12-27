@@ -102,7 +102,7 @@
 // deployment it is REFUSED, and `--consumed substrate.blob_container_prefix`
 // omits it loudly so the owner declares `objectStore.blobContainerPrefix`
 // themselves. Until v0.24.1 every deployment bound the shared stack's prefix,
-// so aura-dev and aura-prod would have read and written aura-shared's
+// so acme-dev and acme-prod would have read and written acme-shared's
 // containers. The account and endpoint stay shared: one account may hold
 // several deployments' containers.
 //
