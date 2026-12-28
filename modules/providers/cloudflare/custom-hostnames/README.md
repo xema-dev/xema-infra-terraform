@@ -20,7 +20,18 @@ module "custom_hostnames" {
 provider "cloudflare" {} # CLOUDFLARE_API_TOKEN: DNS:Edit and SSL and Certificates:Edit on the zone
 ```
 
-`terraform test` runs against a mocked provider and needs no account.
+`terraform test -test-directory=tests-mock` runs against a mocked provider and needs no account.
+
+## Before the first apply
+
+Turn Cloudflare for SaaS on for the zone. Without it the apply creates the DNS record and then fails at the fallback origin.
+
+To adopt a zone set up by hand, import both first, then confirm the plan is empty:
+
+```sh
+terraform import 'module.custom_hostnames.cloudflare_dns_record.cname_target' '<zone_id>/<dns_record_id>'
+terraform import 'module.custom_hostnames.cloudflare_custom_hostname_fallback_origin.this' '<zone_id>'
+```
 
 ## Configuration
 
