@@ -40,8 +40,15 @@ Size names, plan names, regions and the account's rights are not checked by `val
 [`one-node.tfvars.example`](one-node.tfvars.example) is the smallest installation: one 48 GB server, a single database without standby, one bucket. Growing it changes `node_count` of the same node group; a larger `postgres_size` changes the same database.
 
 - **Shared files.** The example sets `rwx_backend = "file_storage"`: claims on `nfs-rwx-storage` are directories on one UpCloud File Storage share, which every node mounts through `csi-driver-nfs`. Put shared files on that class from the first install: the default UpCloud classes are attached to one server at a time. The other backend, `block_volume` (the stack's default), serves each claim from an NFS server pod on its own block volume. Changing the backend of an installation replaces the driver and the StorageClass and moves no file.
+- **What deletes File Storage.** `destroy`, `enable_rwx_storage = false` and a change of `rwx_backend` from `file_storage` each delete the service with every file on it. Terraform has no input that can stop this and the provider has no termination protection for it: read the plan, and copy the files first.
 - **File Storage cost.** At least 250 GB, EUR 0.15 per GB and month on UpCloud's product page, billed by the hour with at most 672 hours a month: about EUR 0.06 an hour for 250 GB.
-- **File Storage has no backup**, and `destroy` deletes it with every file on it: copy the files first.
+- **File Storage has no backup.**
+- **Who reaches the files.** The share is protected by network address alone: its access rule admits the whole private network read and write, and every claim is a directory on it. A pod that reaches the share over the network, or declares an inline `nfs` volume, reaches the files of every claim in every namespace.
+  - Put no other machine in the private network, and give it a `network_cidr` of its own.
+  - Every pod that runs untrusted code (the platform's agent sandboxes) must be refused egress to TCP port 2049 of the share address, the sixth from the end of `network_cidr` (`10.0.0.250` by default). The driver mounts from the node, so claims keep working. This stack installs no such rule.
+  - A NetworkPolicy does not cover inline `nfs` volumes, which the node mounts: refuse them by admission (the `restricted` Pod Security level does).
+- **Claims on File Storage.** A deleted claim leaves its directory, which keeps using space. Claim sizes are not enforced. The number of inodes is fixed when the service is created.
+- **Share address.** It must be free on an existing network. A `/29` gives `.2`, which is likely taken.
 - **Volumes per server.** UpCloud's CSI driver allows 14 volumes on a node. A claim on File Storage uses none; every block claim uses one.
 - **Kubernetes update.** A plan does not apply a changed `kubernetes_version`; upgrade in the control panel. UpCloud's rolling strategy adds a new node before draining the old one; its manual strategy upgrades the control plane only. Either way a workload with a single replica stops while its node is drained.
 - **Lost server.** UpCloud replaces a node that stays `NotReady` only where node health checks are on. They are off by default and the provider cannot set them: turn them on in the control panel. UpCloud does not document how long volumes take to reattach to the new node.
