@@ -19,4 +19,4 @@ The machine that applies needs `psql` and a route to the database: put its addre
 
 `ca_certificate` is null: the provider exposes no CA. The account's database CA comes from UpCloud's API, `GET https://api.upcloud.com/1.3/database/certificate` (field `certificate`).
 
-Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate` (null), `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`, `databases`, `pool_admin_role`, `storage_gib`, `termination_protection`.
+Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate` (null), `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `role_passwords`, `databases`, `pool_admin_role`, `size`, `storage_gib`, `termination_protection`.

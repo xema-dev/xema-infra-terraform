@@ -3,6 +3,11 @@ output "cluster_id" {
   value       = upcloud_managed_database_postgresql.this.id
 }
 
+output "size" {
+  description = "Compute plan of the database."
+  value       = upcloud_managed_database_postgresql.this.plan_compute
+}
+
 output "storage_gib" {
   description = "Storage per node in GiB."
   value       = upcloud_managed_database_postgresql.this.plan_storage_gib

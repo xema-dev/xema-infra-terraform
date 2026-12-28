@@ -10,8 +10,8 @@ resource "upcloud_kubernetes_cluster" "this" {
   labels                  = var.tags
 
   lifecycle {
-    # Upgrades are deliberate: a changed kubernetes_version is not applied by a
-    # plan (the provider would replace the cluster).
+    # Upgrades are deliberate, made outside Terraform: a changed
+    # kubernetes_version is not applied by a plan.
     ignore_changes = [version]
   }
 }
