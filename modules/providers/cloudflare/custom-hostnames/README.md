@@ -24,9 +24,16 @@ provider "cloudflare" {} # CLOUDFLARE_API_TOKEN: DNS:Edit and SSL and Certificat
 
 ## Before the first apply
 
-Turn Cloudflare for SaaS on for the zone. Without it the apply creates the DNS record and then fails at the fallback origin.
+Turn Cloudflare for SaaS on for the zone. Without it the apply creates the DNS record and then fails at the fallback origin. After a first apply that failed this way, turn it on and apply again: the record is already in the state, so nothing is imported.
 
 To adopt a zone set up by hand, import both first, then confirm the plan is empty:
+
+`<dns_record_id>` is the `id` of the CNAME target's record, read from the Cloudflare API:
+
+```sh
+curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/zones/<zone_id>/dns_records?type=CNAME&name=<cname_target>"
+```
 
 ```sh
 terraform import 'module.custom_hostnames.cloudflare_dns_record.cname_target' '<zone_id>/<dns_record_id>'
