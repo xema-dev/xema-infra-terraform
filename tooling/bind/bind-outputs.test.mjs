@@ -320,6 +320,9 @@ test('merge: objectStore.privateEndpointAddress is output-owned: a differing val
   const { text, report } = mergeIntoSecretInputs(stale, fragment);
   assert.match(text, /^  privateEndpointAddress: "10\.20\.30\.5"$/m);
   assert.ok(report.replaced.includes('objectStore.privateEndpointAddress: the file declared "10.0.0.9", the stack output says "10.20.30.5" — replaced'));
+  const again = mergeIntoSecretInputs(text, fragment);
+  assert.equal(again.text, text);
+  assert.ok(again.report.same.includes('objectStore.privateEndpointAddress'));
 });
 
 test('bind: a null private endpoint address is omitted loudly; a published one is bound', () => {

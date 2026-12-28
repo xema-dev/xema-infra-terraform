@@ -6,9 +6,9 @@ was committed, but what a `main.tf` + tfvars have to say differently.
 
 ## v0.53.0 — the binder writes the object storage's private address
 
-Adopt: pin the tag and run the binder. An engine that carries `xema-deploy` unit `object-store-private-address` reads the new key; an older one accepts it and ignores it.
+Adopt: pin the tag and run the binder. A `xema-deploy` engine built from a commit that contains `04ba4fe6be90` reads the new key; an older one accepts it and ignores it.
 
-**Object storage.** Where the stack publishes `blob_private_ip` (Azure, storage private endpoint), the binder now writes `secret-inputs.yaml` `objectStore.privateEndpointAddress` and owns that key, as it does `postgres.privateEndpointAddress`. A site that wrote the address by hand as `infra.yaml#minio.host` removes it afterwards, once its engine reads the new key.
+**Object storage.** Where the stack publishes `blob_private_ip` (Azure, storage private endpoint), the binder now writes `secret-inputs.yaml` `objectStore.privateEndpointAddress` and owns that key, as it does `postgres.privateEndpointAddress`. A site that wrote the address by hand as `infra.yaml#minio.host` removes it and `minio.port` together afterwards (a port without a host is refused), once its engine reads the new key.
 
 ## v0.52.4 — File Storage: an output to guard it, no empty driver version
 
