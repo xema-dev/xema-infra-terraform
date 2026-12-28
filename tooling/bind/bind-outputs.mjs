@@ -228,7 +228,7 @@ export const DISPOSITIONS = Object.freeze({
   'substrate.postgres_provisioner_role': ign('the deployment root has no provisioner-role input; its pooler and app legs both use postgres.role'),
   'substrate.postgres_databases': ign('database NAMES are the deployment root\'s secret-inputs (postgres.*Database), derived from its own roster; the stack only ensured them'),
   'substrate.blob_account': f('objectStore.azureAccount', WhenNull.Omit, 'Azure only: an S3-shaped cloud has no blob account (null)'),
-  'substrate.blob_private_ip': ign('no deployment reader yet'),
+  'substrate.blob_private_ip': fw('objectStore.privateEndpointAddress', WhenNull.Omit, 'no object-storage private endpoint on this deployment (storage has none, or this cloud has none)'),
   'substrate.blob_endpoint': fif(
     'objectStore.azureBlobEndpoint',
     'substrate.blob_account',

@@ -56,7 +56,7 @@ The report on stderr lists what was written, omitted and ignored, and which cred
 | `blob_access_key_id`, `blob_secret_access_key` | not written without `--deployment-custody` | operator steps (see `--deployment-custody` below) |
 | `substrate.blob_container_prefix` | secret-inputs | `objectStore.blobContainerPrefix`, only when `--deployment` is the stack's own `deployment_name`. For another deployment of a shared substrate it is refused: declare that deployment's own prefix in its `secret-inputs.yaml` and pass `--consumed substrate.blob_container_prefix` |
 | `postgres_uri`, `kubeconfig_raw`, `blob_primary_access_key`, `substrate.gateway` | never written | operator steps |
-| `substrate.blob_private_ip` | ignored | no deployment reader yet |
+| `substrate.blob_private_ip` | secret-inputs | `objectStore.privateEndpointAddress`, the address Azure allocated to the object-storage private endpoint. The output owns this key: a different value already in the file is replaced and the report names both. Omitted when null (no private endpoint) |
 | `postgres_role_passwords` | ignored | role passwords are reconciled from the deployment's sealed secret (see `--deployment-custody` below) |
 
 Every other stack output is ignored with a reason. An output the table does not know is refused by name, and a sensitive output is refused if it would land in the committed file. A root declares its own extra outputs as not-a-binding with an `xema_bind_root_local_outputs` output (a list of output names).

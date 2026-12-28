@@ -4,6 +4,12 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.53.0 — the binder writes the object storage's private address
+
+Adopt: pin the tag and run the binder. An engine that carries `xema-deploy` unit `object-store-private-address` reads the new key; an older one accepts it and ignores it.
+
+**Object storage.** Where the stack publishes `blob_private_ip` (Azure, storage private endpoint), the binder now writes `secret-inputs.yaml` `objectStore.privateEndpointAddress` and owns that key, as it does `postgres.privateEndpointAddress`. A site that wrote the address by hand as `infra.yaml#minio.host` removes it afterwards, once its engine reads the new key.
+
 ## v0.52.4 — File Storage: an output to guard it, no empty driver version
 
 Nothing to adopt, unless a root set `rwx_file_storage_chart_version = ""`: name a version.
