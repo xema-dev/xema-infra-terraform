@@ -198,7 +198,7 @@ module "rwx_storage" {
 
   chart_repository          = local.use_file_storage ? "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts" : "https://openebs-archive.github.io/dynamic-nfs-provisioner"
   chart_name                = local.use_file_storage ? "csi-driver-nfs" : "nfs-provisioner"
-  chart_version             = var.rwx_chart_version != "" ? var.rwx_chart_version : (local.use_file_storage ? "4.13.6" : "0.11.0")
+  chart_version             = local.use_file_storage ? var.rwx_file_storage_chart_version : var.rwx_chart_version
   release_name              = local.use_file_storage ? "csi-driver-nfs" : "openebs-nfs-provisioner"
   namespace                 = local.use_file_storage ? "kube-system" : "openebs"
   storage_class_provisioner = local.use_file_storage ? "nfs.csi.k8s.io" : "openebs.io/nfsrwx"

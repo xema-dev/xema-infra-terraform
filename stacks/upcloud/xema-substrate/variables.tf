@@ -208,7 +208,7 @@ variable "buckets" {
 # ── in-cluster ─────────────────────────────────────────────────────────────
 
 variable "enable_rwx_storage" {
-  description = "Install the ReadWriteMany StorageClass and its provisioner (rwx_backend)."
+  description = "Install the ReadWriteMany StorageClass and its provisioner (rwx_backend). With rwx_backend = \"file_storage\", turning this off DELETES the File Storage and every file on it."
   type        = bool
   default     = true
 }
@@ -220,7 +220,7 @@ variable "rwx_storage_class_name" {
 }
 
 variable "rwx_backend" {
-  description = "Where shared files are kept: block_volume (an NFS server pod per claim, on block volumes) or file_storage (UpCloud File Storage, mounted through csi-driver-nfs). Choose at the first install: a change moves no file."
+  description = "Where shared files are kept: block_volume (an NFS server pod per claim, on block volumes) or file_storage (UpCloud File Storage, mounted through csi-driver-nfs). Choose at the first install: no change moves a file, and changing away from file_storage DELETES the File Storage with every file."
   type        = string
   default     = "block_volume"
 
@@ -242,9 +242,15 @@ variable "rwx_file_storage_size_gib" {
 }
 
 variable "rwx_chart_version" {
-  description = "Helm chart version of the provisioner. Empty takes the version pinned for rwx_backend."
+  description = "Helm chart version of the NFS provisioner of rwx_backend = \"block_volume\"."
   type        = string
-  default     = ""
+  default     = "0.11.0"
+}
+
+variable "rwx_file_storage_chart_version" {
+  description = "Helm chart version of csi-driver-nfs, for rwx_backend = \"file_storage\"."
+  type        = string
+  default     = "4.13.6"
 }
 
 variable "enable_workload_namespaces" {

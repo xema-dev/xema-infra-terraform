@@ -11,7 +11,7 @@ variable "manage_provisioner_chart" {
 }
 
 variable "chart_repository" {
-  description = "Helm repository URL for the NFS provisioner chart. Swap to e.g. \"https://kubernetes-sigs.github.io/csi-driver-nfs\" to adopt a different provisioner."
+  description = "Helm repository URL for the NFS provisioner chart. Swap to e.g. \"https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts\" to adopt a different provisioner."
   type        = string
   default     = "https://openebs-archive.github.io/dynamic-nfs-provisioner"
 }

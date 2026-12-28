@@ -13,6 +13,24 @@ output "namespace" {
   value       = one(helm_release.this[*].namespace)
 }
 
+output "release" {
+  description = "Chart, repository, version and namespace of the provisioner release; null when manage_provisioner_chart = false."
+  value = one([for r in helm_release.this : {
+    chart      = r.chart
+    repository = r.repository
+    version    = r.version
+    namespace  = r.namespace
+  }])
+}
+
+output "storage_class" {
+  description = "Provisioner and reclaim policy of the StorageClass."
+  value = {
+    provisioner    = kubernetes_storage_class_v1.this.storage_provisioner
+    reclaim_policy = kubernetes_storage_class_v1.this.reclaim_policy
+  }
+}
+
 output "recovery_window_days" {
   description = "Days snapshots are kept, which is also the erasure delay; null when no recovery window is set."
   value       = var.recovery_window_days

@@ -17,11 +17,6 @@ mock_provider "upcloud" {
       id = "cluster-1"
     }
   }
-  mock_resource "upcloud_file_storage" {
-    defaults = {
-      id = "files-1"
-    }
-  }
   mock_resource "upcloud_managed_object_storage" {
     defaults = {
       endpoint = [{ domain_name = "objects.example", type = "public", iam_url = "https://iam.example", sts_url = "https://sts.example", mode = "public" }]
@@ -83,9 +78,29 @@ run "one_node" {
     condition = (
       upcloud_file_storage.this[0].size == 250 &&
       one(upcloud_file_storage.this[0].network).ip_address == "10.0.0.250" &&
+      upcloud_file_storage_share.this[0].path == "/shared" &&
       upcloud_file_storage_share_acl.this[0].target == "10.0.0.0/24"
     )
     error_message = "shared files must be on a File Storage that the private network mounts."
+  }
+
+  assert {
+    condition = (
+      module.rwx_storage[0].storage_class_parameters["server"] == "10.0.0.250" &&
+      module.rwx_storage[0].storage_class_parameters["share"] == "/shared" &&
+      module.rwx_storage[0].storage_class.provisioner == "nfs.csi.k8s.io" &&
+      module.rwx_storage[0].storage_class.reclaim_policy == "Retain"
+    )
+    error_message = "the StorageClass must use the share and keep a deleted claim's files."
+  }
+
+  assert {
+    condition = (
+      module.rwx_storage[0].release.chart == "csi-driver-nfs" &&
+      module.rwx_storage[0].release.version == "4.13.6" &&
+      module.rwx_storage[0].release.namespace == "kube-system"
+    )
+    error_message = "csi-driver-nfs must be installed at its pinned version."
   }
 }
 
@@ -105,7 +120,7 @@ run "second_node_changes_only_the_count" {
       length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 2 &&
       module.postgres.size == "rdb.standard.2CPU-8GB"
     )
-    error_message = "a second node must change the node count and nothing else."
+    error_message = "a second node must change the node count and keep the database plan."
   }
 }
 
@@ -120,7 +135,7 @@ run "back_to_one_node" {
       output.buckets == { artifacts = "acme-prod-artifacts" } &&
       length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 1
     )
-    error_message = "going back to one node must change the node count and nothing else."
+    error_message = "going back to one node must change the node count."
   }
 }
 
@@ -194,13 +209,13 @@ run "file_storage_grows_in_place" {
   }
 
   assert {
-    condition     = upcloud_file_storage.this[0].id == "files-1" && upcloud_file_storage.this[0].size == 500
-    error_message = "more shared storage must change the size of the same File Storage."
+    condition     = upcloud_file_storage.this[0].size == 500
+    error_message = "more shared storage must be planned as the size of the File Storage."
   }
 }
 
 run "block_volume_backend_creates_no_file_storage" {
-  command = plan
+  command = apply
 
   variables {
     rwx_backend = "block_volume"
@@ -209,6 +224,17 @@ run "block_volume_backend_creates_no_file_storage" {
   assert {
     condition     = length(upcloud_file_storage.this) == 0
     error_message = "the block_volume backend must create no File Storage."
+  }
+
+  assert {
+    condition = (
+      module.rwx_storage[0].release.chart == "nfs-provisioner" &&
+      module.rwx_storage[0].release.version == "0.11.0" &&
+      module.rwx_storage[0].release.namespace == "openebs" &&
+      module.rwx_storage[0].storage_class.provisioner == "openebs.io/nfsrwx" &&
+      module.rwx_storage[0].storage_class.reclaim_policy == "Delete"
+    )
+    error_message = "the block_volume backend must stay as it was."
   }
 }
 

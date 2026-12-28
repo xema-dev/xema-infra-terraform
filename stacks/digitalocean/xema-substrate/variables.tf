@@ -383,7 +383,7 @@ variable "rwx_storage_class_name" {
 variable "rwx_chart_version" {
   description = "Pinned Helm chart version for the NFS provisioner. Empty installs the latest available."
   type        = string
-  default     = ""
+  default     = "0.11.0"
 }
 
 variable "rwx_is_default_class" {
