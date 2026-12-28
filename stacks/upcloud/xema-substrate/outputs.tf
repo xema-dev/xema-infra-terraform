@@ -53,6 +53,11 @@ output "buckets" {
   value       = { for k, m in module.bucket : k => m.bucket }
 }
 
+output "file_storage_id" {
+  description = "uuid of the File Storage holding the shared files; null unless rwx_backend is file_storage. It goes null or changes when an apply would delete that File Storage (README § One node)."
+  value       = one(upcloud_file_storage.this[*].id)
+}
+
 output "blob_endpoint" {
   description = "S3 endpoint URL of the object storage; null without buckets."
   value       = local.blob_endpoint

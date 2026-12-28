@@ -245,3 +245,19 @@ run "a_consumed_database_outputs_its_cluster_ca" {
     error_message = "the consumed cluster's CA must be passed on."
   }
 }
+
+run "the_shared_storage_chart_is_pinned" {
+  command = plan
+
+  variables {
+    enable_rwx_storage = true
+  }
+
+  assert {
+    condition = (
+      module.rwx_storage[0].release.version == "0.11.0" &&
+      module.rwx_storage[0].release.repository == "https://openebs-archive.github.io/dynamic-nfs-provisioner"
+    )
+    error_message = "the NFS provisioner chart must be pinned."
+  }
+}

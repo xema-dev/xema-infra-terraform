@@ -51,7 +51,7 @@ Import ids: the `StorageClass` name, and `<namespace>/<release>` for the Helm re
 
 The provisioner chart is caller-chosen, so this module has no image inputs: set the chart's own image keys (repository and digest) through `chart_values` or `chart_set`; `chart_repository` already accepts an `oci://` path.
 
-Outputs: `storage_class_name`, `release_name`, `namespace`, `recovery_window_days`, `snapshot_class_name`, `snapshot_age_command`, `release`, `storage_class`.
+Outputs: `storage_class_name`, `release_name`, `namespace`, `recovery_window_days`, `snapshot_class_name`, `snapshot_age_command`, `release`, `storage_class`, `storage_class_parameters`.
 
 
 ## Recovery window: snapshots of the shared storage (Azure Files)

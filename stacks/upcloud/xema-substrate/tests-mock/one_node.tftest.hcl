@@ -79,9 +79,15 @@ run "one_node" {
       upcloud_file_storage.this[0].size == 250 &&
       one(upcloud_file_storage.this[0].network).ip_address == "10.0.0.250" &&
       upcloud_file_storage_share.this[0].path == "/shared" &&
-      upcloud_file_storage_share_acl.this[0].target == "10.0.0.0/24"
+      upcloud_file_storage_share_acl.this[0].target == "10.0.0.0/24" &&
+      upcloud_file_storage_share_acl.this[0].permission == "rw"
     )
     error_message = "shared files must be on a File Storage that the private network mounts."
+  }
+
+  assert {
+    condition     = output.file_storage_id == upcloud_file_storage.this[0].id
+    error_message = "a root must be able to watch the File Storage."
   }
 
   assert {
@@ -98,7 +104,8 @@ run "one_node" {
     condition = (
       module.rwx_storage[0].release.chart == "csi-driver-nfs" &&
       module.rwx_storage[0].release.version == "4.13.6" &&
-      module.rwx_storage[0].release.namespace == "kube-system"
+      module.rwx_storage[0].release.namespace == "kube-system" &&
+      module.rwx_storage[0].release.repository == "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts"
     )
     error_message = "csi-driver-nfs must be installed at its pinned version."
   }
@@ -231,6 +238,8 @@ run "block_volume_backend_creates_no_file_storage" {
       module.rwx_storage[0].release.chart == "nfs-provisioner" &&
       module.rwx_storage[0].release.version == "0.11.0" &&
       module.rwx_storage[0].release.namespace == "openebs" &&
+      module.rwx_storage[0].release.repository == "https://openebs-archive.github.io/dynamic-nfs-provisioner" &&
+      output.file_storage_id == null &&
       module.rwx_storage[0].storage_class.provisioner == "openebs.io/nfsrwx" &&
       module.rwx_storage[0].storage_class.reclaim_policy == "Delete"
     )
@@ -246,4 +255,43 @@ run "a_file_storage_below_the_minimum_is_refused" {
   }
 
   expect_failures = [var.rwx_file_storage_size_gib]
+}
+
+run "chart_versions_are_the_callers" {
+  command = plan
+
+  variables {
+    rwx_file_storage_chart_version = "4.13.5"
+    rwx_chart_version              = "0.10.2"
+  }
+
+  assert {
+    condition     = module.rwx_storage[0].release.version == "4.13.5"
+    error_message = "file_storage must take its own version variable."
+  }
+}
+
+run "block_volume_takes_its_own_chart_version" {
+  command = plan
+
+  variables {
+    rwx_backend                    = "block_volume"
+    rwx_file_storage_chart_version = "4.13.5"
+    rwx_chart_version              = "0.10.2"
+  }
+
+  assert {
+    condition     = module.rwx_storage[0].release.version == "0.10.2"
+    error_message = "block_volume must take its own version variable."
+  }
+}
+
+run "an_empty_driver_version_is_refused" {
+  command = plan
+
+  variables {
+    rwx_file_storage_chart_version = ""
+  }
+
+  expect_failures = [var.rwx_file_storage_chart_version]
 }

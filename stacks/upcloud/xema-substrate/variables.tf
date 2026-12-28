@@ -251,6 +251,13 @@ variable "rwx_file_storage_chart_version" {
   description = "Helm chart version of csi-driver-nfs, for rwx_backend = \"file_storage\"."
   type        = string
   default     = "4.13.6"
+  nullable    = false
+
+  # Empty would install the latest, from a branch that moves.
+  validation {
+    condition     = trimspace(var.rwx_file_storage_chart_version) != ""
+    error_message = "rwx_file_storage_chart_version must name a chart version."
+  }
 }
 
 variable "enable_workload_namespaces" {
