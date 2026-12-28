@@ -53,9 +53,9 @@ output "buckets" {
   value       = { for k, m in module.bucket : k => m.bucket }
 }
 
-output "file_storage_id" {
-  description = "uuid of the File Storage holding the shared files; null unless rwx_backend is file_storage. It goes null or changes when an apply would delete that File Storage (README § One node)."
-  value       = one(upcloud_file_storage.this[*].id)
+output "file_storage_ids" {
+  description = "uuid of the File Storage holding the shared files, as a list so that its length is known at plan; empty unless rwx_backend is file_storage. It empties or changes when an apply would delete that File Storage (README § One node)."
+  value       = upcloud_file_storage.this[*].id
 }
 
 output "blob_endpoint" {

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const README = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'stacks', 'upcloud', 'xema-substrate', 'README.md');
 
-// As in the stack: an id while the File Storage exists, null without it.
+// As in the stack: a list with the id while the File Storage exists, else empty.
 const STACK = `
 variable "backend" { type = string }
 variable "zone" { type = string }
@@ -19,7 +19,7 @@ resource "terraform_data" "files" {
   count            = var.backend == "file_storage" ? 1 : 0
   triggers_replace = var.zone
 }
-output "file_storage_id" { value = one(terraform_data.files[*].id) }
+output "file_storage_ids" { value = terraform_data.files[*].id }
 `;
 const ROOT = `
 variable "backend" { default = "file_storage" }
@@ -63,8 +63,20 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 test('an unchanged root plans', () => succeeds('plan'));
 test('destroy is refused', () => refused('plan', '-destroy'));
 test('turning the File Storage off is refused', () => refused('plan', '-var=backend=block_volume'));
+// A region change replaces the real service (its zone changes).
 test('replacing the File Storage is refused', () => refused('plan', '-var=zone=b'));
+test('-exclude goes past the guard, as the README warns', () => {
+  const run = tofu('plan', '-var=backend=block_volume', '-exclude=terraform_data.shared_files_guard');
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /1 to destroy/);
+});
 test('the variable at false lets the files go', () => {
   succeeds('apply', '-auto-approve', '-var=backend=block_volume', '-var=protect_shared_files=false');
   succeeds('destroy', '-auto-approve', '-var=protect_shared_files=false');
+});
+
+test('choosing file_storage once the guard exists passes, and is guarded from then on', () => {
+  succeeds('apply', '-auto-approve', '-var=backend=block_volume');
+  succeeds('apply', '-auto-approve');
+  refused('plan', '-var=backend=block_volume');
 });

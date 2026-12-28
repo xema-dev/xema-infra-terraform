@@ -86,7 +86,7 @@ run "one_node" {
   }
 
   assert {
-    condition     = output.file_storage_id == upcloud_file_storage.this[0].id
+    condition     = length(output.file_storage_ids) == 1 && output.file_storage_ids[0] == upcloud_file_storage.this[0].id
     error_message = "a root must be able to watch the File Storage."
   }
 
@@ -239,7 +239,7 @@ run "block_volume_backend_creates_no_file_storage" {
       module.rwx_storage[0].release.version == "0.11.0" &&
       module.rwx_storage[0].release.namespace == "openebs" &&
       module.rwx_storage[0].release.repository == "https://openebs-archive.github.io/dynamic-nfs-provisioner" &&
-      output.file_storage_id == null &&
+      length(output.file_storage_ids) == 0 &&
       module.rwx_storage[0].storage_class.provisioner == "openebs.io/nfsrwx" &&
       module.rwx_storage[0].storage_class.reclaim_policy == "Delete"
     )

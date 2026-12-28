@@ -268,7 +268,7 @@ export const DISPOSITIONS = Object.freeze({
 
   // ── top-level outputs ────────────────────────────────────────────────────
   cluster_id: ign('a provider id for imports'),
-  file_storage_id: ign('a provider id; a root watches it to guard the shared files'),
+  file_storage_ids: ign('a provider id; a root watches it to guard the shared files'),
   cluster_endpoint: ign('the deployment root reaches the cluster through a kube-context; the endpoint travels inside kubeconfig_raw'),
   deployer_kubeconfig: op(
     'the LEAST-PRIVILEGED credential a pipeline deploys with — a namespaced ServiceAccount token, not the cluster-admin one kubeconfig_raw carries. Never written to either file: it belongs in whatever secret store the deploy plane reads, and this script writes only the deployment root\'s two. `terraform output -raw deployer_kubeconfig` into that store (and rotate by tainting the token Secret). Null when enable_deployer_identity = false',

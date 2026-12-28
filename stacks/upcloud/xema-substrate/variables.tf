@@ -242,7 +242,7 @@ variable "rwx_file_storage_size_gib" {
 }
 
 variable "rwx_chart_version" {
-  description = "Helm chart version of the NFS provisioner of rwx_backend = \"block_volume\"."
+  description = "Helm chart version of the NFS provisioner of rwx_backend = \"block_volume\". Empty installs the latest."
   type        = string
   default     = "0.11.0"
 }
