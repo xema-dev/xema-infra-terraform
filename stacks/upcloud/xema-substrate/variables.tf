@@ -208,7 +208,7 @@ variable "buckets" {
 # ── in-cluster ─────────────────────────────────────────────────────────────
 
 variable "enable_rwx_storage" {
-  description = "Install the ReadWriteMany StorageClass and NFS provisioner over block storage."
+  description = "Install the ReadWriteMany StorageClass and its provisioner (rwx_backend)."
   type        = bool
   default     = true
 }
@@ -217,6 +217,34 @@ variable "rwx_storage_class_name" {
   description = "Name of the ReadWriteMany StorageClass."
   type        = string
   default     = "nfs-rwx-storage"
+}
+
+variable "rwx_backend" {
+  description = "Where shared files are kept: block_volume (an NFS server pod per claim, on block volumes) or file_storage (UpCloud File Storage, mounted through csi-driver-nfs). Choose at the first install: a change moves no file."
+  type        = string
+  default     = "block_volume"
+
+  validation {
+    condition     = contains(["block_volume", "file_storage"], var.rwx_backend)
+    error_message = "rwx_backend must be block_volume or file_storage."
+  }
+}
+
+variable "rwx_file_storage_size_gib" {
+  description = "Size of the File Storage of rwx_backend = \"file_storage\". It grows in place and never shrinks."
+  type        = number
+  default     = 250
+
+  validation {
+    condition     = var.rwx_file_storage_size_gib >= 250 && var.rwx_file_storage_size_gib <= 25000
+    error_message = "rwx_file_storage_size_gib must be 250 to 25000: UpCloud's range."
+  }
+}
+
+variable "rwx_chart_version" {
+  description = "Helm chart version of the provisioner. Empty takes the version pinned for rwx_backend."
+  type        = string
+  default     = ""
 }
 
 variable "enable_workload_namespaces" {

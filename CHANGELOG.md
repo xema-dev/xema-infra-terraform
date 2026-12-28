@@ -6,9 +6,11 @@ was committed, but what a `main.tf` + tfvars have to say differently.
 
 ## v0.52.3 — shared storage installs again; a one-node UpCloud example
 
-No input changes; nothing to adopt.
+Nothing to adopt: the new inputs default to the previous behaviour.
 
-**Shared storage.** The default chart repository of `cluster-addons/rwx-storage` answered 404, so a new install with shared storage on DigitalOcean or UpCloud failed. It is now `openebs-archive.github.io`, the same chart. An existing release is updated in place on the next apply.
+**Shared storage.** The default chart repository of `cluster-addons/rwx-storage` answered 404, so a new install with shared storage on DigitalOcean or UpCloud failed. It is now `openebs-archive.github.io`, the same chart. An existing release is updated in place on the next apply, which also turns the chart's analytics off. The UpCloud stack now pins the chart to 0.11.0 (`rwx_chart_version`): an existing release on an older chart is raised to it by that apply.
+
+**UpCloud File Storage.** `rwx_backend = "file_storage"` keeps shared files on UpCloud File Storage through `csi-driver-nfs` (`rwx_file_storage_size_gib`, at least 250). Choose it at the first install.
 
 **UpCloud.** `stacks/upcloud/xema-substrate/one-node.tfvars.example` and README § One node describe the one-server installation. `providers/upcloud/managed-postgres` outputs `size`.
 

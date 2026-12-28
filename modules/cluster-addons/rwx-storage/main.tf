@@ -8,7 +8,9 @@ resource "helm_release" "this" {
   namespace        = var.namespace
   create_namespace = var.create_namespace
 
-  values = var.chart_values
+  # The dynamic-nfs-provisioner chart reports usage upstream unless told not to.
+  # chart_values and chart_set come after, so a caller can turn it back on.
+  values = concat(var.chart_name == "nfs-provisioner" ? [yamlencode({ analytics = { enabled = "false" } })] : [], var.chart_values)
 
   set = [for name, value in var.chart_set : {
     name  = name

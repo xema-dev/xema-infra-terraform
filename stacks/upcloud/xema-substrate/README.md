@@ -39,12 +39,18 @@ Size names, plan names, regions and the account's rights are not checked by `val
 
 [`one-node.tfvars.example`](one-node.tfvars.example) is the smallest installation: one 48 GB server, a single database without standby, one bucket. Growing it changes `node_count` of the same node group; a larger `postgres_size` changes the same database.
 
-- **Shared files.** Claims on `nfs-rwx-storage` are served over NFS by a pod that keeps them on one block volume, so a second server mounts them where they are. Put shared files on that class from the first install: the default UpCloud classes are attached to one server at a time.
-- **Volumes per server.** UpCloud's CSI driver allows 14 volumes on a node, and each claim, shared or not, is one volume.
+- **Shared files.** The example sets `rwx_backend = "file_storage"`: claims on `nfs-rwx-storage` are directories on one UpCloud File Storage share, which every node mounts through `csi-driver-nfs`. Put shared files on that class from the first install: the default UpCloud classes are attached to one server at a time. The other backend, `block_volume` (the stack's default), serves each claim from an NFS server pod on its own block volume. Changing the backend of an installation replaces the driver and the StorageClass and moves no file.
+- **File Storage cost.** At least 250 GB, EUR 0.15 per GB and month on UpCloud's product page, billed by the hour with at most 672 hours a month: about EUR 0.06 an hour for 250 GB.
+- **File Storage has no backup**, and `destroy` deletes it with every file on it: copy the files first.
+- **Volumes per server.** UpCloud's CSI driver allows 14 volumes on a node. A claim on File Storage uses none; every block claim uses one.
 - **Kubernetes update.** A plan does not apply a changed `kubernetes_version`; upgrade in the control panel. UpCloud's rolling strategy adds a new node before draining the old one; its manual strategy upgrades the control plane only. Either way a workload with a single replica stops while its node is drained.
 - **Lost server.** UpCloud replaces a node that stays `NotReady` only where node health checks are on. They are off by default and the provider cannot set them: turn them on in the control panel. UpCloud does not document how long volumes take to reattach to the new node.
 - **Another server size.** A changed `size` of a pool deletes its node group before the new one exists. To keep running, add a pool with a new key, apply, drain the old node, then remove the old pool.
 - **Control plane.** A changed `control_plane_plan` replaces the cluster.
+
+After a manual upgrade, which is UpCloud's default strategy, the nodes keep the old version until each node group is replaced.
+
+Not proven on a live account: that a pod mounts an `nfs-rwx-storage` claim (the NFS client on the nodes for `block_volume`; File Storage in the zone and the driver writing to the share for `file_storage`), and that `CLOUDNATIVE-8xCPU-48GB` is the plan name the node group accepts.
 
 ## Behaviour
 

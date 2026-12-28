@@ -1,9 +1,10 @@
 # Run as: tofu test -test-directory=tests-mock
 #
 # The smallest installation (one-node.tfvars.example): one server, then growth.
-# The runs share one state, in order. A mocked provider decides no replacement:
-# the ids below show that no run removes a resource and creates another, and
-# README § One node says from the provider's schema what a change replaces.
+# The runs share one state, in order. A mocked provider decides no replacement,
+# and it gives a recreated cluster, network or database the same fixed id: the
+# ids show only that each is still declared. README § One node says from the
+# provider's schema what a change replaces.
 
 mock_provider "upcloud" {
   mock_resource "upcloud_network" {
@@ -14,6 +15,11 @@ mock_provider "upcloud" {
   mock_resource "upcloud_kubernetes_cluster" {
     defaults = {
       id = "cluster-1"
+    }
+  }
+  mock_resource "upcloud_file_storage" {
+    defaults = {
+      id = "files-1"
     }
   }
   mock_resource "upcloud_managed_object_storage" {
@@ -52,6 +58,7 @@ variables {
   platform_databases      = []
   buckets                 = ["artifacts"]
   workload_namespaces     = ["acme-prod"]
+  rwx_backend             = "file_storage"
 }
 
 run "one_node" {
@@ -70,6 +77,15 @@ run "one_node" {
   assert {
     condition     = output.buckets == { artifacts = "acme-prod-artifacts" }
     error_message = "the bucket must be created."
+  }
+
+  assert {
+    condition = (
+      upcloud_file_storage.this[0].size == 250 &&
+      one(upcloud_file_storage.this[0].network).ip_address == "10.0.0.250" &&
+      upcloud_file_storage_share_acl.this[0].target == "10.0.0.0/24"
+    )
+    error_message = "shared files must be on a File Storage that the private network mounts."
   }
 }
 
@@ -145,7 +161,7 @@ run "kubernetes_version_is_not_applied_by_a_plan" {
       length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 1 &&
       module.postgres.size == "rdb.standard.2CPU-8GB"
     )
-    error_message = "a changed version must keep the cluster, node group, database and buckets."
+    error_message = "with a changed version the plan must still declare the cluster, node group, database and buckets."
   }
 }
 
@@ -168,4 +184,40 @@ run "node_group_replaced_beside_the_data" {
     )
     error_message = "a new node group must leave the cluster, database, buckets and storage class."
   }
+}
+
+run "file_storage_grows_in_place" {
+  command = apply
+
+  variables {
+    rwx_file_storage_size_gib = 500
+  }
+
+  assert {
+    condition     = upcloud_file_storage.this[0].id == "files-1" && upcloud_file_storage.this[0].size == 500
+    error_message = "more shared storage must change the size of the same File Storage."
+  }
+}
+
+run "block_volume_backend_creates_no_file_storage" {
+  command = plan
+
+  variables {
+    rwx_backend = "block_volume"
+  }
+
+  assert {
+    condition     = length(upcloud_file_storage.this) == 0
+    error_message = "the block_volume backend must create no File Storage."
+  }
+}
+
+run "a_file_storage_below_the_minimum_is_refused" {
+  command = plan
+
+  variables {
+    rwx_file_storage_size_gib = 100
+  }
+
+  expect_failures = [var.rwx_file_storage_size_gib]
 }
