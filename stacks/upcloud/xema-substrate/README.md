@@ -40,8 +40,8 @@ Size names, plan names, regions and the account's rights are not checked by `val
 [`one-node.tfvars.example`](one-node.tfvars.example) is the smallest installation: one 48 GB server, a single database without standby, one bucket. Growing it changes `node_count` of the same node group; a larger `postgres_size` changes the same database.
 
 - **Shared files.** The example sets `rwx_backend = "file_storage"`: claims on `nfs-rwx-storage` are directories on one UpCloud File Storage share, which every node mounts through `csi-driver-nfs`. Put shared files on that class from the first install: the default UpCloud classes are attached to one server at a time. The other backend, `block_volume` (the stack's default), serves each claim from an NFS server pod on its own block volume. Changing the backend of an installation replaces the driver and the StorageClass and moves no file.
-- **What deletes File Storage.** `destroy`, `enable_rwx_storage = false` and a change of `rwx_backend` from `file_storage` each delete the service with every file on it. The provider has no termination protection for it, and this stack sets no guard: HashiCorp Terraform does not accept a variable in `lifecycle.prevent_destroy`. Read the plan, and copy the files first.
-- **A guard in your own root (OpenTofu 1.12 or later only).** A root that calls this stack as a module can refuse such a plan, `destroy` included, while `rwx_backend = "file_storage"`. HashiCorp Terraform cannot read these lines. Set the variable to `false` for the one apply that is meant to delete the files. It refuses `destroy` whatever the backend. Removing the block removes the guard.
+- **What deletes File Storage.** `destroy`, `enable_rwx_storage = false`, a change of `rwx_backend` from `file_storage` and a change of `region` (the provider replaces the service when its zone changes) each delete the service with every file on it. The provider has no termination protection for it, and this stack sets no guard: HashiCorp Terraform does not accept a variable in `lifecycle.prevent_destroy`. Read the plan, and copy the files first.
+- **A guard in your own root (OpenTofu 1.12 or later only).** A root that calls this stack as a module can refuse such a plan, `destroy` included. HashiCorp Terraform cannot read these lines.
 
   ```hcl
   variable "protect_shared_files" {
@@ -50,14 +50,20 @@ Size names, plan names, regions and the account's rights are not checked by `val
   }
 
   resource "terraform_data" "shared_files_guard" {
-    # Replaced, and so refused, when the File Storage goes away or changes.
-    triggers_replace = module.substrate.file_storage_id
+    # One while there is a File Storage: removed or replaced, and so refused,
+    # when that File Storage goes away or changes.
+    count            = length(module.substrate.file_storage_ids)
+    triggers_replace = module.substrate.file_storage_ids[count.index]
 
     lifecycle {
       prevent_destroy = var.protect_shared_files
     }
   }
   ```
+
+  - **When it refuses, never use `-exclude`**, although OpenTofu's message suggests it: an apply that excludes the guard deletes the files.
+  - These also go past it and delete the files: `apply -target=module.substrate`, `tofu state rm` of the guard, and removing the block. A guard added in the same change that deletes the files refuses nothing: apply the guard first, alone.
+  - Set `protect_shared_files = false` only for the one apply that is meant to delete the files. A File Storage that was deleted outside Terraform is refused too when the plan creates it again: that apply needs `false` as well.
 - **File Storage cost.** At least 250 GB, EUR 0.15 per GB and month on UpCloud's product page, billed by the hour with at most 672 hours a month: about EUR 0.06 an hour for 250 GB.
 - **File Storage has no backup.**
 - **Who reaches the files.** The share is protected by network address alone: its access rule admits the whole private network read and write, and every claim is a directory on it. A pod that reaches the share over the network, or declares an inline `nfs` volume, reaches the files of every claim in every namespace.
@@ -90,4 +96,4 @@ Not proven on a live account: that a pod mounts an `nfs-rwx-storage` claim (the 
 - **Delete.** The database refuses deletion until `postgres_termination_protection = false`, and deleting it erases its backups: take your own dump first. Before `destroy`, delete the cluster's LoadBalancer services: the cluster created those load balancers, Terraform does not know them. UpCloud's storage classes use reclaim policy `Retain`, so the disks behind persistent volumes outlive their claims and the cluster: list them first (`kubectl get pv`) and delete them in UpCloud afterwards. Empty the buckets first.
 - **Not managed here:** DNS zone, identity realm, extension claims.
 
-Outputs: `substrate`, `file_storage_id`, `buckets`, `blob_endpoint`, `blob_region`, and the sensitive `postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `deployer_kubeconfig`.
+Outputs: `substrate`, `file_storage_ids`, `buckets`, `blob_endpoint`, `blob_region`, and the sensitive `postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `deployer_kubeconfig`.

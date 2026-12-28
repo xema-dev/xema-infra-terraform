@@ -1,4 +1,5 @@
 {
+  "file_storage_ids": { "sensitive": false, "type": ["tuple", ["string"]], "value": ["00000000-0000-0000-0000-000000000000"] },
   "blob_access_key_id": {"sensitive": true, "type": "string", "value": "FIXTURE-BLOB-KEY-ID"},
   "blob_endpoint": {"sensitive": false, "type": "string", "value": "https://acme.upcloudobjects.com"},
   "blob_region": {"sensitive": false, "type": "string", "value": "europe-1"},

@@ -8,7 +8,7 @@ was committed, but what a `main.tf` + tfvars have to say differently.
 
 Nothing to adopt, unless a root set `rwx_file_storage_chart_version = ""`: name a version.
 
-**UpCloud.** The stack outputs `file_storage_id`. README § One node shows the guard an OpenTofu 1.12+ calling root can add against deleting the File Storage, and more of who reaches the files.
+**UpCloud.** The stack outputs `file_storage_ids`. README § One node shows the guard an OpenTofu 1.12+ calling root can add against deleting the File Storage, and more of who reaches the files.
 
 ## v0.52.3 — shared storage installs again; a one-node UpCloud example
 
@@ -17,6 +17,8 @@ Nothing to adopt: the new inputs default to the previous behaviour, apart from t
 **Shared storage.** The default chart repository of `cluster-addons/rwx-storage` answered 404, so a new install with shared storage on DigitalOcean or UpCloud failed. It is now `openebs-archive.github.io`, the same chart. An existing release is updated in place on the next apply, which also turns the chart's analytics off. The UpCloud stack now pins the chart to 0.11.0 (`rwx_chart_version`): an existing release on an older chart is raised to it by that apply. The DigitalOcean stack pins the same version by default, so an older release there is raised to 0.11.0 too. `cluster-addons/rwx-storage` has two new outputs, `release` and `storage_class`.
 
 **UpCloud File Storage.** `rwx_backend = "file_storage"` keeps shared files on UpCloud File Storage through `csi-driver-nfs` (`rwx_file_storage_size_gib`, at least 250). Choose it at the first install: changing away from it, turning shared storage off or `destroy` deletes the service with every file, and the stack sets no guard, because HashiCorp Terraform does not accept a variable in `prevent_destroy`. `rwx_file_storage_chart_version` pins the driver.
+
+**Cloudflare.** New module `providers/cloudflare/custom-hostnames`: the zone records Cloudflare for SaaS needs to serve customers’ own domains.
 
 **UpCloud.** `stacks/upcloud/xema-substrate/one-node.tfvars.example` and README § One node describe the one-server installation. `providers/upcloud/managed-postgres` outputs `size`.
 
