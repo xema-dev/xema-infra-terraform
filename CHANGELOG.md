@@ -4,6 +4,14 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.52.3 — shared storage installs again; a one-node UpCloud example
+
+No input changes; nothing to adopt.
+
+**Shared storage.** The default chart repository of `cluster-addons/rwx-storage` answered 404, so a new install with shared storage on DigitalOcean or UpCloud failed. It is now `openebs-archive.github.io`, the same chart. An existing release is updated in place on the next apply.
+
+**UpCloud.** `stacks/upcloud/xema-substrate/one-node.tfvars.example` and README § One node describe the one-server installation. `providers/upcloud/managed-postgres` outputs `size`.
+
 ## v0.52.2 — the binder fills an empty database host and CA
 
 No input changes; nothing to adopt.

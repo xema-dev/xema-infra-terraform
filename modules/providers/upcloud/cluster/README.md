@@ -39,4 +39,5 @@ module "cluster" {
 - `running = false` sets the node groups to 0 nodes. The control plane, the disks and the load balancers stay billed.
 - There is no node autoscaler: `min_nodes` and `max_nodes` are not applied.
 - `api_allowed_addresses` is required and refuses a range shorter than `/8`.
-- A changed `kubernetes_version` is not applied by a plan (the provider would replace the cluster).
+- A changed `kubernetes_version` is not applied by a plan: upgrade in the UpCloud control panel.
+- A changed `control_plane_plan`, network or zone replaces the cluster; a changed node pool `size` or `labels` replaces that node group, deleting it first.

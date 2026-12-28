@@ -35,6 +35,17 @@ module "substrate" {
 
 Size names, plan names, regions and the account's rights are not checked by `validate`.
 
+## One node
+
+[`one-node.tfvars.example`](one-node.tfvars.example) is the smallest installation: one 48 GB server, a single database without standby, one bucket. Growing it changes `node_count` of the same node group; a larger `postgres_size` changes the same database.
+
+- **Shared files.** Claims on `nfs-rwx-storage` are served over NFS by a pod that keeps them on one block volume, so a second server mounts them where they are. Put shared files on that class from the first install: the default UpCloud classes are attached to one server at a time.
+- **Volumes per server.** UpCloud's CSI driver allows 14 volumes on a node, and each claim, shared or not, is one volume.
+- **Kubernetes update.** A plan does not apply a changed `kubernetes_version`; upgrade in the control panel. UpCloud's rolling strategy adds a new node before draining the old one; its manual strategy upgrades the control plane only. Either way a workload with a single replica stops while its node is drained.
+- **Lost server.** UpCloud replaces a node that stays `NotReady` only where node health checks are on. They are off by default and the provider cannot set them: turn them on in the control panel. UpCloud does not document how long volumes take to reattach to the new node.
+- **Another server size.** A changed `size` of a pool deletes its node group before the new one exists. To keep running, add a pool with a new key, apply, drain the old node, then remove the old pool.
+- **Control plane.** A changed `control_plane_plan` replaces the cluster.
+
 ## Behaviour
 
 - **Credentials.** Cluster credentials are read with an ephemeral resource on every run and are never saved. For a deployer kubeconfig, set `cluster_endpoint` and `cluster_ca_certificate_b64` (both non-secret) once the cluster exists; while empty, `substrate.cluster_identity` is `null`.
@@ -44,7 +55,7 @@ Size names, plan names, regions and the account's rights are not checked by `val
 - **State.** Database admin and role passwords and the bucket secret key are stored in Terraform state: protect the state backend (private, encrypted, restricted access).
 - **Database names** are used verbatim, as on DigitalOcean.
 - **Buckets** are private; no versioning, expiry or CORS. A deleted object cannot be recovered.
-- **Delete.** The database refuses deletion until `postgres_termination_protection = false`, and deleting it erases its backups: take your own dump first. Before `destroy`, delete the cluster's LoadBalancer services and persistent volumes; the storage class keeps disks otherwise.
+- **Delete.** The database refuses deletion until `postgres_termination_protection = false`, and deleting it erases its backups: take your own dump first. Before `destroy`, delete the cluster's LoadBalancer services: the cluster created those load balancers, Terraform does not know them. UpCloud's storage classes use reclaim policy `Retain`, so the disks behind persistent volumes outlive their claims and the cluster: list them first (`kubectl get pv`) and delete them in UpCloud afterwards. Empty the buckets first.
 - **Not managed here:** DNS zone, identity realm, extension claims.
 
 Outputs: `substrate`, `buckets`, `blob_endpoint`, `blob_region`, and the sensitive `postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `deployer_kubeconfig`.

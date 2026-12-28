@@ -1,0 +1,171 @@
+# Run as: tofu test -test-directory=tests-mock
+#
+# The smallest installation (one-node.tfvars.example): one server, then growth.
+# The runs share one state, in order. A mocked provider decides no replacement:
+# the ids below show that no run removes a resource and creates another, and
+# README § One node says from the provider's schema what a change replaces.
+
+mock_provider "upcloud" {
+  mock_resource "upcloud_network" {
+    defaults = {
+      id = "network-1"
+    }
+  }
+  mock_resource "upcloud_kubernetes_cluster" {
+    defaults = {
+      id = "cluster-1"
+    }
+  }
+  mock_resource "upcloud_managed_object_storage" {
+    defaults = {
+      endpoint = [{ domain_name = "objects.example", type = "public", iam_url = "https://iam.example", sts_url = "https://sts.example", mode = "public" }]
+    }
+  }
+  mock_resource "upcloud_managed_database_postgresql" {
+    defaults = {
+      id               = "database-1"
+      service_host     = "private-db.example"
+      service_port     = "11550"
+      service_username = "upadmin"
+      service_password = "mock"
+      components = [
+        { component = "pg", route = "dynamic", usage = "primary", host = "pg-dynamic-primary.example", port = 11561 },
+      ]
+    }
+  }
+}
+mock_provider "postgresql" {}
+mock_provider "kubernetes" {}
+mock_provider "helm" {}
+
+variables {
+  deployment_name         = "acme-prod"
+  region                  = "de-fra1"
+  object_storage_region   = "europe-2"
+  kubernetes_version      = "1.34"
+  control_plane_plan      = "plan"
+  api_allowed_addresses   = ["203.0.113.10/32"]
+  node_pools              = { generic = { size = "CLOUDNATIVE-8xCPU-48GB", node_count = 1 } }
+  postgres_engine_version = "17"
+  postgres_size           = "rdb.standard.2CPU-8GB"
+  postgres_storage_gib    = 50
+  platform_databases      = []
+  buckets                 = ["artifacts"]
+  workload_namespaces     = ["acme-prod"]
+}
+
+run "one_node" {
+  command = apply
+
+  assert {
+    condition     = length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 1
+    error_message = "one node must be planned."
+  }
+
+  assert {
+    condition     = output.substrate.storage_class_name == "nfs-rwx-storage"
+    error_message = "shared files must be on the class a second node can mount, from the first install."
+  }
+
+  assert {
+    condition     = output.buckets == { artifacts = "acme-prod-artifacts" }
+    error_message = "the bucket must be created."
+  }
+}
+
+run "second_node_changes_only_the_count" {
+  command = apply
+
+  variables {
+    node_pools = { generic = { size = "CLOUDNATIVE-8xCPU-48GB", node_count = 2 } }
+  }
+
+  assert {
+    condition = (
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.buckets == { artifacts = "acme-prod-artifacts" } &&
+      length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 2 &&
+      module.postgres.size == "rdb.standard.2CPU-8GB"
+    )
+    error_message = "a second node must change the node count and nothing else."
+  }
+}
+
+run "back_to_one_node" {
+  command = apply
+
+  assert {
+    condition = (
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.buckets == { artifacts = "acme-prod-artifacts" } &&
+      length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 1
+    )
+    error_message = "going back to one node must change the node count and nothing else."
+  }
+}
+
+run "larger_database_plan_on_the_same_database" {
+  command = apply
+
+  variables {
+    postgres_size = "rdb.standard.4CPU-16GB"
+  }
+
+  assert {
+    condition = (
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.buckets == { artifacts = "acme-prod-artifacts" } &&
+      module.postgres.size == "rdb.standard.4CPU-16GB" &&
+      module.postgres.storage_gib == 50 &&
+      length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 1
+    )
+    error_message = "a larger database plan must change the same database."
+  }
+}
+
+run "kubernetes_version_is_not_applied_by_a_plan" {
+  command = apply
+
+  variables {
+    kubernetes_version = "1.35"
+  }
+
+  assert {
+    condition = (
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.buckets == { artifacts = "acme-prod-artifacts" } &&
+      length(module.cluster.node_counts) == 1 && module.cluster.node_counts["generic"] == 1 &&
+      module.postgres.size == "rdb.standard.2CPU-8GB"
+    )
+    error_message = "a changed version must keep the cluster, node group, database and buckets."
+  }
+}
+
+run "node_group_replaced_beside_the_data" {
+  command = apply
+
+  variables {
+    node_pools = { larger = { size = "CLOUDNATIVE-8xCPU-64GB", node_count = 1 } }
+  }
+
+  assert {
+    condition = (
+      output.cluster_id == "cluster-1" &&
+      output.vpc_id == "network-1" &&
+      module.postgres.cluster_id == "database-1" &&
+      output.buckets == { artifacts = "acme-prod-artifacts" } &&
+      length(module.cluster.node_counts) == 1 && module.cluster.node_counts["larger"] == 1 &&
+      output.substrate.postgres_host == "private-db.example" &&
+      output.substrate.storage_class_name == "nfs-rwx-storage"
+    )
+    error_message = "a new node group must leave the cluster, database, buckets and storage class."
+  }
+}
