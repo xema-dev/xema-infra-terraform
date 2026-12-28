@@ -1,6 +1,9 @@
 # The smallest installation: one 48 GB server, a single database without
 # standby, one object storage service. Copy, fill the values in angle brackets,
 # apply with -var-file. Read README § One node before changing sizes.
+# -var-file applies when this stack directory is the root (it configures its
+# providers itself). A root that calls the stack as a module declares these
+# variables and passes them.
 deployment_name = "acme-prod"
 region          = "de-fra1"
 
@@ -19,10 +22,12 @@ postgres_size           = "rdb.standard.2CPU-8GB"
 postgres_node_count     = 1
 postgres_storage_gib    = 50
 
-# Shared files are on this class from the start, so a second server reads them
-# where they are: nothing is copied when the node count grows.
-enable_rwx_storage     = true
-rwx_storage_class_name = "nfs-rwx-storage"
+# Shared files are on UpCloud File Storage from the start: a second server mounts
+# the same share, and nothing is copied when the node count grows.
+enable_rwx_storage        = true
+rwx_storage_class_name    = "nfs-rwx-storage"
+rwx_backend               = "file_storage"
+rwx_file_storage_size_gib = 250
 
 object_storage_region = "europe-2"
 buckets               = ["artifacts"]
@@ -31,7 +36,11 @@ platform_databases        = ["acme_prod_identity"]
 postgres_roles            = ["acme_prod"]
 postgres_database_owners  = { acme_prod_identity = "acme_prod" }
 postgres_ownership_marker = "xema-deploy:managed deployment=acme-prod"
-# The machine that applies, while it does the SQL steps.
+# The machine that applies, while it does the SQL steps. Set to [] when the
+# public route is not needed (the apply runs inside the private network).
 postgres_allowed_addresses = ["203.0.113.10/32"]
+# The default, require, encrypts but does not check the certificate. Over the
+# public route check it, with the CA from UpCloud's database certificate API:
+# postgres_sql_tls = { sslmode = "verify-full", ca_file = "upcloud-database-ca.pem" }
 
 workload_namespaces = ["acme-prod"]

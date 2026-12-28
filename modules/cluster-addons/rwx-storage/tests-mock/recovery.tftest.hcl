@@ -259,3 +259,30 @@ run "a_namespace_listed_twice_gets_one_schedule" {
     error_message = "a repeated namespace renders one schedule."
   }
 }
+
+run "openebs_analytics_is_off" {
+  command = plan
+
+  variables {
+    manage_provisioner_chart = true
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.this[0].values[0]).analytics.enabled == "false"
+    error_message = "the OpenEBS chart must be installed with analytics off."
+  }
+}
+
+run "another_chart_gets_no_openebs_value" {
+  command = plan
+
+  variables {
+    manage_provisioner_chart = true
+    chart_name               = "csi-driver-nfs"
+  }
+
+  assert {
+    condition     = try(length(helm_release.this[0].values), 0) == 0
+    error_message = "the analytics value belongs to the OpenEBS chart only."
+  }
+}

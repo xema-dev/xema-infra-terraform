@@ -14,6 +14,8 @@ module "rwx_storage" {
 }
 ```
 
+The OpenEBS dynamic NFS provisioner is archived upstream (last chart December 2023) and runs its NFS server pods privileged. Its chart has analytics on by default; this module turns it off (`analytics.enabled`). Prefer a maintained driver for a new installation, for example `csi-driver-nfs` over an NFS share you have.
+
 To use another provisioner, set `chart_repository`, `chart_name` and `storage_class_provisioner` (for example `csi-driver-nfs` with `nfs.csi.k8s.io`). The `helm` and `kubernetes` providers are configured by the root.
 
 Import ids: the `StorageClass` name, and `<namespace>/<release>` for the Helm release.

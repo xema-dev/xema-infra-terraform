@@ -144,14 +144,69 @@ resource "upcloud_managed_object_storage_user_policy" "this" {
 
 # ── in-cluster ─────────────────────────────────────────────────────────────
 
-# Over the cluster's default block storage class.
+locals {
+  use_file_storage = var.enable_rwx_storage && var.rwx_backend == "file_storage"
+
+  # A fixed address high in the private network, so the StorageClass knows it.
+  file_storage_address = cidrhost(var.network_cidr, -6)
+  file_storage_path    = "/shared"
+}
+
+resource "upcloud_file_storage" "this" {
+  count = local.use_file_storage ? 1 : 0
+
+  name              = var.deployment_name
+  zone              = var.region
+  size              = var.rwx_file_storage_size_gib
+  configured_status = "started"
+  encrypt           = true
+  labels            = var.tags
+
+  network {
+    family     = "IPv4"
+    name       = "private"
+    uuid       = module.network.network_id
+    ip_address = local.file_storage_address
+  }
+}
+
+resource "upcloud_file_storage_share" "this" {
+  count = local.use_file_storage ? 1 : 0
+
+  file_storage = one(upcloud_file_storage.this[*].id)
+  name         = "shared"
+  path         = local.file_storage_path
+}
+
+# Every address of the private network: the nodes, whichever they are.
+resource "upcloud_file_storage_share_acl" "this" {
+  count = local.use_file_storage ? 1 : 0
+
+  file_storage = one(upcloud_file_storage.this[*].id)
+  share_name   = one(upcloud_file_storage_share.this[*].name)
+  name         = "nodes"
+  target       = var.network_cidr
+  permission   = "rw"
+}
+
+# Over the cluster's default block storage class, or over the File Storage share.
 module "rwx_storage" {
   source = "../../../modules/cluster-addons/rwx-storage"
   count  = var.enable_rwx_storage ? 1 : 0
 
   storage_class_name = var.rwx_storage_class_name
 
-  depends_on = [module.cluster]
+  chart_repository          = local.use_file_storage ? "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts" : "https://openebs-archive.github.io/dynamic-nfs-provisioner"
+  chart_name                = local.use_file_storage ? "csi-driver-nfs" : "nfs-provisioner"
+  chart_version             = var.rwx_chart_version != "" ? var.rwx_chart_version : (local.use_file_storage ? "4.13.6" : "0.11.0")
+  release_name              = local.use_file_storage ? "csi-driver-nfs" : "openebs-nfs-provisioner"
+  namespace                 = local.use_file_storage ? "kube-system" : "openebs"
+  storage_class_provisioner = local.use_file_storage ? "nfs.csi.k8s.io" : "openebs.io/nfsrwx"
+  storage_class_parameters  = local.use_file_storage ? { server = local.file_storage_address, share = local.file_storage_path } : {}
+  # A deleted claim keeps its files on File Storage, as the block volumes do.
+  reclaim_policy = local.use_file_storage ? "Retain" : "Delete"
+
+  depends_on = [module.cluster, upcloud_file_storage_share_acl.this]
 }
 
 module "workload_namespaces" {
