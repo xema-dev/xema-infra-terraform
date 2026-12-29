@@ -239,7 +239,7 @@ variable "azure_sizing" {
     Azure SKU choices, all optional with small defaults:
       - aks_sku_tier          : "Free" | "Standard" | "Premium"
       - postgres_sku_name     : Flexible Server SKU (e.g. "B_Standard_B2s", "GP_Standard_D2ds_v5")
-      - postgres_storage_mb   : provisioned storage in MB
+      - postgres_storage_mb   : storage in MB at creation; a later change does nothing
       - postgres_ha           : zone-redundant HA (node_count 2)
       - blob_replication      : "LRS" | "ZRS" | "GRS" | "GZRS"
       - redis_sku             : "Basic" | "Standard" | "Premium" (enable_cache)

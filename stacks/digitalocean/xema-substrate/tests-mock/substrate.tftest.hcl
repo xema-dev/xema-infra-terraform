@@ -207,23 +207,6 @@ run "verified_sql_tenancy_has_no_provider_cycle" {
   }
 }
 
-# An apply: the CA is read once the cluster exists.
-run "the_sql_mode_reaches_the_database_module" {
-  variables {
-    postgres_sslmode = "verify-full"
-  }
-
-  assert {
-    condition     = endswith(module.postgres[0].sql_sslrootcert, "/postgres-ca-acme-pg.pem")
-    error_message = "postgres_sslmode must reach the database module."
-  }
-
-  assert {
-    condition     = output.postgres_ca_certificate != "" && output.postgres_ca_certificate == module.postgres[0].ca_certificate
-    error_message = "the cluster's CA bundle must be passed on."
-  }
-}
-
 run "a_consumed_database_outputs_its_cluster_ca" {
   command = plan
 
@@ -259,5 +242,25 @@ run "the_shared_storage_chart_is_pinned" {
       module.rwx_storage[0].release.repository == "https://openebs-archive.github.io/dynamic-nfs-provisioner"
     )
     error_message = "the NFS provisioner chart must be pinned."
+  }
+}
+
+# An apply: the CA is read once the cluster exists.
+# LAST IN THE FILE: it applies, and the cluster it leaves in the state cannot be
+# destroyed (prevent_destroy), so no later run may turn the database off. The
+# teardown is refused, which the runner reports and still passes.
+run "the_sql_mode_reaches_the_database_module" {
+  variables {
+    postgres_sslmode = "verify-full"
+  }
+
+  assert {
+    condition     = endswith(module.postgres[0].sql_sslrootcert, "/postgres-ca-acme-pg.pem")
+    error_message = "postgres_sslmode must reach the database module."
+  }
+
+  assert {
+    condition     = output.postgres_ca_certificate != "" && output.postgres_ca_certificate == module.postgres[0].ca_certificate
+    error_message = "the cluster's CA bundle must be passed on."
   }
 }
