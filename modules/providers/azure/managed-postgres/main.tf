@@ -94,7 +94,8 @@ resource "azurerm_postgresql_flexible_server" "this" {
     # value than the live one would REPLACE the server with an empty one.
     ignore_changes = [zone, high_availability[0].standby_availability_zone, storage_mb]
 
-    # Destroying the server destroys its databases; see README § Removing.
+    # Destroying the server destroys its databases. To hand it over or to delete
+    # it, see README § Removing.
     prevent_destroy = true
 
     precondition {

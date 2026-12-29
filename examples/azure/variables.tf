@@ -251,7 +251,7 @@ variable "azure_sizing" {
   type = object({
     aks_sku_tier        = optional(string, "Free")
     postgres_sku_name   = optional(string, "B_Standard_B2s")
-    postgres_storage_mb = optional(number, 32768)
+    postgres_storage_mb = optional(number, 32768) # size at creation; a later change does nothing
     postgres_ha         = optional(bool, false)
     blob_replication    = optional(string, "LRS")
     redis_sku           = optional(string, "Basic")

@@ -15,7 +15,8 @@ resource "digitalocean_database_cluster" "this" {
   storage_size_mib     = var.storage_size_mib != null ? tostring(var.storage_size_mib) : null
   tags                 = local.tag_list
 
-  # Destroying the cluster destroys its databases; see README § Removing.
+  # Destroying the cluster destroys its databases. To hand it over or to delete
+  # it, see README § Removing.
   lifecycle {
     prevent_destroy = true
   }
