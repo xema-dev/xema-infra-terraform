@@ -90,7 +90,12 @@ resource "azurerm_postgresql_flexible_server" "this" {
   lifecycle {
     # Azure picks a zone when none is requested and reports it back; that must
     # not read as drift. The HA standby zone likewise.
-    ignore_changes = [zone, high_availability[0].standby_availability_zone]
+    # storage_mb is the size at creation: auto-grow raises it, and a smaller
+    # value than the live one would REPLACE the server with an empty one.
+    ignore_changes = [zone, high_availability[0].standby_availability_zone, storage_mb]
+
+    # Destroying the server destroys its databases; see README § Removing.
+    prevent_destroy = true
 
     precondition {
       condition     = var.generate_administrator_password || var.administrator_password != ""

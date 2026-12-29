@@ -4,6 +4,14 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## v0.54.0 — the database server is never destroyed or replaced by a plan
+
+Adopt: pin the tag; nothing changes on the server. A root that itself destroys a database server (`enable_managed_postgres` turned off, `terraform destroy`) now takes it out of the state first: the module README, § Removing.
+
+**Azure.** `storage_mb` (`azure_sizing.postgres_storage_mb` in the stack) is now the size at creation. Auto-grow had raised a disk above the value in tfvars, and the next plan replaced the server. The variable no longer resizes; to make a disk larger by hand, and on every server with auto-grow off: `az postgres flexible-server update --resource-group <resource-group> --name <name> --storage-size <GiB>`.
+
+**Azure and DigitalOcean.** The server or cluster has `prevent_destroy`: a plan that would destroy or replace it is refused. DigitalOcean's `storage_size_mib` still resizes in place. The UpCloud database is unchanged: `postgres_termination_protection` (on by default) already refuses its deletion.
+
 ## v0.53.0 — the binder writes the object storage's private address
 
 Adopt: pin the tag and run the binder. A `xema-deploy` engine built from a commit that contains `04ba4fe6be90` reads the new key; an older one accepts it and ignores it.

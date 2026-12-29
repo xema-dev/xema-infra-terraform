@@ -35,7 +35,7 @@ module "postgres" {
 | `vpc_id` | no | Existing VPC uuid to attach the cluster to for private networking. |
 | `databases` | no | Logical databases to ensure exist on the cluster. |
 | `roles` | no | Logical roles/users to ensure exist on the cluster. |
-| `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. |
+| `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. A change resizes the cluster in place. A disk grown in the DigitalOcean console is set back to this value by the next apply, so raise the value with it. |
 | `trusted_sources` | no | Database firewall rules `{ type, value }`; empty (default) creates no firewall. Once it exists, list every source (the cluster as type `k8s`; `ip_addr` takes an IPv4 address or CIDR range); a range shorter than `/8` is refused. |
 | `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. **Switching an existing cluster deletes its databases and users** unless you first take them out of state: see [Switching an existing cluster to `tenancy`](#switching-an-existing-cluster-to-tenancy). |
 | `sql_sslmode` | no | `require` (default), `verify-ca` or `verify-full` for the SQL steps (above). |
@@ -71,3 +71,17 @@ A new cluster needs none of this. On a cluster whose databases and users were cr
 `ca_certificate` is the cluster's CA (`digitalocean_database_ca`) in every mode, for the workloads that verify the server.
 
 Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`, `administrator_login`, `administrator_password`, `sql_host`, `sql_port`, `sql_sslrootcert`, `role_passwords`.
+
+## Removing a cluster
+
+The cluster has `prevent_destroy`: a plan that would destroy or replace it (a changed `name` or `vpc_id`, the module's `count` set to 0, `terraform destroy`) is refused. To remove one on purpose:
+
+1. Dump the databases.
+2. Take the cluster and what lives in it out of the state (`module.postgres` is your module call; `terraform state list` shows the addresses):
+
+   ```sh
+   terraform state rm 'module.postgres'
+   ```
+
+3. Delete it in DigitalOcean: `doctl databases delete <cluster-id>`.
+4. Remove the module call, or the next apply creates a new one (in a stack: `enable_managed_postgres = false`). The same order applies to `terraform destroy` of a whole root.
