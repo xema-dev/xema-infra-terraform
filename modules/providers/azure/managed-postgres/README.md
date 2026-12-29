@@ -49,7 +49,7 @@ module "postgres" {
 | `private_dns_zone_name` | no | Name of the private DNS zone created for a private server. |
 | `private_dns_zone_id` | no | Id of an EXISTING private DNS zone for a private server, owned outside this module (e.g, by an enterprise l... |
 | `public_firewall_rules` | no | Firewall rules for a PUBLIC server, keyed by a stable id: { start_ip_address, end_ip_address }. Not created otherwise; the range limits still apply. |
-| `storage_mb` | no | Provisioned storage in MB (Azure accepts fixed steps: 32768, 65536, 131072, …). |
+| `storage_mb` | no | Storage in MB when the server is created (Azure accepts fixed steps: 32768, 65536, 131072, …). A later change does nothing: [Storage](#storage). |
 | `auto_grow_enabled` | no | Let Azure grow storage automatically when it fills. |
 | `backup_retention_days` | no | Backup retention in days (7-35). |
 | `geo_redundant_backup_enabled` | no | Replicate backups to the paired region. |
@@ -71,3 +71,25 @@ module "postgres" {
 | `tags` | no | Tags applied to every created resource. |
 
 Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`, `administrator_login`, `administrator_password`, `role_settings`, `role_passwords`, `role_ownership_markers`, `databases`, `resource_group_name`, `private_dns_zone_id`, `connect_grants`, `extension_template`, `public_firewall_rules`.
+
+## Storage
+
+`storage_mb` is the size at creation. Auto-grow (`auto_grow_enabled`, on by default) raises the disk by itself, and Azure cannot shrink one, so the module ignores the value on an existing server: it no longer resizes anything. To make a disk larger by hand, and on every server with auto-grow off:
+
+```sh
+az postgres flexible-server update --resource-group <resource-group> --name <name> --storage-size <GiB>
+```
+
+## Removing a server
+
+The server has `prevent_destroy`: a plan that would destroy or replace it (a changed `name`, `region` or network, the module's `count` set to 0, `terraform destroy`) is refused. To remove one on purpose:
+
+1. Dump the databases.
+2. Take the server and what lives in it out of the state (`module.postgres` is your module call; `terraform state list` shows the addresses):
+
+   ```sh
+   terraform state rm 'module.postgres'
+   ```
+
+3. Delete it in Azure: `az postgres flexible-server delete --resource-group <resource-group> --name <name>`. A resource group, DNS zone or password this module created stays; delete it there too.
+4. Remove the module call, or the next apply creates a new one (in a stack: `enable_managed_postgres = false`). The same order applies to `terraform destroy` of a whole root.

@@ -14,6 +14,11 @@ resource "digitalocean_database_cluster" "this" {
   private_network_uuid = var.vpc_id != "" ? var.vpc_id : null
   storage_size_mib     = var.storage_size_mib != null ? tostring(var.storage_size_mib) : null
   tags                 = local.tag_list
+
+  # Destroying the cluster destroys its databases; see README § Removing.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "digitalocean_database_firewall" "this" {

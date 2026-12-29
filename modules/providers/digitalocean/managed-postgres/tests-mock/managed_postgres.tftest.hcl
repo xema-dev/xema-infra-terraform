@@ -78,7 +78,9 @@ run "two_halves_are_refused" {
   expect_failures = [var.trusted_sources]
 }
 
-# An apply: the CA is read once the cluster exists.
+# An apply: the CA is read once the cluster exists. The teardown of this file is
+# refused by the cluster's prevent_destroy, which the runner reports and still
+# passes.
 run "require_outputs_the_ca_and_writes_no_file" {
   command = apply
 

@@ -102,7 +102,7 @@ variable "public_firewall_rules" {
 }
 
 variable "storage_mb" {
-  description = "Provisioned storage in MB (Azure accepts fixed steps: 32768, 65536, 131072, …)."
+  description = "Storage in MB when the server is CREATED (Azure accepts fixed steps: 32768, 65536, 131072, …). Changing it later does nothing; see README § Storage."
   type        = number
   default     = 32768
 }
