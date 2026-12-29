@@ -78,19 +78,34 @@ The cluster has `prevent_destroy`: a plan that would destroy or replace it (a ch
 
 ### Keep the cluster and hand it over
 
-Nothing is deleted: the commands only change the state (`terraform state list` shows the addresses). The firewall stays as it is and is no longer updated.
+Nothing is deleted: the commands change the state, after the passwords that live only there are saved. Follow them in order, run `terraform state list` for your addresses, and apply nothing until the configuration is changed. The firewall stays as it is and is no longer updated. `P` is the module path in front of the addresses: empty when your root is the stack or holds the module call, `module.substrate.` when your root calls the stack as `module "substrate"` (as `examples/digitalocean` does).
 
 ```sh
-terraform state show 'module.postgres.digitalocean_database_cluster.this'   # note the id
-# only if you go on managing tenancy's databases and roles with your own postgres-tenancy call:
-terraform state mv 'module.postgres.module.tenancy[0]' 'module.<your_tenancy_call>'
-# the cluster, its firewall, and its databases and users
-terraform state rm 'module.postgres'
+P=''                                  # or 'module.substrate.'
+M="${P}module.postgres[0]"            # the stack; your own module call: M="${P}module.postgres"
+
+# 1. With tenancy (the stack: postgres_sql_tenancy = true) the role passwords exist only in the
+#    state. Save them without printing them; put the file in your secret store, then delete it.
+(umask 077; terraform state pull | jq --arg m "$M.module.tenancy[0]" '[.resources[] | select(.module == $m and .type == "random_password" and .name == "role") | .instances[] | {(.index_key): .attributes.result}] | add' > postgres-role-passwords.json)
+
+# 2. A copy of the whole state, for anything you find missing later. It holds every secret: store it safely.
+(umask 077; terraform state pull > state-before-handover.tfstate)
+
+# 3. Note the id.
+terraform state show "$M.digitalocean_database_cluster.this"
+
+# 4. Not in the stack. Only with your own postgres-tenancy call that goes on managing the databases
+#    and roles, uncomment and name it:
+# terraform state mv "$M.module.tenancy[0]" 'module.<your_tenancy_call>'
+
+# 5. The cluster, its firewall, and its databases and users.
+terraform state rm "$M"
 ```
 
-Then remove the module call. In `stacks/digitalocean/xema-substrate` the addresses start with `module.postgres[0]`; the stack does not manage a consumed cluster's databases, so there is nothing to move. Set `enable_managed_postgres = false`, `existing_database_cluster_id` (the id), `platform_databases = []` and `postgres_roles = []`. The stack's `postgres_host`, `postgres_port`, `postgres_uri` and `postgres_role_passwords` outputs are null from then on.
+The admin password, and those of users created without tenancy, stay readable in DigitalOcean.
 
-**Apply only a plan with 0 to destroy.**
+6. Remove the module call. In `stacks/digitalocean/xema-substrate`, instead set `enable_managed_postgres = false`, `existing_database_cluster_id` (the id), `platform_databases = []` and `postgres_roles = []`; the stack does not manage a consumed cluster's databases. Its `postgres_host`, `postgres_port`, `postgres_uri` and `postgres_role_passwords` outputs are null from then on.
+7. Plan. **Apply only a plan with 0 to destroy.**
 
 ### Delete the cluster for good
 
@@ -100,7 +115,7 @@ Then remove the module call. In `stacks/digitalocean/xema-substrate` the address
 2. Take the cluster and what lives in it out of the state:
 
    ```sh
-   terraform state rm 'module.postgres'        # in a stack: 'module.postgres[0]'
+   terraform state rm 'module.postgres'        # in a stack: 'module.postgres[0]'; under module "substrate": 'module.substrate.module.postgres[0]'
    ```
 
    In a stack with extension `managed_databases` claims, also `terraform state rm` `digitalocean_database_db.extension` and `digitalocean_database_user.extension`, and remove the claims.

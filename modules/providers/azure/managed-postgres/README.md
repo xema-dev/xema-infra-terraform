@@ -86,34 +86,45 @@ The server has `prevent_destroy`: a plan that would destroy or replace it (a cha
 
 ### Keep the server and hand it over
 
-Nothing is deleted: the commands only change the state. In a module call of your own (`module.postgres`; `terraform state list` shows the addresses):
+Nothing is deleted: the commands change the state, after the passwords that live only there are saved. Follow them in order, run `terraform state list` for your addresses, and apply nothing until the configuration is changed. `P` is the module path in front of them: empty when your root is the stack or holds the module call, `module.substrate.` when your root calls the stack as `module "substrate"` (as `examples/azure` does).
 
 ```sh
-terraform state show 'module.postgres.azurerm_postgresql_flexible_server.this'   # note id and fqdn
-# only if you go on managing the databases and roles with your own postgres-tenancy call:
-terraform state mv 'module.postgres.module.tenancy[0]' 'module.<your_tenancy_call>'
-terraform state rm 'module.postgres'
+P=''                                  # or 'module.substrate.'
+M="${P}module.postgres[0]"            # the stack; your own module call: M="${P}module.postgres"
+VAULT=<vault name>                    # the vault that keeps the password; consume mode reads it there
+NAME=postgres-admin-password          # the stack input postgres_admin_password_secret_name, this is its default
+
+# 1. Save the admin password, without printing it. In a private vault, run this where apply runs.
+PW=$(terraform state pull | jq -j --arg m "$M" '.resources[] | select(.module == $m and .type == "azurerm_postgresql_flexible_server" and .name == "this") | .instances[0].attributes.administrator_password')
+[ -n "$PW" ] && printf %s "$PW" | az keyvault secret set --vault-name "$VAULT" --name "$NAME" --file /dev/stdin --output none && echo saved
+unset PW
+# Go on only after "saved".
+
+# 2. A copy of the whole state, for anything you find missing later. It holds every secret: store it safely.
+(umask 077; terraform state pull > state-before-handover.tfstate)
+
+# 3. Note the id and the fqdn.
+terraform state show "$M.azurerm_postgresql_flexible_server.this"
 ```
 
-Then remove the module call.
+**A module call of your own.** If you go on managing the databases and roles with your own [`postgres-tenancy`](../../../postgres-tenancy) call, `terraform state mv "$M.module.tenancy[0]" 'module.<your_tenancy_call>'`; if not, save the role passwords first (output `role_passwords`). Then `terraform state rm "$M"` and remove the module call.
 
-In `stacks/azure/xema-substrate` the server becomes a consumed one ([Consume mode](../../../../stacks/azure/xema-substrate/README.md#consume-mode)):
+**The Azure stack** (`stacks/azure/xema-substrate`): the server becomes a consumed one ([Consume mode](../../../../stacks/azure/xema-substrate/README.md#consume-mode)).
 
 ```sh
-terraform state show 'module.postgres[0].azurerm_postgresql_flexible_server.this'   # note id and fqdn
-# databases and roles (with platform_databases empty, leave this out: the rm below forgets them)
-terraform state mv 'module.postgres[0].module.tenancy[0]' 'module.postgres_tenancy[0]'
-# the server, its firewall rules and parameters, and what the module created around it
-terraform state rm 'module.postgres[0]'
-# the admin password consume mode reads, its value, and the private endpoint; each only if `state list` shows it
-terraform state rm 'module.secrets_backend[0].azurerm_key_vault_secret.this["postgres-admin-password"]'
-terraform state rm 'random_password.postgres_admin[0]'
-terraform state rm 'module.private_endpoint["postgres"]'
+# 4. Databases and roles. With platform_databases = [] consume mode manages none: leave this out,
+#    and save what you need from the postgres_role_passwords output before step 5.
+terraform state mv "$M.module.tenancy[0]" "${P}module.postgres_tenancy[0]"
+# 5. The server, its firewall rules and parameters, and what the module created around it.
+terraform state rm "$M"
+# 6. Each only if `terraform state list` shows it: the vault secret, the generated password, the private endpoint.
+terraform state rm "${P}module.secrets_backend[0].azurerm_key_vault_secret.this[\"$NAME\"]"
+terraform state rm "${P}random_password.postgres_admin[0]"
+terraform state rm "${P}module.private_endpoint[\"postgres\"]"
 ```
 
-Set `enable_managed_postgres = false`, `existing_postgres_host` (the fqdn), `existing_postgres_server_id` (the id, exactly as shown: another spelling replaces the extension databases), `existing_postgres_admin_login = "pgadmin"` and `existing_postgres_admin_password_key_vault_id` (the vault holding the password; with no secret there, write it first). Leave `platform_databases` as it is.
-
-**Apply only a plan with 0 to destroy.** The stack's `postgres_host`, `postgres_port` and `postgres_uri` outputs are null from then on.
+7. Set `enable_managed_postgres = false`, `existing_postgres_host` (the fqdn), `existing_postgres_server_id` (the id, exactly as shown: another spelling replaces the extension databases), `existing_postgres_admin_login = "pgadmin"` and `existing_postgres_admin_password_key_vault_id` (the resource id of `VAULT`). Leave `platform_databases` as it is.
+8. Plan. **Apply only a plan with 0 to destroy.** The stack's `postgres_host`, `postgres_port` and `postgres_uri` outputs are null from then on.
 
 ### Delete the server for good
 
@@ -123,7 +134,7 @@ Set `enable_managed_postgres = false`, `existing_postgres_host` (the fqdn), `exi
 2. Take the server and what lives in it out of the state:
 
    ```sh
-   terraform state rm 'module.postgres'        # in a stack: 'module.postgres[0]'
+   terraform state rm 'module.postgres'        # in a stack: 'module.postgres[0]'; under module "substrate": 'module.substrate.module.postgres[0]'
    ```
 
    In a stack with extension `managed_databases` claims, also `terraform state rm` their database, role and grant resources (`terraform state list` shows them as `extension`), and remove the claims.
