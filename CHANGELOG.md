@@ -4,6 +4,10 @@ Consumers pin this module set by `?ref=vX.Y.Z`. Every entry below names what a
 consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently.
 
+## Unreleased
+
+Nothing to adopt. The managed-postgres READMEs, § Removing, now keep a server apart from deleting it, with the state commands for handing one over to consume mode.
+
 ## v0.54.0 — the database server is never destroyed or replaced by a plan
 
 Adopt: pin the tag; nothing changes on the server. A root that itself destroys a database server (`enable_managed_postgres` turned off, `terraform destroy`) now takes it out of the state first: the module README, § Removing.

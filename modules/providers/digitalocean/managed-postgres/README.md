@@ -35,7 +35,7 @@ module "postgres" {
 | `vpc_id` | no | Existing VPC uuid to attach the cluster to for private networking. |
 | `databases` | no | Logical databases to ensure exist on the cluster. |
 | `roles` | no | Logical roles/users to ensure exist on the cluster. |
-| `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. A change resizes the cluster in place. A disk grown in the DigitalOcean console is set back to this value by the next apply, so raise the value with it. |
+| `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. A change resizes the cluster in place. A disk grown in the DigitalOcean console is shrunk back to this value by the next apply, so raise the value with it; DigitalOcean refuses a shrink that would leave the disk over 80% used, and the apply fails. |
 | `trusted_sources` | no | Database firewall rules `{ type, value }`; empty (default) creates no firewall. Once it exists, list every source (the cluster as type `k8s`; `ip_addr` takes an IPv4 address or CIDR range); a range shorter than `/8` is refused. |
 | `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. **Switching an existing cluster deletes its databases and users** unless you first take them out of state: see [Switching an existing cluster to `tenancy`](#switching-an-existing-cluster-to-tenancy). |
 | `sql_sslmode` | no | `require` (default), `verify-ca` or `verify-full` for the SQL steps (above). |
@@ -74,14 +74,36 @@ Outputs: `cluster_id`, `host`, `port`, `uri`, `ca_certificate`, `administrator_l
 
 ## Removing a cluster
 
-The cluster has `prevent_destroy`: a plan that would destroy or replace it (a changed `name` or `vpc_id`, the module's `count` set to 0, `terraform destroy`) is refused. To remove one on purpose:
+The cluster has `prevent_destroy`: a plan that would destroy or replace it (a changed `name` or `vpc_id`, the module's `count` set to 0, `terraform destroy`) is refused. First decide which you mean: **keep** the cluster and stop managing it here, or **delete** it with its data.
+
+### Keep the cluster and hand it over
+
+Nothing is deleted: the commands only change the state (`terraform state list` shows the addresses). The firewall stays as it is and is no longer updated.
+
+```sh
+terraform state show 'module.postgres.digitalocean_database_cluster.this'   # note the id
+# only if you go on managing tenancy's databases and roles with your own postgres-tenancy call:
+terraform state mv 'module.postgres.module.tenancy[0]' 'module.<your_tenancy_call>'
+# the cluster, its firewall, and its databases and users
+terraform state rm 'module.postgres'
+```
+
+Then remove the module call. In `stacks/digitalocean/xema-substrate` the addresses start with `module.postgres[0]`; the stack does not manage a consumed cluster's databases, so there is nothing to move. Set `enable_managed_postgres = false`, `existing_database_cluster_id` (the id), `platform_databases = []` and `postgres_roles = []`. The stack's `postgres_host`, `postgres_port`, `postgres_uri` and `postgres_role_passwords` outputs are null from then on.
+
+**Apply only a plan with 0 to destroy.**
+
+### Delete the cluster for good
+
+> **This deletes the databases and their backups.** To move a stack to another, existing cluster, or to stop managing this one, use the section above: step 3 here deletes the cluster.
 
 1. Dump the databases.
-2. Take the cluster and what lives in it out of the state (`module.postgres` is your module call; `terraform state list` shows the addresses):
+2. Take the cluster and what lives in it out of the state:
 
    ```sh
-   terraform state rm 'module.postgres'
+   terraform state rm 'module.postgres'        # in a stack: 'module.postgres[0]'
    ```
 
+   In a stack with extension `managed_databases` claims, also `terraform state rm` `digitalocean_database_db.extension` and `digitalocean_database_user.extension`, and remove the claims.
+
 3. Delete it in DigitalOcean: `doctl databases delete <cluster-id>`.
-4. Remove the module call, or the next apply creates a new one (in a stack: `enable_managed_postgres = false`). The same order applies to `terraform destroy` of a whole root.
+4. Remove the module call, or the next apply creates a new cluster. In a stack: `enable_managed_postgres = false` with `platform_databases = []`, `postgres_roles = []` and no `existing_database_cluster_id`, so that it consumes nothing. For `terraform destroy` of a whole root, do steps 1 to 3 first.

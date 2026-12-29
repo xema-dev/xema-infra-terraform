@@ -82,14 +82,51 @@ az postgres flexible-server update --resource-group <resource-group> --name <nam
 
 ## Removing a server
 
-The server has `prevent_destroy`: a plan that would destroy or replace it (a changed `name`, `region` or network, the module's `count` set to 0, `terraform destroy`) is refused. To remove one on purpose:
+The server has `prevent_destroy`: a plan that would destroy or replace it (a changed `name`, `region` or network, the module's `count` set to 0, `terraform destroy`) is refused. First decide which you mean: **keep** the server and stop managing it here, or **delete** it with its data.
+
+### Keep the server and hand it over
+
+Nothing is deleted: the commands only change the state. In a module call of your own (`module.postgres`; `terraform state list` shows the addresses):
+
+```sh
+terraform state show 'module.postgres.azurerm_postgresql_flexible_server.this'   # note id and fqdn
+# only if you go on managing the databases and roles with your own postgres-tenancy call:
+terraform state mv 'module.postgres.module.tenancy[0]' 'module.<your_tenancy_call>'
+terraform state rm 'module.postgres'
+```
+
+Then remove the module call.
+
+In `stacks/azure/xema-substrate` the server becomes a consumed one ([Consume mode](../../../../stacks/azure/xema-substrate/README.md#consume-mode)):
+
+```sh
+terraform state show 'module.postgres[0].azurerm_postgresql_flexible_server.this'   # note id and fqdn
+# databases and roles (with platform_databases empty, leave this out: the rm below forgets them)
+terraform state mv 'module.postgres[0].module.tenancy[0]' 'module.postgres_tenancy[0]'
+# the server, its firewall rules and parameters, and what the module created around it
+terraform state rm 'module.postgres[0]'
+# the admin password consume mode reads, its value, and the private endpoint; each only if `state list` shows it
+terraform state rm 'module.secrets_backend[0].azurerm_key_vault_secret.this["postgres-admin-password"]'
+terraform state rm 'random_password.postgres_admin[0]'
+terraform state rm 'module.private_endpoint["postgres"]'
+```
+
+Set `enable_managed_postgres = false`, `existing_postgres_host` (the fqdn), `existing_postgres_server_id` (the id, exactly as shown: another spelling replaces the extension databases), `existing_postgres_admin_login = "pgadmin"` and `existing_postgres_admin_password_key_vault_id` (the vault holding the password; with no secret there, write it first). Leave `platform_databases` as it is.
+
+**Apply only a plan with 0 to destroy.** The stack's `postgres_host`, `postgres_port` and `postgres_uri` outputs are null from then on.
+
+### Delete the server for good
+
+> **This deletes the databases and their backups.** To move a stack to another, existing server, or to stop managing this one, use the section above: step 3 here deletes the server.
 
 1. Dump the databases.
-2. Take the server and what lives in it out of the state (`module.postgres` is your module call; `terraform state list` shows the addresses):
+2. Take the server and what lives in it out of the state:
 
    ```sh
-   terraform state rm 'module.postgres'
+   terraform state rm 'module.postgres'        # in a stack: 'module.postgres[0]'
    ```
 
+   In a stack with extension `managed_databases` claims, also `terraform state rm` their database, role and grant resources (`terraform state list` shows them as `extension`), and remove the claims.
+
 3. Delete it in Azure: `az postgres flexible-server delete --resource-group <resource-group> --name <name>`. A resource group, DNS zone or password this module created stays; delete it there too.
-4. Remove the module call, or the next apply creates a new one (in a stack: `enable_managed_postgres = false`). The same order applies to `terraform destroy` of a whole root.
+4. Remove the module call, or the next apply creates a new server. In a stack: `enable_managed_postgres = false` with `platform_databases = []` and no `existing_postgres_*` input, so that it consumes nothing. For `terraform destroy` of a whole root, do steps 1 to 3 first.
