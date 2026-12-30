@@ -2,7 +2,8 @@
 # directly onto a stack input; see ../../stacks/azure/xema-substrate for the
 # full descriptions.
 #
-# Defaults mirror the stack's defaults so this root works in BOTH modes:
+# Defaults mirror the stack's defaults, except kubernetes_version (the stack keeps
+# an older one for existing clusters), so this root works in BOTH modes:
 #   - greenfield (terraform.tfvars.example): create everything.
 #   - consume    (consume.tfvars.example):   disable cloud infra, consume an existing
 #                                            cluster by name + an existing server.

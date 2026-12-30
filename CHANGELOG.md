@@ -5,17 +5,17 @@ consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently. The release commit sets
 the `?ref=` of the roots under `examples/` to the new tag.
 
-## Unreleased
+## v0.55.0 — the examples plan as published and say who may connect
 
 Nothing to adopt in a root that pins a stack. A root copied from `examples/azure`, `examples/digitalocean` or `examples/customer` now declares who may connect: copy the new variables (`cluster_authorized_ip_ranges`, or `api_allowed_addresses` and `postgres_allowed_addresses`) and write their values. The DigitalOcean stack's plan warns while the database has no firewall (`postgres_allowed_addresses = null`). For the same reason a `terraform test` of a DigitalOcean root that creates its database and sets no `postgres_allowed_addresses` now fails: set the input in the test.
 
-**Customer example.** It pins `v0.54.0`, up from `v0.6.0`. A root copied from it earlier that moves its pin that far: `init -upgrade` raises the `digitalocean` provider to 2.115 or later, the shared-storage Helm release is updated, and a list in `postgres_allowed_addresses` creates a database firewall that shuts out every source not listed.
+**Customer example.** It pins `v0.55.0`, up from `v0.6.0`. A root copied from it earlier that moves its pin that far: `init -upgrade` raises the `digitalocean` provider to 2.115 or later, the shared-storage Helm release is updated, and a list in `postgres_allowed_addresses` creates a database firewall that shuts out every source not listed.
 
 **Examples.** They pin their stack by release tag, and there are new ones for UpCloud and the Azure foundation. The DigitalOcean and UpCloud stacks and `cluster-addons/rwx-storage` require the `helm` provider 3.0 or later (their configuration already used its syntax): run `init -upgrade` if a lock file holds 2.x. The DigitalOcean stack's `kubernetes_version` default is now `1.36.`; an existing cluster is not changed.
 
-**Azure example root.** Its `kubernetes_version` default went from `1.31` to `1.36`, and the cluster does not ignore a change: a copied root that takes the new `variables.tf` and never set it states the version its cluster runs.
+**Azure example root.** Its `kubernetes_version` default went from `1.31` to `1.36`, and the cluster does not ignore a change. In a copied root that never set it: set `kubernetes_version` to the version your cluster runs (for example `"1.31"`) before you take the new `variables.tf`; otherwise the plan upgrades the control plane.
 
-**DigitalOcean database sources.** An IPv6 address in `postgres_allowed_addresses` is now refused at plan; DigitalOcean never took one.
+**DigitalOcean database sources.** An IPv6 address in `postgres_allowed_addresses` is now refused at plan; DigitalOcean's documentation says IPv6 rules currently cannot be added.
 
 **Next major version.** `api_allowed_addresses` and `postgres_allowed_addresses` (DigitalOcean) and `cluster_authorized_ip_ranges` (Azure) become required in the stacks, and so does the Azure stack's `kubernetes_version`: an Azure private-cluster or consume root then writes `cluster_authorized_ip_ranges = []`, and a DigitalOcean consume root `api_allowed_addresses = []` and `postgres_allowed_addresses = null`.
 

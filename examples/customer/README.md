@@ -13,7 +13,7 @@ What a customer's private repository carries for the substrate.
 
 A consumer root must declare `platform_databases` and `workload_namespaces` as its own variables and pass them into the module call.
 
-`api_allowed_addresses` and `postgres_allowed_addresses` have no default: write your own address and your runner's. `[]` leaves the API open to every address, and the plan warns; `null` leaves the database open to every address.
+`api_allowed_addresses` and `postgres_allowed_addresses` have no default: write your own address and your runner's. `[]` leaves the API open to every address, and the plan warns; `null` leaves the database open to every address, and the plan warns.
 
 ## Validating this example offline
 
@@ -24,7 +24,10 @@ cp ci/source_override.tf.ci source_override.tf
 tofu init -backend=false -test-directory=tests-mock
 tofu validate
 tofu test -test-directory=tests-mock -var-file=terraform.tfvars.example
+rm source_override.tf
 ```
+
+Remove the copy before you go on: while it is there, `plan` and `apply` use the checkout instead of the pinned release. The file is git-ignored, so `git status` does not show it.
 
 ## Usage
 

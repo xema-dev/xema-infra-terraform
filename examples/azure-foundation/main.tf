@@ -7,7 +7,7 @@ terraform {
 
 module "substrate" {
   # A released tag, so that a copy of this directory works anywhere.
-  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/azure/xema-foundation?ref=v0.54.0"
+  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/azure/xema-foundation?ref=v0.55.0"
 
   azure_subscription_id = var.azure_subscription_id
   deployment_name       = var.deployment_name
