@@ -19,7 +19,7 @@ terraform {
 module "substrate" {
   # A released tag, so that a copy of this directory works anywhere. Upgrade by
   # changing it, after reading CHANGELOG.md.
-  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/azure/xema-substrate?ref=v0.54.0"
+  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/azure/xema-substrate?ref=v0.55.0"
 
   # --- identity: everything else is derived from these ---
   deployment_name = var.deployment_name
