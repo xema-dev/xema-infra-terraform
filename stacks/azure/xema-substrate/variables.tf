@@ -295,6 +295,9 @@ variable "cluster_resource_group_name" {
   default     = ""
 }
 
+# @deprecated the 1.31 default keeps clusters that run it without setting the
+# input from being upgraded by a new tag; the next major version requires the
+# input and drops the default.
 variable "kubernetes_version" {
   description = "AKS control-plane version: a minor alias (e.g. \"1.31\") or a full version. Changing it upgrades the cluster; patches follow cluster_automatic_upgrade_channel. The default is kept for clusters that already run it and is older than what AKS offers a new one: set it."
   type        = string

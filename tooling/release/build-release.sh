@@ -10,6 +10,9 @@
 #                                      relative to the prefix, sorted
 #   SHA256SUMS                         sha256 of the two files above
 #
+# BEFORE THE TAG. The release commit, the one that gets tagged, sets the `?ref=`
+# of every root under examples/ to that tag and names it in CHANGELOG.md.
+#
 # WHY THESE THREE. A consumer pins a release by the archive's and the manifest's
 # digests (its lock), stores both wherever IT controls — its own registry, its
 # own storage, or unpacked into its own repository — and verifies them with

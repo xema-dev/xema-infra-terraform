@@ -83,6 +83,10 @@ module "substrate" {
   postgres_role_options       = var.postgres_role_options
   postgres_extension_template = var.postgres_extension_template
 
+  # --- shared storage ---
+  rwx_storage_class_name = var.rwx_storage_class_name
+  rwx_is_default_class   = var.rwx_is_default_class
+
   # --- workload namespaces ---
   # The namespace roster is YOURS too. No default.
   workload_namespaces = var.workload_namespaces

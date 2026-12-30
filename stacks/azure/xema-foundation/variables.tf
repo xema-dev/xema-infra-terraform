@@ -50,7 +50,7 @@ variable "management_subnet_prefix" {
 }
 
 variable "private_link_services" {
-  description = "Backing services reached through private endpoints — one private DNS zone each. Must cover every service the substrate makes private (backing_services_network_access = \"private\"). The container registry is always private, so \"acr\" must be listed whenever the substrate sets enable_container_registry. Closed set: blob, redis, vault, postgres, acr."
+  description = "Backing services reached through private endpoints — one private DNS zone each. Must cover every service the substrate makes private (backing_services_network_access = \"private\"). The container registry is always private, so \"acr\" must be listed whenever the substrate sets enable_container_registry, and \"postgres\" when it sets postgres_network_access = \"private_endpoint\". Closed set: blob, redis, vault, postgres, acr."
   type        = list(string)
   default     = ["blob", "redis", "vault", "acr"]
 }
