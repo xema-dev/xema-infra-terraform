@@ -14,7 +14,7 @@ terraform apply
 terraform output network   # paste into examples/azure as `network`
 ```
 
-`private_link_services` must cover every service the substrate makes private (the default covers `blob`, `redis`, `vault` and `acr`).
+`private_link_services` must cover every service the substrate makes private (the default covers `blob`, `redis`, `vault` and `acr`); add `postgres` when the substrate sets `postgres_network_access = "private_endpoint"`.
 
 The runner comes without tools: install Terraform or OpenTofu, the Azure CLI, `kubectl` and `psql` on it before you apply the substrate from it.
 

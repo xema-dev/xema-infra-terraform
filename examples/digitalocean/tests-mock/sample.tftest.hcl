@@ -27,9 +27,10 @@ mock_provider "random" {}
 run "the_root_accepts_the_sample" {
   command = plan
 
-  # Nothing of the called module is planned: only the root's own variables.
-  plan_options {
-    target = [terraform_data.none]
+  # The called stack is not planned. Not -target: that drops the root's
+  # variable validations too.
+  override_module {
+    target = module.substrate
   }
 }
 

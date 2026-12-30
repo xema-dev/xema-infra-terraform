@@ -65,6 +65,11 @@ variable "trusted_sources" {
     condition     = alltrue([for r in var.trusted_sources : !can(regex("/0*[0-7]$", trimspace(r.value)))])
     error_message = "trusted_sources must not contain a range shorter than /8: a few such ranges together open the database to the whole internet."
   }
+
+  validation {
+    condition     = alltrue([for r in var.trusted_sources : r.type != "ip_addr" || !strcontains(r.value, ":")])
+    error_message = "trusted_sources: DigitalOcean takes no IPv6 address as a database source (the stack input is postgres_allowed_addresses)."
+  }
 }
 
 variable "tenancy" {

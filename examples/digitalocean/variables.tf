@@ -367,3 +367,17 @@ variable "postgres_extension_template" {
   })
   default = null
 }
+
+# --- shared storage ---
+
+variable "rwx_storage_class_name" {
+  description = "Name of the ReadWriteMany StorageClass to create. The consumer references this name in its workloads; read it back from the substrate output rather than restating it."
+  type        = string
+  default     = "nfs-rwx-storage"
+}
+
+variable "rwx_is_default_class" {
+  description = "Mark the RWX StorageClass as the cluster default."
+  type        = bool
+  default     = false
+}

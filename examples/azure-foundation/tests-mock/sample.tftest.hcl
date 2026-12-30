@@ -39,12 +39,31 @@ mock_provider "azurerm" {
   }
 }
 
+run "the_sample_key_is_refused" {
+  command = plan
+
+  override_module {
+    target = module.substrate
+  }
+
+  expect_failures = [var.management_runner]
+}
+
 run "the_root_accepts_the_sample" {
   command = plan
 
-  # Nothing of the called module is planned: only the root's own variables.
-  plan_options {
-    target = [terraform_data.none]
+  # The called stack is not planned. Not -target: that drops the root's
+  # variable validations too.
+  override_module {
+    target = module.substrate
+  }
+
+  # A reader replaces the sample key, which the root refuses; so does this run.
+  variables {
+    management_runner = {
+      ssh_public_keys   = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN+xwe92FJIJ4hd/8zIO4RrSc0OGamk1pXm/PjFhdTX6 ci-only"]
+      allowed_ssh_cidrs = ["203.0.113.10/32"]
+    }
   }
 }
 
@@ -53,5 +72,13 @@ run "the_stack_plans_the_sample" {
 
   module {
     source = "../../stacks/azure/xema-foundation"
+  }
+
+  # A reader replaces the sample key, which the root refuses; so does this run.
+  variables {
+    management_runner = {
+      ssh_public_keys   = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN+xwe92FJIJ4hd/8zIO4RrSc0OGamk1pXm/PjFhdTX6 ci-only"]
+      allowed_ssh_cidrs = ["203.0.113.10/32"]
+    }
   }
 }

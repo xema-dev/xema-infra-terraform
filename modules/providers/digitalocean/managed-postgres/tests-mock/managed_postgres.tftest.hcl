@@ -47,6 +47,16 @@ run "listed_sources_create_the_firewall" {
   }
 }
 
+run "an_ipv6_source_is_refused" {
+  command = plan
+
+  variables {
+    trusted_sources = [{ type = "ip_addr", value = "2001:db8::1" }]
+  }
+
+  expect_failures = [var.trusted_sources]
+}
+
 run "tenancy_replaces_the_api_databases_and_roles" {
   command = plan
 

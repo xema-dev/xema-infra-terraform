@@ -44,7 +44,9 @@ mock_provider "helm" {}
 run "the_root_accepts_the_sample" {
   command = plan
 
-  # Nothing of the called module is planned: only the root's own variables.
+  # Nothing of the called module is planned: only the root's own variables. Their
+  # validations are not evaluated: -target drops them, and override_module still
+  # evaluates the stack's locals, which fail on a mock.
   plan_options {
     target = [terraform_data.none]
   }

@@ -20,7 +20,7 @@ variable "region" {
 }
 
 variable "private_link_services" {
-  description = "Backing services reached through private endpoints — one private DNS zone each. Must cover every service the substrate makes private (backing_services_network_access = \"private\"). The container registry is always private, so \"acr\" must be listed whenever the substrate sets enable_container_registry. Closed set: blob, redis, vault, postgres, acr."
+  description = "Backing services reached through private endpoints — one private DNS zone each. Must cover every service the substrate makes private (backing_services_network_access = \"private\"). The container registry is always private, so \"acr\" must be listed whenever the substrate sets enable_container_registry, and \"postgres\" when it sets postgres_network_access = \"private_endpoint\". Closed set: blob, redis, vault, postgres, acr."
   type        = list(string)
   default     = ["blob", "redis", "vault", "acr"]
 }
@@ -42,6 +42,11 @@ variable "management_runner" {
     vm_size           = optional(string, "Standard_B2als_v2")
     zone              = optional(string, "")
   })
+
+  validation {
+    condition     = var.management_runner == null ? true : !anytrue([for k in var.management_runner.ssh_public_keys : strcontains(k, "AAAAC3NzaC1lZDI1NTE5AAAAIFco1fWdnWNRQ9cK4g2o2kpEdnX7LUooZG82ACQGcwiE")])
+    error_message = "management_runner.ssh_public_keys holds the sample key of terraform.tfvars.example, whose private half nobody holds: put your own public key."
+  }
 }
 
 variable "tags" {
