@@ -22,7 +22,7 @@ mock_provider "random" {}
 variables {
   do_token = "fake-token"
   # Empty would fail the run: the cluster module warns about an open API.
-  api_allowed_addresses      = ["203.0.113.10/32"]
+  api_allowed_addresses = ["203.0.113.10/32"]
   # Null would fail the run: the stack warns about an open database.
   postgres_allowed_addresses = []
   region                     = "fra1"
