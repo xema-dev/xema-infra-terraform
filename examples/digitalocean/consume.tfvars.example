@@ -55,6 +55,12 @@ existing_database_cluster_id = "REPLACE_ME_EXISTING_PG_CLUSTER_ID"
 # cluster (managing a subset there would plan to drop the rest).
 platform_databases = []
 
+# --- who may connect ---
+# This root creates neither the cluster nor the database, so it sets no firewall:
+# their owner does. Both inputs are still written, with nothing to apply.
+api_allowed_addresses      = []
+postgres_allowed_addresses = null
+
 # --- cluster addons (applied to the consumed cluster) ---
 rwx_storage_class_name = "nfs-rwx-storage"
 rwx_is_default_class   = false

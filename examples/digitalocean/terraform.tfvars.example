@@ -36,6 +36,12 @@ tags = {
   deployment = "example"
 }
 
+# --- who may connect ---
+# Put your own public address and your runner's here (RFC 5737 placeholders).
+# The database admits the cluster plus the addresses listed; [] = the cluster only.
+api_allowed_addresses      = ["203.0.113.10/32"]
+postgres_allowed_addresses = ["203.0.113.10/32"]
+
 # --- cluster ---
 cluster_name       = "xema-example"
 kubernetes_version = "1.31."

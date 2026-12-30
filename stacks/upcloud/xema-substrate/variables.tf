@@ -82,7 +82,7 @@ variable "running" {
 }
 
 variable "api_allowed_addresses" {
-  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Required; a range shorter than /8 is refused."
+  description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Required: UpCloud reads an empty list as no address at all, and this stack refuses it; a range shorter than /8, 0.0.0.0/0 included, is refused, so this API cannot be opened to every address."
   type        = set(string)
 }
 
@@ -122,7 +122,7 @@ variable "postgres_storage_gib" {
 }
 
 variable "postgres_allowed_addresses" {
-  description = "Public addresses allowed to reach the database, for the machine that runs the SQL steps. Empty (default) keeps it private; a range shorter than /8 is refused."
+  description = "Public addresses allowed to reach the database, for the machine that runs the SQL steps. Empty (default) keeps it private, reachable from the private network only; a range shorter than /8, 0.0.0.0/0 included, is refused, so it cannot be opened to every address."
   type        = list(string)
   default     = []
 }

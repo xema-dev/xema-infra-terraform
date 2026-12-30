@@ -49,6 +49,10 @@ module "substrate" {
   default_pool_id    = var.default_pool_id
   vpc_id             = var.vpc_id
 
+  # --- who may connect: written by you, see variables.tf ---
+  api_allowed_addresses      = var.api_allowed_addresses
+  postgres_allowed_addresses = var.postgres_allowed_addresses
+
   # --- postgres ---
   postgres_name           = var.postgres_name
   postgres_engine_version = var.postgres_engine_version

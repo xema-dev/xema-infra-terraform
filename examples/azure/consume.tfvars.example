@@ -45,6 +45,10 @@ keycloak_client_id     = "terraform-admin"
 keycloak_client_secret = "REPLACE_ME_KEYCLOAK_CLIENT_SECRET"
 keycloak_admin_realm   = "master"
 
+# --- who may reach the API server ---
+# This root creates no cluster, so it restricts none: the cluster's owner does.
+cluster_authorized_ip_ranges = []
+
 # --- consume the existing cluster (read by name; NOT created) ---
 cluster_name                = "existing-shared-aks"
 cluster_resource_group_name = "existing-shared-rg"
