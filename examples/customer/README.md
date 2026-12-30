@@ -24,7 +24,10 @@ cp ci/source_override.tf.ci source_override.tf
 tofu init -backend=false -test-directory=tests-mock
 tofu validate
 tofu test -test-directory=tests-mock -var-file=terraform.tfvars.example
+rm source_override.tf
 ```
+
+Remove the copy before you go on: while it is there, `plan` and `apply` use the checkout instead of the pinned release. The file is git-ignored, so `git status` does not show it.
 
 ## Usage
 

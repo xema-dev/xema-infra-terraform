@@ -13,9 +13,9 @@ Nothing to adopt in a root that pins a stack. A root copied from `examples/azure
 
 **Examples.** They pin their stack by release tag, and there are new ones for UpCloud and the Azure foundation. The DigitalOcean and UpCloud stacks and `cluster-addons/rwx-storage` require the `helm` provider 3.0 or later (their configuration already used its syntax): run `init -upgrade` if a lock file holds 2.x. The DigitalOcean stack's `kubernetes_version` default is now `1.36.`; an existing cluster is not changed.
 
-**Azure example root.** Its `kubernetes_version` default went from `1.31` to `1.36`, and the cluster does not ignore a change: a copied root that takes the new `variables.tf` and never set it states the version its cluster runs.
+**Azure example root.** Its `kubernetes_version` default went from `1.31` to `1.36`, and the cluster does not ignore a change. In a copied root that never set it: set `kubernetes_version` to the version your cluster runs (for example `"1.31"`) before you take the new `variables.tf`; otherwise the plan upgrades the control plane.
 
-**DigitalOcean database sources.** An IPv6 address in `postgres_allowed_addresses` is now refused at plan; DigitalOcean never took one.
+**DigitalOcean database sources.** An IPv6 address in `postgres_allowed_addresses` is now refused at plan; DigitalOcean's documentation says IPv6 rules currently cannot be added.
 
 **Next major version.** `api_allowed_addresses` and `postgres_allowed_addresses` (DigitalOcean) and `cluster_authorized_ip_ranges` (Azure) become required in the stacks, and so does the Azure stack's `kubernetes_version`: an Azure private-cluster or consume root then writes `cluster_authorized_ip_ranges = []`, and a DigitalOcean consume root `api_allowed_addresses = []` and `postgres_allowed_addresses = null`.
 

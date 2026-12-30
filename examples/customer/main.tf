@@ -76,9 +76,9 @@ module "substrate" {
 # `terraform output -json | node tooling/bind/bind-outputs.mjs …` needs the
 # binding map plus the sensitive outputs it routes; the rest are the operator's.
 # Enough for the binder's default. With `--deployment-custody openbao` it also
-# needs postgres_role_passwords, blob_region, blob_access_key_id and
-# blob_secret_access_key, which this root does not output: they exist only with
-# postgres_sql_tenancy and buckets, which it does not set either.
+# needs postgres_role_passwords, always, and, only with buckets, blob_region,
+# blob_access_key_id and blob_secret_access_key. This root outputs none of the
+# four, and sets neither postgres_sql_tenancy nor buckets.
 
 output "substrate" {
   description = "The binding contract: non-secret facts the deployment root binds to (docs/CONTRACTS.md § Binding contract)."
