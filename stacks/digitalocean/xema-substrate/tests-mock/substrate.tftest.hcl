@@ -23,6 +23,8 @@ variables {
   do_token = "fake-token"
   # Empty would fail the run: the cluster module warns about an open API.
   api_allowed_addresses      = ["203.0.113.10/32"]
+  # Null would fail the run: the stack warns about an open database.
+  postgres_allowed_addresses = []
   region                     = "fra1"
   cluster_name               = "acme"
   kubernetes_version         = "1.34."
@@ -54,6 +56,16 @@ run "todays_inputs_add_nothing" {
     )
     error_message = "a root that sets no new input must plan no new resource."
   }
+}
+
+run "a_database_without_a_firewall_warns" {
+  command = plan
+
+  variables {
+    postgres_allowed_addresses = null
+  }
+
+  expect_failures = [check.database_is_firewalled]
 }
 
 run "one_name_and_buckets" {

@@ -12,6 +12,8 @@ What a customer's private repository carries for the substrate.
 
 A consumer root must declare `platform_databases` and `workload_namespaces` as its own variables and pass them into the module call.
 
+`api_allowed_addresses` and `postgres_allowed_addresses` have no default: write your own address and your runner's. `[]` / `null` leave the API / database open to every address, and the plan warns.
+
 ## Usage
 
 ```sh

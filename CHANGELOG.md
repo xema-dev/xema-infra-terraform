@@ -6,7 +6,11 @@ was committed, but what a `main.tf` + tfvars have to say differently.
 
 ## Unreleased
 
-Nothing to adopt. The managed-postgres READMEs, § Removing, now keep a server apart from deleting it, with the state commands for handing one over to consume mode.
+Nothing to adopt in a root that pins a stack. A root copied from `examples/azure`, `examples/digitalocean` or `examples/customer` now declares who may connect: copy the new variables (`cluster_authorized_ip_ranges`, or `api_allowed_addresses` and `postgres_allowed_addresses`) and write their values. The DigitalOcean stack's plan warns while the database has no firewall (`postgres_allowed_addresses = null`).
+
+**Next major version.** `api_allowed_addresses` and `postgres_allowed_addresses` (DigitalOcean) and `cluster_authorized_ip_ranges` (Azure) become required in the stacks.
+
+The managed-postgres READMEs, § Removing, now keep a server apart from deleting it, with the state commands for handing one over to consume mode.
 
 ## v0.54.0 — the database server is never destroyed or replaced by a plan
 

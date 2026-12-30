@@ -43,6 +43,15 @@ data "digitalocean_database_ca" "existing" {
   cluster_id = var.existing_database_cluster_id
 }
 
+# A warning, not a refusal: roots that never set the list keep planning. The
+# cluster module says the same of the API.
+check "database_is_firewalled" {
+  assert {
+    condition     = !var.enable_managed_postgres || var.postgres_allowed_addresses != null
+    error_message = "postgres_allowed_addresses is null: no database firewall is set, so the database accepts connections from every address (a credential is still needed). List the addresses that may reach it, or [] for the cluster only."
+  }
+}
+
 check "consumed_cluster_admitted" {
   assert {
     condition     = var.enable_cluster || !var.enable_managed_postgres || var.postgres_allowed_addresses == null || var.deployment_name == "" || var.cluster_name != "" || local.needs_kube

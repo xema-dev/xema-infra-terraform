@@ -76,6 +76,11 @@ azure_sizing = {
   blob_replication    = "LRS"
 }
 
+# Who may reach the Kubernetes API: put your own public address and your
+# runner's here (RFC 5737 placeholder). The database is private by default
+# (postgres_network_access below).
+cluster_authorized_ip_ranges = ["203.0.113.10/32"]
+
 kubernetes_version = "1.31"
 default_pool_id    = "generic"
 

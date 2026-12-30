@@ -80,6 +80,9 @@ module "substrate" {
   node_pools         = var.node_pools
   default_pool_id    = var.default_pool_id
 
+  # --- who may reach the API server: written by you, see variables.tf ---
+  cluster_authorized_ip_ranges = var.cluster_authorized_ip_ranges
+
   # --- NetworkPolicy engine: NetworkPolicies have no effect without one ---
   cluster_network_policy_engine = var.cluster_network_policy_engine
 

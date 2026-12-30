@@ -266,6 +266,11 @@ variable "kubernetes_version" {
   default     = "1.31"
 }
 
+variable "cluster_authorized_ip_ranges" {
+  description = "Your own public address and your pipeline runner's, as CIDR ranges, that may reach the Kubernetes API (created cluster only). Required, so that nothing is open unless you write it: Azure reads an empty list as no restriction, and the API then accepts connections from every address (a credential is still needed; the plan warns). A range shorter than /8, 0.0.0.0/0 included, is refused, so [] is how you write \"open\". [] also where this root creates no cluster (enable_cluster = false)."
+  type        = list(string)
+}
+
 variable "node_pools" {
   description = "Node pools keyed by a stable pool id (also the AKS agent pool name)."
   type = map(object({

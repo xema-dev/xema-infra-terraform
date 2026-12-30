@@ -84,6 +84,16 @@ variable "postgres_size" {
   type        = string
 }
 
+variable "api_allowed_addresses" {
+  description = "Your own public address and your pipeline runner's, as CIDR ranges, that may reach the Kubernetes API. Required, so that nothing is open unless you write it: DigitalOcean reads an empty list as no firewall, and the API then accepts connections from every address (a credential is still needed; the plan warns). A range shorter than /8, 0.0.0.0/0 included, is refused, so [] is how you write \"open\"."
+  type        = set(string)
+}
+
+variable "postgres_allowed_addresses" {
+  description = "Your own public address and your pipeline runner's that may reach the database, next to the cluster; [] admits the cluster only. Required, so that nothing is open unless you write it: DigitalOcean reads a database without a firewall as open to every address, and null is how you write that (the plan warns). A range shorter than /8, 0.0.0.0/0 included, is refused."
+  type        = list(string)
+}
+
 variable "platform_databases" {
   description = "REQUIRED. Logical databases to ensure, verbatim — derive from what you deploy (the deployment root's bootstrap/postgres-databases.sql lists them)."
   type        = set(string)

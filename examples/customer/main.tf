@@ -23,7 +23,7 @@ terraform {
 module "substrate" {
   # Pin the RELEASED version. Never `main`, never a branch: a moving ref makes
   # `terraform init -upgrade` a change nobody reviewed.
-  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/digitalocean/xema-substrate?ref=v0.6.0"
+  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/digitalocean/xema-substrate?ref=v0.54.0"
 
   # --- provider credentials (TF_VAR_* in the environment, never in a file) ---
   do_token               = var.do_token
@@ -40,6 +40,10 @@ module "substrate" {
   kubernetes_version = var.kubernetes_version
   node_pools         = var.node_pools
   default_pool_id    = var.default_pool_id
+
+  # --- who may connect: written by you, see variables.tf ---
+  api_allowed_addresses      = var.api_allowed_addresses
+  postgres_allowed_addresses = var.postgres_allowed_addresses
 
   # --- postgres ---
   postgres_name           = var.postgres_name
