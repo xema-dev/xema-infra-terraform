@@ -45,6 +45,11 @@ mock_provider "azurerm" {
       id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/pg"
     }
   }
+  mock_resource "azurerm_private_dns_zone" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Network/privateDnsZones/zone"
+    }
+  }
 }
 mock_provider "postgresql" {}
 mock_provider "kubernetes" {}
@@ -65,6 +70,25 @@ run "the_stack_plans_the_sample" {
 
   module {
     source = "../../stacks/azure/xema-substrate"
+  }
+
+  # A mock cannot give a created cluster its identity and credential blocks; the
+  # cluster module has its own tests.
+  override_module {
+    target = module.cluster
+    outputs = {
+      cluster_id                    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/aks"
+      endpoint                      = "https://aks.example"
+      kubeconfig_raw                = "mock"
+      cluster_ca_certificate        = "Yw=="
+      client_certificate            = "Yw=="
+      client_key                    = "Yw=="
+      oidc_issuer_url               = "https://oidc.example/issuer/"
+      kubelet_identity_id           = "00000000-0000-0000-0000-000000000003"
+      cluster_identity_principal_id = "00000000-0000-0000-0000-000000000004"
+      resource_group_name           = "rg"
+      required_role_assignments     = []
+    }
   }
 
   # A mock gives every Key Vault the same id, and the stack refuses two secret
