@@ -44,7 +44,7 @@ postgres_allowed_addresses = ["203.0.113.10/32"]
 
 # --- cluster ---
 cluster_name       = "xema-example"
-kubernetes_version = "1.31."
+kubernetes_version = "1.36."
 default_pool_id    = "generic"
 vpc_id             = "" # empty = region default VPC
 
@@ -55,10 +55,11 @@ node_pools = {
     labels     = { workload = "generic" }
   }
   workers = {
-    size      = "s-8vcpu-16gb"
-    min_nodes = 1
-    max_nodes = 5
-    labels    = { workload = "opencode" }
+    size       = "s-8vcpu-16gb"
+    node_count = 1 # required by the type; ignored while min_nodes/max_nodes autoscale
+    min_nodes  = 1
+    max_nodes  = 5
+    labels     = { workload = "opencode" }
     taints = [
       { key = "dedicated", value = "workers", effect = "NoSchedule" },
     ]
@@ -72,6 +73,11 @@ postgres_size           = "db-s-1vcpu-2gb"
 # The database roster is YOURS (no default). EXAMPLE names, used verbatim.
 platform_databases = ["xema_platform", "xema_biomes"]
 postgres_roles     = ["xema_app"]
+
+# --- object storage (optional) ---
+# Buckets are named "<deployment_name>-<name>" and need the Spaces keys above.
+deployment_name = "xema-example"
+buckets         = ["artifacts"]
 
 # --- namespaces: YOUR roster, derived from what you deploy ---
 # The stack has no default and refuses to plan without it: which namespaces

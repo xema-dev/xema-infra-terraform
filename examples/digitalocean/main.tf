@@ -1,6 +1,13 @@
 terraform {
   required_version = ">= 1.6"
 
+  # The providers whose source is not hashicorp/<name>; the stack pins their versions.
+  required_providers {
+    digitalocean = { source = "digitalocean/digitalocean" }
+    keycloak     = { source = "keycloak/keycloak" }
+    postgresql   = { source = "cyrilgdn/postgresql" }
+  }
+
   # Remote state in a PRIVATE DigitalOcean Spaces bucket (S3-compatible).
   # Backend config is partial: the bucket/key/endpoint live in backend.hcl, NOT
   # here (that file holds deployment-specific values and is git-ignored). Init with:
@@ -10,7 +17,9 @@ terraform {
 }
 
 module "substrate" {
-  source = "../../stacks/digitalocean/xema-substrate"
+  # A released tag, so that a copy of this directory works anywhere. Upgrade by
+  # changing it, after reading CHANGELOG.md.
+  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/digitalocean/xema-substrate?ref=v0.54.0"
 
   # --- enable / disable toggles ---
   # Greenfield (default): everything true → create cluster + DB + DNS + addons +
@@ -62,6 +71,18 @@ module "substrate" {
   platform_databases = var.platform_databases
   postgres_roles     = var.postgres_roles
 
+  # --- object storage and SQL tenancy (off by default) ---
+  deployment_name             = var.deployment_name
+  buckets                     = var.buckets
+  object_storage_region       = var.object_storage_region
+  postgres_sql_tenancy        = var.postgres_sql_tenancy
+  postgres_sslmode            = var.postgres_sslmode
+  postgres_ownership_marker   = var.postgres_ownership_marker
+  postgres_database_owners    = var.postgres_database_owners
+  postgres_connect_grants     = var.postgres_connect_grants
+  postgres_role_options       = var.postgres_role_options
+  postgres_extension_template = var.postgres_extension_template
+
   # --- workload namespaces ---
   # The namespace roster is YOURS too. No default.
   workload_namespaces = var.workload_namespaces
@@ -110,4 +131,49 @@ output "realm_id" {
 output "extension_buckets" {
   description = "Extension-claimed bucket names keyed by \"<extension>/<claim>\"."
   value       = module.substrate.extension_buckets
+}
+
+output "postgres_uri" {
+  description = "Admin connection URI of the created database."
+  value       = module.substrate.postgres_uri
+  sensitive   = true
+}
+
+output "postgres_role_passwords" {
+  description = "Passwords generated with postgres_sql_tenancy, keyed by role name."
+  value       = module.substrate.postgres_role_passwords
+  sensitive   = true
+}
+
+output "postgres_ca_certificate" {
+  description = "PEM bundle that verifies the database server."
+  value       = module.substrate.postgres_ca_certificate
+}
+
+output "realm_client_secrets" {
+  description = "Realm OIDC client secrets keyed by realm_clients key."
+  value       = module.substrate.realm_client_secrets
+  sensitive   = true
+}
+
+output "buckets" {
+  description = "Created bucket names keyed by logical name."
+  value       = module.substrate.buckets
+}
+
+output "blob_region" {
+  description = "Region of the buckets, which S3 clients sign with."
+  value       = module.substrate.blob_region
+}
+
+output "blob_access_key_id" {
+  description = "S3 access key id, limited to the buckets."
+  value       = module.substrate.blob_access_key_id
+  sensitive   = true
+}
+
+output "blob_secret_access_key" {
+  description = "S3 secret access key, limited to the buckets."
+  value       = module.substrate.blob_secret_access_key
+  sensitive   = true
 }

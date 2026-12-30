@@ -5,7 +5,7 @@ variable "azure_subscription_id" {
 }
 
 variable "deployment_name" {
-  description = "Deployment name — the SAME value the substrate stack is given. Every name here derives from it."
+  description = "Deployment name — the SAME value the substrate stack is given. Every name here derives from it. The substrate is narrower (3-20 characters, single hyphens), so use a name both accept; this stack stays wider for installations of the network alone."
   type        = string
 
   validation {

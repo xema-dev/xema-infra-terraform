@@ -1,6 +1,6 @@
 # Example: Azure substrate root
 
-A runnable root that calls [`stacks/azure/xema-substrate`](../../stacks/azure/xema-substrate) with placeholder values. Copy it into your own private root and replace the placeholders.
+A runnable root that calls [`stacks/azure/xema-substrate`](../../stacks/azure/xema-substrate) with placeholder values. Copy it into your own private root and replace the placeholders. `main.tf` pins the stack by release tag.
 
 ## Files
 
@@ -11,6 +11,7 @@ A runnable root that calls [`stacks/azure/xema-substrate`](../../stacks/azure/xe
 | `terraform.tfvars.example` | greenfield placeholder values |
 | `consume.tfvars.example` | consume-mode placeholders: cloud infrastructure disabled, existing cluster read by name |
 | `backend.hcl.example` | Azure Storage backend configuration |
+| `ci/`, `tests-mock/` | this repository's CI only: plans each sample against the checkout; a copy does not need them |
 
 ## Decisions this composition encodes
 
@@ -58,6 +59,8 @@ The state account must already exist; bootstrap it with [`providers/azure/state-
 - **Greenfield:** the `kubernetes`, `helm` and `postgresql` providers connect to resources the stack creates, so apply in phases. First `terraform apply -target=module.substrate.module.cluster -target=module.substrate.module.postgres -target=module.substrate.module.dns -target=module.substrate.module.blob -target=module.substrate.module.secrets_backend`, then `terraform apply`. After the Helm bring-up, set `enable_identity_realm = true` and apply again. The operator must reach the Postgres server (private access needs a VPN, bastion or runner in the VNet).
 - **Consume:** with `enable_cluster = false` the cluster is read by name and one `terraform apply` is enough. Run it where `existing_postgres_host` resolves.
 - **Existing infrastructure:** follow [`docs/import-runbook.md`](../../docs/import-runbook.md).
+
+The `network` input comes from [`examples/azure-foundation`](../azure-foundation): apply it first and paste its `network` output into `terraform.tfvars`.
 
 `platform_databases` and `workload_namespaces` have no default; the tfvars examples show one answer. `postgres_ownership_marker` has no default either: it is emitted with `platform_databases` by the deployment engine's `--terraform-roster`, never typed. See the [stack README](../../stacks/azure/xema-substrate/README.md) for derived names and the names you can override.
 

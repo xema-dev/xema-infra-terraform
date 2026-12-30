@@ -261,9 +261,9 @@ variable "azure_sizing" {
 }
 
 variable "kubernetes_version" {
-  description = "AKS control-plane version prefix (e.g. \"1.31\")."
+  description = "AKS control-plane version prefix (e.g. \"1.36\")."
   type        = string
-  default     = "1.31"
+  default     = "1.36"
 }
 
 variable "cluster_authorized_ip_ranges" {

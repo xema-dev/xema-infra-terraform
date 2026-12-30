@@ -42,9 +42,9 @@ variable "cluster_name" {
 }
 
 variable "kubernetes_version" {
-  description = "DOKS control-plane version slug prefix (e.g. \"1.31.\")."
+  description = "DOKS control-plane version slug prefix (e.g. \"1.36.\")."
   type        = string
-  default     = "1.31."
+  default     = "1.36."
 }
 
 variable "node_pools" {
@@ -90,7 +90,7 @@ variable "api_allowed_addresses" {
 }
 
 variable "postgres_allowed_addresses" {
-  description = "Your own public address and your pipeline runner's that may reach the database, next to the cluster; [] admits the cluster only. Required, so that nothing is open unless you write it: DigitalOcean reads a database without a firewall as open to every address, and null is how you write that (the plan warns). A range shorter than /8, 0.0.0.0/0 included, is refused."
+  description = "Your own public address and your pipeline runner's that may reach the database, next to the cluster; [] admits the cluster only. Required, so that nothing is open unless you write it: DigitalOcean reads a database without a firewall as open to every address, and null is how you write that. A range shorter than /8, 0.0.0.0/0 included, is refused. DigitalOcean takes no IPv6 address as a database source."
   type        = list(string)
 }
 

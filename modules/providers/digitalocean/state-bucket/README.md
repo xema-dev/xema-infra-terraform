@@ -8,9 +8,14 @@ Use it once, to bootstrap the backend other roots store state in.
 
 ## Usage
 
+Replace `vX.Y.Z` with the latest release tag.
+
 ```hcl
+# Reads DIGITALOCEAN_TOKEN, SPACES_ACCESS_KEY_ID and SPACES_SECRET_ACCESS_KEY.
+provider "digitalocean" {}
+
 module "state_bucket" {
-  source = "github.com/xema-dev/xema-infra-terraform//modules/providers/digitalocean/state-bucket?ref=v0.13.0"
+  source = "github.com/xema-dev/xema-infra-terraform//modules/providers/digitalocean/state-bucket?ref=vX.Y.Z"
 
   name   = "acme-prod-tfstate"
   region = "fra1"

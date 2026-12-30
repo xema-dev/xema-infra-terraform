@@ -270,7 +270,7 @@ Provisions the managed Kubernetes cluster and its node pools.
 | --- | --- | --- |
 | `name` | `string` | Cluster name. |
 | `region` | `string` | Cloud region. |
-| `kubernetes_version` | `string` | Control-plane version (e.g. `"1.31"`). |
+| `kubernetes_version` | `string` | Control-plane version (e.g. `"1.36"`). |
 | `node_pools` | `map(object({ size = string, node_count = number, min_nodes = optional(number), max_nodes = optional(number), labels = optional(map(string), {}), taints = optional(list(object({ key = string, value = string, effect = string })), []) }))` | Node pools keyed by a stable pool id (e.g. `generic`, `workers`). |
 | `tags` | `optional(map(string), {})` | Resource tags/labels. |
 

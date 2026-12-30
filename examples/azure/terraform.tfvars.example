@@ -48,6 +48,20 @@ enable_workload_namespaces = true
 enable_gateway_tls         = true
 enable_identity_realm      = false # flip to true once Keycloak answers at keycloak_url
 
+# --- network: created FIRST by examples/azure-foundation ---
+# Paste its `terraform output network` here; the ids below are placeholders.
+network = {
+  resource_group_name        = "acme-dev-rg"
+  vnet_id                    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.Network/virtualNetworks/acme-dev-vnet"
+  aks_subnet_id              = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.Network/virtualNetworks/acme-dev-vnet/subnets/aks"
+  postgres_subnet_id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.Network/virtualNetworks/acme-dev-vnet/subnets/postgres"
+  private_endpoint_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.Network/virtualNetworks/acme-dev-vnet/subnets/private-endpoints"
+  private_dns_zone_ids = {
+    blob  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
+    vault = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+  }
+}
+
 # --- provider credentials (FAKE placeholders) ---
 azure_subscription_id = "00000000-0000-0000-0000-000000000000"
 
@@ -64,8 +78,8 @@ cluster_network_policy_engine = "cilium"
 azure_sizing = {
   aks_sku_tier = "Free"
   # Postgres size. Usable connections are min(the tier's max_connections, what memory allows):
-  #   B_Standard_B2s   ~150 usable conservatively (429 tier)   <- this example
-  #   B_Standard_B2ms  ~610 usable (859 tier)
+  #   B_Standard_B2s   max_connections 429 by default; memory runs short near ~150 busy backends   <- this example
+  #   B_Standard_B2ms  max_connections 859 by default; ~610 busy backends
   # Move up when the measured peak of backends exceeds ~150 or free memory drops below ~0.5 GiB;
   # go to GP_Standard_D2ds_v5 when burstable CPU credits run out. PgBouncer (in-cluster, installed
   # by the deployment, not by this Terraform) multiplexes the services' pools, so size for the
@@ -81,7 +95,7 @@ azure_sizing = {
 # (postgres_network_access below).
 cluster_authorized_ip_ranges = ["203.0.113.10/32"]
 
-kubernetes_version = "1.31"
+kubernetes_version = "1.36"
 default_pool_id    = "generic"
 
 # VM sizes: Intel D*s_v5. AMD (*as_*) sizes may be unavailable in some region/zone pairs; check with
@@ -152,13 +166,14 @@ postgres_network_access = "private"
 # allow-list; CREATE EXTENSION is refused for a name that is not on it.
 postgres_extensions = ["pg_trgm", "pgcrypto", "uuid-ossp"]
 
-# The scoped org-database-pool plane. The password is minted by the deployment's secrets phase,
-# which writes it to the vault below; that phase runs before this apply.
-postgres_scoped_pool_admin = {
-  database              = "biomes" # one of platform_databases
-  password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.KeyVault/vaults/acme-dev-kv"
-  password_secret_name  = "postgres-pool-admin-password"
-}
+# The scoped org-database-pool plane: NOT at the first apply. Its password is
+# minted by the deployment's secrets phase into the vault this stack creates, so
+# add it on a later apply, once that phase has written the secret.
+# postgres_scoped_pool_admin = {
+#   database              = "biomes" # one of platform_databases
+#   password_key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/acme-dev-rg/providers/Microsoft.KeyVault/vaults/acme-dev-kv"
+#   password_secret_name  = "postgres-pool-admin-password"
+# }
 
 # --- dns ---
 dns_records = {

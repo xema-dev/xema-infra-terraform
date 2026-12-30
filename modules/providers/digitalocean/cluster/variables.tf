@@ -9,7 +9,7 @@ variable "region" {
 }
 
 variable "kubernetes_version" {
-  description = "DOKS control-plane version slug prefix (e.g. \"1.31.\"). Resolved to the latest matching patch."
+  description = "DOKS control-plane version slug prefix (e.g. \"1.36.\"). Resolved to the latest matching patch."
   type        = string
 }
 
