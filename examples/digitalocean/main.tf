@@ -19,7 +19,7 @@ terraform {
 module "substrate" {
   # A released tag, so that a copy of this directory works anywhere. Upgrade by
   # changing it, after reading CHANGELOG.md.
-  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/digitalocean/xema-substrate?ref=v0.54.0"
+  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/digitalocean/xema-substrate?ref=v0.55.0"
 
   # --- enable / disable toggles ---
   # Greenfield (default): everything true → create cluster + DB + DNS + addons +
