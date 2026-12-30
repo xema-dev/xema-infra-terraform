@@ -42,8 +42,8 @@ mock_provider "azurerm" {
 run "the_sample_key_is_refused" {
   command = plan
 
-  plan_options {
-    target = [terraform_data.none]
+  override_module {
+    target = module.substrate
   }
 
   expect_failures = [var.management_runner]
@@ -52,9 +52,10 @@ run "the_sample_key_is_refused" {
 run "the_root_accepts_the_sample" {
   command = plan
 
-  # Nothing of the called module is planned: only the root's own variables.
-  plan_options {
-    target = [terraform_data.none]
+  # The called stack is not planned. Not -target: that drops the root's
+  # variable validations too.
+  override_module {
+    target = module.substrate
   }
 
   # A reader replaces the sample key, which the root refuses; so does this run.
