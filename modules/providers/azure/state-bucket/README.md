@@ -8,9 +8,15 @@ Use it once, to bootstrap the backend other roots store state in.
 
 ## Usage
 
+Replace `vX.Y.Z` with the latest release tag.
+
 ```hcl
+provider "azurerm" {
+  features {}
+}
+
 module "state_bucket" {
-  source = "github.com/xema-dev/xema-infra-terraform//modules/providers/azure/state-bucket?ref=v0.13.0"
+  source = "github.com/xema-dev/xema-infra-terraform//modules/providers/azure/state-bucket?ref=vX.Y.Z"
 
   name   = "acmedevtfstate"
   region = "westeurope"

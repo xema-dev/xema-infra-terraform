@@ -13,7 +13,7 @@ Terraform stops at the substrate. It deploys no Xema application; those are depl
 
 ## Usage
 
-1. Copy [`examples/azure`](examples/azure) or [`examples/digitalocean`](examples/digitalocean) into your own private root.
+1. Copy [`examples/azure`](examples/azure), [`examples/digitalocean`](examples/digitalocean) or [`examples/upcloud`](examples/upcloud) into your own private root. Each pins its stack by release tag, so the copy works on its own. On Azure apply [`examples/azure-foundation`](examples/azure-foundation) first.
 2. Fill `terraform.tfvars` and `backend.hcl` from the `.example` files.
 3. Run `terraform init -backend-config=backend.hcl`, `terraform plan`, then `terraform apply`.
 

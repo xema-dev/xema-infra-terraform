@@ -14,7 +14,7 @@ module "cluster" {
 
   name               = "acme-dev-aks"
   region             = "westeurope"
-  kubernetes_version = "1.31"
+  kubernetes_version = "1.36"
   default_pool_id    = "generic"
 
   node_pools = {
@@ -44,7 +44,7 @@ module "cluster" {
 | --- | --- | --- |
 | `name` | yes | Cluster name. |
 | `region` | yes | Azure location (e.g, "westeurope"). |
-| `kubernetes_version` | yes | AKS control-plane version: a minor alias (e.g, "1.31") or a full version. |
+| `kubernetes_version` | yes | AKS control-plane version: a minor alias (e.g, "1.36") or a full version. |
 | `node_pools` | yes | Node pools keyed by a stable pool id. |
 | `default_pool_id` | yes | Which key in node_pools is the AKS default (system) pool. |
 | `resource_group_name` | no | Existing resource group to create the cluster in. |

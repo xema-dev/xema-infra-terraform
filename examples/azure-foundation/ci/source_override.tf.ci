@@ -1,0 +1,6 @@
+# CI ONLY. main.tf pins the stack by git ref; this repository's CI copies this
+# file to examples/azure-foundation/source_override.tf (git-ignored) so that validate
+# and test run against the checkout under test. A copied root never carries it.
+module "substrate" {
+  source = "../../stacks/azure/xema-foundation"
+}

@@ -114,9 +114,9 @@ variable "cluster_name" {
 }
 
 variable "kubernetes_version" {
-  description = "DOKS control-plane version slug prefix (e.g. \"1.31.\"). Used only when creating the cluster."
+  description = "DOKS control-plane version slug prefix (e.g. \"1.36.\"). Used only when creating the cluster."
   type        = string
-  default     = "1.31."
+  default     = "1.36."
 }
 
 variable "node_pools" {
@@ -172,7 +172,7 @@ variable "api_allowed_addresses" {
 }
 
 variable "postgres_allowed_addresses" {
-  description = "Your own public address and your pipeline runner's that may reach the database, next to the cluster; [] admits the cluster only. Required, so that nothing is open unless you write it: DigitalOcean reads a database without a firewall as open to every address, and null is how you write that (the plan warns). A range shorter than /8, 0.0.0.0/0 included, is refused. null also where this root creates no database (enable_managed_postgres = false)."
+  description = "Your own public address and your pipeline runner's that may reach the database, next to the cluster; [] admits the cluster only. Required, so that nothing is open unless you write it: DigitalOcean reads a database without a firewall as open to every address, and null is how you write that. A range shorter than /8, 0.0.0.0/0 included, is refused. DigitalOcean takes no IPv6 address as a database source. null also where this root creates no database (enable_managed_postgres = false)."
   type        = list(string)
 }
 
@@ -291,4 +291,79 @@ variable "extensions" {
     })), {})
   }))
   default = {}
+}
+
+# --- object storage and SQL tenancy (all off by default) ---
+
+variable "deployment_name" {
+  description = "Name of the installation. When set, cluster_name and postgres_name default from it; required for create_vpc and buckets."
+  type        = string
+  default     = ""
+}
+
+variable "buckets" {
+  description = "Logical bucket names; each becomes `<deployment_name>-<name>`. Creating them needs the Spaces credentials."
+  type        = set(string)
+  default     = []
+}
+
+variable "object_storage_region" {
+  description = "Spaces region of the buckets; empty uses region."
+  type        = string
+  default     = ""
+}
+
+variable "postgres_sql_tenancy" {
+  description = "Create databases and roles over SQL (modules/postgres-tenancy, needs psql) instead of through the DigitalOcean API. On an existing cluster this DELETES its databases and users unless they are first taken out of state: see the stack README."
+  type        = bool
+  default     = false
+}
+
+variable "postgres_sslmode" {
+  description = "How the SQL steps check the database server: require (default, certificate not checked), verify-ca or verify-full (the CA is read from DigitalOcean)."
+  type        = string
+  default     = "require"
+  nullable    = false
+
+  validation {
+    condition     = contains(["require", "verify-ca", "verify-full"], var.postgres_sslmode)
+    error_message = "postgres_sslmode must be require, verify-ca or verify-full."
+  }
+}
+
+variable "postgres_ownership_marker" {
+  description = "The installation's ownership marker on every role, required with postgres_sql_tenancy."
+  type        = string
+  default     = null
+}
+
+variable "postgres_database_owners" {
+  description = "The role that owns each database, as `database => role` (with postgres_sql_tenancy)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "postgres_connect_grants" {
+  description = "Which roles reach which databases; null gives each role the databases it owns."
+  type        = map(set(string))
+  default     = null
+}
+
+variable "postgres_role_options" {
+  description = "Per-role settings keyed by role name (modules/postgres-tenancy)."
+  type = map(object({
+    create_database  = optional(bool, false)
+    create_role      = optional(bool, false)
+    connection_limit = optional(number, -1)
+  }))
+  default = {}
+}
+
+variable "postgres_extension_template" {
+  description = "Extension template database `{ name, extensions }`; null creates none."
+  type = object({
+    name       = string
+    extensions = optional(set(string), [])
+  })
+  default = null
 }

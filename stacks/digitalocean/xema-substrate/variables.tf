@@ -112,8 +112,8 @@ variable "running" {
   default     = true
 }
 
-# @deprecated the empty default keeps installations that pin an older tag
-# planning; the next major version requires this input and drops the default.
+# @deprecated the empty default keeps a root planning that moves to a new tag
+# without setting the input; the next major version requires it and drops the default.
 variable "api_allowed_addresses" {
   description = "Addresses or CIDR ranges allowed to reach the Kubernetes API. Empty sets no firewall, leaving the API open to the internet, and the plan warns; a range shorter than /8 is refused."
   type        = set(string)
@@ -144,10 +144,10 @@ variable "postgres_storage_gib" {
   default     = null
 }
 
-# @deprecated the null default keeps installations that pin an older tag
-# planning; the next major version requires this input and drops the default.
+# @deprecated the null default keeps a root planning that moves to a new tag
+# without setting the input; the next major version requires it and drops the default.
 variable "postgres_allowed_addresses" {
-  description = "Null (default): no database firewall, so the database accepts connections from every address and the plan warns. A list restricts the database to the cluster (created, or consumed: set cluster_name, deployment_name alone admits none unless an in-cluster area is on) plus these addresses ([] = cluster only); with addresses, the SQL steps use the public host."
+  description = "Null (default): no database firewall, so the database accepts connections from every address and the plan warns. A list restricts the database to the cluster (created, or consumed: set cluster_name, deployment_name alone admits none unless an in-cluster area is on) plus these addresses ([] = cluster only); with addresses, the SQL steps use the public host. DigitalOcean takes no IPv6 address as a database source."
   type        = list(string)
   default     = null
 }
@@ -234,9 +234,9 @@ variable "cluster_name" {
 }
 
 variable "kubernetes_version" {
-  description = "DOKS control-plane version slug prefix (e.g. \"1.31.\"). Used only when creating the cluster."
+  description = "DOKS control-plane version slug prefix (e.g. \"1.36.\"). Used only when creating the cluster."
   type        = string
-  default     = "1.31."
+  default     = "1.36."
 }
 
 variable "node_pools" {

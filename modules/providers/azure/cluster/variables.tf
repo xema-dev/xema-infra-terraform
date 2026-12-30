@@ -14,7 +14,7 @@ variable "region" {
 }
 
 variable "kubernetes_version" {
-  description = "AKS control-plane version: a minor alias (e.g. \"1.31\", Azure picks the patch at create) or a full version. Not ignored after create: changing it upgrades the cluster. Patches follow automatic_upgrade_channel."
+  description = "AKS control-plane version: a minor alias (e.g. \"1.36\", Azure picks the patch at create) or a full version. Not ignored after create: changing it upgrades the cluster. Patches follow automatic_upgrade_channel."
   type        = string
 }
 

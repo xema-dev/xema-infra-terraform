@@ -1,0 +1,21 @@
+# Partial backend config for Terraform remote state in a PRIVATE, versioned bucket
+# of UpCloud Managed Object Storage (S3-compatible). Copy to backend.hcl
+# (git-ignored), replace the placeholders, then:
+#   terraform init -backend-config=backend.hcl
+#
+# The access key comes from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, never
+# from this file. Create the service, the bucket and the key once, outside this
+# root, and use a service other than the one the stack creates.
+
+bucket    = "REPLACE_ME_STATE_BUCKET"
+key       = "xema/upcloud/substrate/terraform.tfstate"
+region    = "europe-2" # the object storage region of the service
+endpoints = { s3 = "https://REPLACE_ME.upcloudobjects.com" } # the service's public endpoint
+
+# Not AWS S3: skip the AWS-specific calls.
+skip_credentials_validation = true
+skip_metadata_api_check     = true
+skip_region_validation      = true
+skip_requesting_account_id  = true
+skip_s3_checksum            = true
+use_path_style              = true

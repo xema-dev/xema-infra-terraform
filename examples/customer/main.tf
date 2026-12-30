@@ -14,6 +14,13 @@
 terraform {
   required_version = ">= 1.6"
 
+  # The providers whose source is not hashicorp/<name>; the stack pins their versions.
+  required_providers {
+    digitalocean = { source = "digitalocean/digitalocean" }
+    keycloak     = { source = "keycloak/keycloak" }
+    postgresql   = { source = "cyrilgdn/postgresql" }
+  }
+
   # Remote state in the customer's PRIVATE object-storage bucket. Partial
   # config: bucket / key / endpoint live in backend.hcl (git-ignored):
   #   terraform init -backend-config=backend.hcl

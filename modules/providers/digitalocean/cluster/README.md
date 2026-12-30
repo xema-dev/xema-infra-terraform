@@ -10,7 +10,7 @@ module "cluster" {
 
   name               = "do-fra1-xema"
   region             = "fra1"
-  kubernetes_version = "1.31."
+  kubernetes_version = "1.36."
   default_pool_id    = "generic"
 
   node_pools = {
@@ -32,7 +32,7 @@ module "cluster" {
 | --- | --- | --- |
 | `name` | yes | Cluster name. |
 | `region` | yes | DigitalOcean region slug (e.g, "fra1"). |
-| `kubernetes_version` | yes | DOKS control-plane version slug prefix (e.g, "1.31."). |
+| `kubernetes_version` | yes | DOKS control-plane version slug prefix (e.g, "1.36."). |
 | `node_pools` | yes | Node pools keyed by a stable pool id (e.g, "generic", "workers"). |
 | `default_pool_id` | yes | Which key in node_pools is the DOKS default pool. |
 | `vpc_id` | no | Existing VPC uuid to place the cluster in. |

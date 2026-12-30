@@ -84,7 +84,7 @@ The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](..
 | `region` | yes | DigitalOcean region slug shared by the cluster, database, and buckets (e.g, "fra1"). |
 | `tags` | no | Tags applied to created cloud resources (cluster, database), keyed by tag name. |
 | `cluster_name` | no | DOKS cluster name. |
-| `kubernetes_version` | no | DOKS control-plane version slug prefix (e.g, "1.31."). |
+| `kubernetes_version` | no | DOKS control-plane version slug prefix (e.g, "1.36."). |
 | `node_pools` | no | Node pools keyed by a stable pool id (used only when enable_cluster). |
 | `default_pool_id` | no | Which key in node_pools is the DOKS default pool (used only when enable_cluster). |
 | `vpc_id` | no | Existing VPC uuid for a created cluster/database. |

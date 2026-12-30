@@ -1,0 +1,14 @@
+# Example values for the Azure foundation root: apply it before examples/azure.
+# Copy to terraform.tfvars (git-ignored) and replace every value.
+azure_subscription_id = "00000000-0000-0000-0000-000000000000"
+deployment_name       = "acme-dev"
+region                = "westeurope"
+
+# The VM inside the network from which the substrate is applied. Replace the key
+# (a throwaway whose private half nobody holds)
+# with yours, and the address with the one you connect from (RFC 5737 here).
+# null = no runner (only when every backing service and the database are public).
+management_runner = {
+  ssh_public_keys   = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFco1fWdnWNRQ9cK4g2o2kpEdnX7LUooZG82ACQGcwiE replace-with-your-own-key"]
+  allowed_ssh_cidrs = ["203.0.113.10/32"]
+}

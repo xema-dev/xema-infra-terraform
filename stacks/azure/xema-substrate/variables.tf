@@ -296,7 +296,7 @@ variable "cluster_resource_group_name" {
 }
 
 variable "kubernetes_version" {
-  description = "AKS control-plane version: a minor alias (e.g. \"1.31\") or a full version. Changing it upgrades the cluster; patches follow cluster_automatic_upgrade_channel."
+  description = "AKS control-plane version: a minor alias (e.g. \"1.31\") or a full version. Changing it upgrades the cluster; patches follow cluster_automatic_upgrade_channel. The default is kept for clusters that already run it and is older than what AKS offers a new one: set it."
   type        = string
   default     = "1.31"
 }
@@ -423,8 +423,8 @@ variable "cluster_auto_scaler_profile" {
   default = null
 }
 
-# @deprecated the empty default keeps installations that pin an older tag
-# planning; the next major version requires this input and drops the default.
+# @deprecated the empty default keeps a root planning that moves to a new tag
+# without setting the input; the next major version requires it and drops the default.
 variable "cluster_authorized_ip_ranges" {
   description = "CIDRs allowed to reach the Kubernetes API server (created cluster only). Empty leaves it open to every address, with a warning; a range shorter than /8 is refused."
   type        = list(string)

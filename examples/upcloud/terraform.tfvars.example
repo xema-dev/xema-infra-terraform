@@ -1,0 +1,43 @@
+# Example values for the UpCloud substrate root. Copy to terraform.tfvars
+# (git-ignored) and replace every value. The API token is not written here:
+# export UPCLOUD_TOKEN. This stack creates everything; it has no consume mode.
+
+deployment_name = "acme-prod" # every resource name derives from it
+region          = "de-fra1"   # zone of the network, cluster and database
+tags            = { deployment = "acme-prod" }
+
+# --- cluster ---
+kubernetes_version = "1.35"
+# A changed plan replaces the whole cluster: choose once.
+control_plane_plan = "REPLACE_ME_PLAN" # a production plan from `upctl kubernetes plans`
+# The pool key is the node group's name.
+node_pools = {
+  generic = { size = "CLOUDNATIVE-8xCPU-48GB", node_count = 2 }
+}
+
+# --- who may connect (RFC 5737 placeholders: put your own addresses) ---
+# Your address and your runner's. The API is never open to every address.
+api_allowed_addresses = ["203.0.113.10/32"]
+# The machine that applies, while it does the SQL steps. [] keeps the database
+# private: then apply from inside the private network.
+postgres_allowed_addresses = ["203.0.113.10/32"]
+
+# --- database ---
+postgres_engine_version = "17"
+postgres_size           = "rdb.standard.2CPU-8GB"
+postgres_node_count     = 1
+postgres_storage_gib    = 50
+
+# YOUR rosters, derived from what you deploy. The names are PLACEHOLDERS.
+platform_databases        = ["acme_prod_identity"]
+postgres_roles            = ["acme_prod"]
+postgres_database_owners  = { acme_prod_identity = "acme_prod" }
+postgres_ownership_marker = "xema-deploy:managed deployment=acme-prod"
+workload_namespaces       = ["acme-prod"]
+
+# --- object storage and shared files ---
+object_storage_region = "europe-2" # not always the zone's region
+buckets               = ["artifacts"]
+enable_rwx_storage    = true
+# Choose at the first install: changing away from file_storage deletes every file.
+rwx_backend = "file_storage"
