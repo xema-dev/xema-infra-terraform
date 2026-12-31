@@ -77,6 +77,16 @@ REVOKE "<auth_user>", "<auth database owner>" FROM "<new role>" GRANTED BY "<for
 REVOKE "<auth_user>", "<auth database owner>" FROM "<former role>" GRANTED BY "<its grantor>";
 ```
 
+## Removing a database
+
+`postgresql_database.this` has `prevent_destroy`: a plan that would drop a database is refused, whether its name left `databases` (a roster file missing, `[]`, a name moved) or the module's `count` went to 0, `terraform destroy` included. If that was a mistake, restore the list. To drop one on purpose, after a dump:
+
+1. Take it out of the state (`terraform state list` shows the address): `terraform state rm '<module>.postgresql_database.this["<name>"]'`.
+2. Remove the name from `databases`, `database_owners` and `connect_grants`, then plan and apply.
+3. Drop it on the server: `DROP DATABASE "<name>";`. If the plan of step 2 also removes its owner role, drop the database before that apply: a role that owns a database cannot be dropped.
+
+A `removed` block cannot name one key of `databases`, so use `state rm`. Before `terraform destroy` of a whole root, take every database out of the state; the server keeps them until it is deleted.
+
 ## Configuration
 
 | Input | Required | Description |

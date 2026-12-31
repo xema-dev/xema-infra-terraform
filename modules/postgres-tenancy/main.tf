@@ -274,6 +274,10 @@ resource "postgresql_database" "this" {
   # differs — and adoption is most of what this module is for.
   lifecycle {
     ignore_changes = [encoding, lc_collate, lc_ctype, template]
+
+    # A name that leaves var.databases by mistake (a roster file missing, `[]`,
+    # moved) must never drop its data: see README § Removing a database.
+    prevent_destroy = true
   }
 }
 
