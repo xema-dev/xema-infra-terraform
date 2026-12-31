@@ -417,8 +417,9 @@ run "fresh" {}
     let state;
     let pinTriggers;
 
-    // Writes the state with a session pin that was recorded with these triggers.
-    function recordPin(triggers) {
+    // Writes the state with a session pin that was recorded with these triggers,
+    // beside these other resources.
+    function recordPin(triggers, resources = state.resources) {
       const typed = {
         value: triggers,
         type: ['object', Object.fromEntries(Object.entries(triggers).map(([name, value]) => [name, typeof value]))],
@@ -433,7 +434,7 @@ run "fresh" {}
           { index_key: 'acme_dev_biomes', schema_version: 0, attributes: { id: 'pin', triggers_replace: typed } },
         ],
       };
-      writeFileSync(statePath, JSON.stringify({ ...state, resources: [...state.resources, pin] }));
+      writeFileSync(statePath, JSON.stringify({ ...state, resources: [...resources, pin] }));
     }
 
     before(() => {
@@ -505,10 +506,27 @@ run "fresh" {}
       assert.deepEqual(grantStepActions('module.tenancy.postgresql_role.pool_admin[0]'), ['delete', 'create']);
     });
 
-    // The setting goes with the database, so a new one is pinned again.
-    it('pins a database again when it is replaced, and not while it stays', () => {
+    // The setting goes with the database, so a new one is pinned again. A
+    // database absent from the state is planned as a create, beside the pin that
+    // stayed there.
+    it('pins a new database again, and not one that stays', () => {
       assert.ok(!pinActions().includes('create'), pinActions().join(' '));
-      assert.deepEqual(pinActions('module.tenancy.postgresql_database.this["acme_dev_biomes"]'), ['delete', 'create']);
+      recordPin(
+        pinTriggers,
+        state.resources.filter(({ type }) => type !== 'postgresql_database'),
+      );
+      try {
+        assert.deepEqual(pinActions(), ['delete', 'create']);
+      } finally {
+        recordPin(pinTriggers);
+      }
+    });
+
+    it('refuses a plan that would replace a database', () => {
+      const address = 'module.tenancy.postgresql_database.this["acme_dev_biomes"]';
+      const result = tofu(['plan', '-refresh=false', '-input=false', `-replace=${address}`], {}, replaceRoot);
+      assert.notEqual(result.status, 0, result.output);
+      assert.match(result.output, /prevent_destroy/);
     });
 
     it('pins a database again when the pin was recorded with other statements', () => {

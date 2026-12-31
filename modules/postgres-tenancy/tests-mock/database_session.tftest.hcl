@@ -5,7 +5,7 @@
 # extensions there. One psql step per such database pins search_path=pg_catalog
 # for connecting_role in it first, and creates the declared extensions, because
 # under that pin an extension created without a schema lands in pg_catalog.
-# That the pin comes before every grant and extension, and that a replaced
+# That the pin comes before every grant and extension, and that a new
 # database is pinned again, is tooling/postgres-tenancy-pooler-grants.test.mjs.
 
 mock_provider "postgresql" {}
