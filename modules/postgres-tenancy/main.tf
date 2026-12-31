@@ -355,7 +355,7 @@ resource "terraform_data" "database_session" {
 
   # A change to `input` alone runs nothing, so whatever the step sends is here
   # too: a corrected statement reaches databases that already have a pin. A
-  # replaced database has an unknown id in the plan, which replaces this step.
+  # new database has an unknown id in the plan, which replaces this step.
   triggers_replace = merge(each.value, {
     host                 = try(var.sql_connection.host, "")
     port                 = try(var.sql_connection.port, 5432)
