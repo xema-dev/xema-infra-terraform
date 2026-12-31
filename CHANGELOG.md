@@ -5,6 +5,10 @@ consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently. The release commit sets
 the `?ref=` of the roots under `examples/` to the new tag.
 
+## Unreleased
+
+**A plan can no longer drop a database that `postgres-tenancy` manages** (`prevent_destroy`; every managed-postgres module and the Azure stack's consume mode). Nothing changes until a root raises its pin. A root that drops one on purpose, or runs `terraform destroy`, takes it out of the state first: [`modules/postgres-tenancy`](modules/postgres-tenancy/README.md#removing-a-database).
+
 ## v0.55.0 — the examples plan as published and say who may connect
 
 Nothing to adopt in a root that pins a stack. A root copied from `examples/azure`, `examples/digitalocean` or `examples/customer` now declares who may connect: copy the new variables (`cluster_authorized_ip_ranges`, or `api_allowed_addresses` and `postgres_allowed_addresses`) and write their values. The DigitalOcean stack's plan warns while the database has no firewall (`postgres_allowed_addresses = null`). For the same reason a `terraform test` of a DigitalOcean root that creates its database and sets no `postgres_allowed_addresses` now fails: set the input in the test.
