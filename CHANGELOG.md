@@ -7,6 +7,8 @@ the `?ref=` of the roots under `examples/` to the new tag.
 
 ## Unreleased
 
+**Nor can a plan delete data through a list or a variable** (`prevent_destroy`): the DigitalOcean module's databases, both stacks' extension databases, the Azure storage account and containers, the UpCloud bucket. Now refused too: a `replication` change between the local and zonal families and `immutable_audit` set on an existing Azure account (both replaced it before). DigitalOcean buckets and UpCloud's object storage service already refuse while they hold data. Removing on purpose: each README.
+
 **A plan can no longer drop a database that `postgres-tenancy` manages** (`prevent_destroy`; every managed-postgres module and the Azure stack's consume mode). Nothing changes until a root raises its pin. A root that drops one on purpose, or runs `terraform destroy`, takes it out of the state first: [`modules/postgres-tenancy`](modules/postgres-tenancy/README.md#removing-a-database).
 
 ## v0.55.0 — the examples plan as published and say who may connect

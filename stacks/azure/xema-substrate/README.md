@@ -162,3 +162,7 @@ With `enable_cluster = false` the cluster is read by name, so a single `terrafor
 The `substrate` output is a non-secret map with one meaning per key on every cloud, described in [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md#binding-contract). A key is `null` when its area is disabled or consumed. Credentials are separate sensitive outputs (`postgres_uri`, `postgres_role_passwords`, `blob_primary_access_key`, `redis_primary_key`, `realm_client_secrets`, `kubeconfig_raw`). Other outputs include `gateway_parent_refs`, `secret_stores`, `operator_vault_id`, `cluster_issuer_name` and `secret_store_name`. Reference the operator vault by `operator_vault_id`.
 
 Details: [`docs/CONVENTIONS.md`](../../../docs/CONVENTIONS.md), [`docs/CONTRACTS.md`](../../../docs/CONTRACTS.md).
+
+## Removing data
+
+The extension databases (`managed_databases`), the storage accounts and their containers have `prevent_destroy`, so removing a claim or a container is refused. Copy what you need, take it out of the state (`terraform state list` shows the address), remove it from the inputs, apply, then delete it in Azure: [buckets and containers](../../../modules/providers/azure/object-bucket/README.md#removing); a database with `az postgres flexible-server db delete --resource-group <rg> --server-name <server> --database-name <name>`.

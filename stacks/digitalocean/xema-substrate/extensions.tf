@@ -31,6 +31,8 @@ resource "digitalocean_database_db" "extension" {
   name       = each.value.database
 
   lifecycle {
+    prevent_destroy = true # it holds data (README § Removing data)
+
     precondition {
       condition     = local.ext_db_cluster_id != ""
       error_message = "Extension managed_databases were declared but no managed-Postgres cluster is resolved. Set enable_managed_postgres = true, or provide existing_database_cluster_id."

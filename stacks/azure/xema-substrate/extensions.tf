@@ -34,6 +34,8 @@ resource "azurerm_postgresql_flexible_server_database" "extension" {
   collation = "en_US.utf8"
 
   lifecycle {
+    prevent_destroy = true # it holds data (README § Removing data)
+
     precondition {
       condition     = local.ext_db_server_id != ""
       error_message = "Extension managed_databases were declared but no Postgres server is resolved. Set enable_managed_postgres = true, or provide existing_postgres_server_id (plus existing_postgres_host, existing_postgres_admin_login and existing_postgres_admin_password_key_vault_id for the owner roles)."

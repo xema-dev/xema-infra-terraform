@@ -123,3 +123,7 @@ The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](..
 | `deployer_context_name` | no | The alias written into the emitted kubeconfig's context/cluster/user. |
 
 Outputs: `cluster_id`, `cluster_endpoint`, `kubeconfig_raw`, `vpc_id`, `postgres_host`, `postgres_port`, `postgres_uri`, `postgres_role_passwords`, `buckets`, `blob_endpoint`, `blob_region`, `blob_access_key_id`, `blob_secret_access_key`, `dns_domain`, `dns_record_ids`, `storage_class_name`, `workload_namespaces`, `postgres_databases`, `realm_id`, `realm_client_secrets`, `extension_buckets`, `extension_databases`, `deployer_kubeconfig`, `substrate`.
+
+## Removing data
+
+The extension databases (`managed_databases`) have `prevent_destroy`, so removing a claim is refused. After a dump: `terraform state rm 'digitalocean_database_db.extension["<extension>/<claim>"]'`, remove the claim, apply, then `doctl databases db delete <cluster-id> <name>`. A bucket that still holds objects needs nothing: DigitalOcean refuses to delete it.

@@ -85,7 +85,7 @@ REVOKE "<auth_user>", "<auth database owner>" FROM "<former role>" GRANTED BY "<
 2. Remove the name from `databases`, `database_owners` and `connect_grants`, then plan and apply.
 3. Drop it on the server: `DROP DATABASE "<name>";`. If the plan of step 2 also removes its owner role, drop the database before that apply: a role that owns a database cannot be dropped.
 
-A `removed` block cannot name one key of `databases`, so use `state rm`. Before `terraform destroy` of a whole root, take every database out of the state; the server keeps them until it is deleted.
+A `removed` block cannot name one key of `databases`, so use `state rm`. Before `terraform destroy` of a root that also deletes the server, take the whole module out of the state (`terraform state rm '<module>'`): databases, roles and grants go with the server. Removing only the databases is not enough, since a role that owns objects in a kept database cannot be dropped.
 
 ## Configuration
 
