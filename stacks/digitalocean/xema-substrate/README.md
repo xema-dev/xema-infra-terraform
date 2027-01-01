@@ -23,7 +23,7 @@ When your identity service reconciles the realm's clients, roles and mappers on 
 
 ## Switching an existing cluster to SQL tenancy
 
-Setting `postgres_sql_tenancy = true` on a cluster this stack already filled is **refused** for its databases while they are in the state (`prevent_destroy`), and **deletes its users** unless you first take them out too. A new cluster needs nothing. Follow the order and the warnings in the [module README](../../../modules/providers/digitalocean/managed-postgres/README.md#switching-an-existing-cluster-to-tenancy), with these addresses (`module.substrate` is your module call):
+Setting `postgres_sql_tenancy = true` on a cluster this stack already filled is **refused** while its databases are in the state (`prevent_destroy`), and a refused plan deletes nothing. With only the databases out of the state, it **deletes the users**: take out both. A new cluster needs nothing. Follow the order and the warnings in the [module README](../../../modules/providers/digitalocean/managed-postgres/README.md#switching-an-existing-cluster-to-tenancy), with these addresses (`module.substrate` is your module call):
 
 ```sh
 # 1. back up the databases, then:
@@ -65,7 +65,7 @@ The `substrate` output is a non-secret map described in [`docs/CONTRACTS.md`](..
 | `postgres_storage_gib` | no | Database storage; `null` keeps the size's storage. A change resizes the cluster, down too: a disk grown in the console is shrunk back by the next apply, so raise the value with it. DigitalOcean refuses a shrink that would leave the disk over 80% used, and the apply fails. |
 | `postgres_sslmode` | no | `require` (default, certificate not checked), `verify-ca` or `verify-full` for the SQL steps; the CA is read from DigitalOcean. |
 | `postgres_allowed_addresses` | no | `null` (default): no database firewall, so the database accepts connections from every address and the plan warns. A list: the cluster (created, or consumed) plus these addresses; `[]`: the cluster only. To admit a consumed cluster set `cluster_name`: `deployment_name` alone admits none unless an in-cluster area is on (the plan warns). |
-| `postgres_sql_tenancy` | no | Default `false`. `true` creates databases and roles over SQL with `postgres_database_owners`, `postgres_connect_grants`, `postgres_role_options`, `postgres_ownership_marker` (required) and `postgres_extension_template`; needs `psql` and a route to the database. **On an existing cluster the plan is refused for the databases, and the users are deleted** unless you first take them out of state: see [Switching to SQL tenancy](#switching-an-existing-cluster-to-sql-tenancy). |
+| `postgres_sql_tenancy` | no | Default `false`. `true` creates databases and roles over SQL with `postgres_database_owners`, `postgres_connect_grants`, `postgres_role_options`, `postgres_ownership_marker` (required) and `postgres_extension_template`; needs `psql` and a route to the database. **On an existing cluster the plan is refused while the databases are in the state; with only those out, it deletes the users.** Take out both: see [Switching to SQL tenancy](#switching-an-existing-cluster-to-sql-tenancy). |
 | `buckets` | no | Logical bucket names, created as `<deployment_name>-<name>` with one Spaces key limited to them. Needs the Spaces credentials. |
 | `object_storage_region` | no | Spaces region; empty uses `region`. |
 | `enable_cluster` | no | Create the DOKS cluster. |
