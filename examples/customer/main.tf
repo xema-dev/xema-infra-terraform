@@ -30,7 +30,7 @@ terraform {
 module "substrate" {
   # Pin the RELEASED version. Never `main`, never a branch: a moving ref makes
   # `terraform init -upgrade` a change nobody reviewed.
-  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/digitalocean/xema-substrate?ref=v0.55.0"
+  source = "git::https://github.com/xema-dev/xema-infra-terraform.git//stacks/digitalocean/xema-substrate?ref=v0.56.0"
 
   # --- provider credentials (TF_VAR_* in the environment, never in a file) ---
   do_token               = var.do_token

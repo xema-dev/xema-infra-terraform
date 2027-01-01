@@ -5,13 +5,37 @@ consumer root on the PREVIOUS tag must change to adopt the release — not what
 was committed, but what a `main.tf` + tfvars have to say differently. The release commit sets
 the `?ref=` of the roots under `examples/` to the new tag.
 
-## Unreleased
+## v0.56.0 — a plan can no longer delete a data store because a list or a variable says so
 
-**A plan can no longer delete these data stores because a list or a variable says so** (`prevent_destroy`): the databases `modules/postgres-tenancy` manages (Azure, UpCloud, DigitalOcean with `tenancy`, the Azure stack's consume mode), the databases DigitalOcean creates through its API without `tenancy`, both stacks' extension databases, the Azure storage account and containers, the UpCloud bucket, and the Azure and DigitalOcean state buckets. Refused too now: a `replication` change that Azure cannot convert in place (from `azurerm` 5.4.0 `LRS`↔`ZRS` and `GRS`↔`GZRS` convert) and `immutable_audit` added to or removed from an existing Azure account, or its `locked` set back to `false` (each replaced the account before). DigitalOcean buckets and UpCloud's object storage service already refuse while they hold data.
+**This changes behaviour: a plan that worked before can now be refused.** Data stores now have `prevent_destroy`, so removing one from a list or a variable, counting its module out, or `terraform destroy` fails the plan instead of deleting it.
 
-**Not covered:** UpCloud File Storage can still be deleted by a variable and keeps its caller guard (`stacks/upcloud/xema-substrate`, § One node). Nor does this guard clusters and their volumes, container registries, caches or key vaults; the list is not complete.
+**When you do want to delete one.** Copy what you need, then, in this order:
 
-Nothing changes until a root raises its pin. A root that removes one on purpose, or runs `terraform destroy`, takes it out of the state first: each README, and [Removing a database](modules/postgres-tenancy/README.md#removing-a-database). The guard lives in the module's configuration: a module call deleted from the root, or an older pin, plans the deletion again.
+1. Find the address: `terraform state list`.
+2. Take it out of the state: `terraform state rm '<address>'`.
+3. Remove it from the inputs, or remove the module call.
+4. Delete it at the cloud provider. For a database do this before the apply: its owner cannot be dropped while it owns objects.
+5. Plan and apply.
+
+The exact commands are in each module's or stack's README, and in [Removing a database](modules/postgres-tenancy/README.md#removing-a-database). For a whole installation on UpCloud: `stacks/upcloud/xema-substrate/README.md` § Teardown.
+
+**Adopt.** Pin the tag. With unchanged inputs nothing changes on the cloud side. A root's own `terraform test` that applies and then removes one of these stores is now refused too.
+
+**What is guarded.**
+
+- Databases created over SQL: Azure, UpCloud, DigitalOcean with `tenancy`, and the Azure stack's consume mode.
+- Databases DigitalOcean creates through its API without `tenancy`.
+- The extension databases of the Azure and DigitalOcean stacks.
+- The Azure storage account and its containers, and the UpCloud bucket.
+- The Azure and DigitalOcean Terraform state buckets.
+
+**Azure storage changes that replaced the account are now refused:** a `replication` change that Azure cannot convert in place (from `azurerm` 5.4.0 `LRS`↔`ZRS` and `GRS`↔`GZRS` convert), `immutable_audit` added to or removed from an existing account, and `immutable_audit.locked` set back to `false`. A changed `name`, `region` or resource group is refused the same way.
+
+**Switching an existing DigitalOcean cluster to SQL tenancy** is now refused while its databases are in the state. The README gives the order.
+
+DigitalOcean buckets and UpCloud's object storage service already refused while they hold data. Database servers and clusters have been guarded since v0.54.0.
+
+**Not covered:** UpCloud File Storage can still be deleted by a variable and keeps its caller guard (`stacks/upcloud/xema-substrate`, § One node). Nor does this guard Kubernetes clusters and their volumes, container registries, caches or key vaults; the list is not complete. The guard lives in the module's configuration: a module call deleted from the root, or an older pin, plans the deletion again.
 
 ## v0.55.0 — the examples plan as published and say who may connect
 
