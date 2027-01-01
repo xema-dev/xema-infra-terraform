@@ -79,13 +79,18 @@ REVOKE "<auth_user>", "<auth database owner>" FROM "<former role>" GRANTED BY "<
 
 ## Removing a database
 
-`postgresql_database.this` has `prevent_destroy`: a plan that would drop a database is refused, whether its name left `databases` (a roster file missing, `[]`, a name moved) or the module's `count` went to 0, `terraform destroy` included. If that was a mistake, restore the list. To drop one on purpose, after a dump:
+`postgresql_database.this` has `prevent_destroy`: a plan that would drop a database is refused, whether its name left `databases` (a roster file missing, `[]`, a name moved) or the module's `count` went to 0, `terraform destroy` included. If that was a mistake, restore the list. To drop one on purpose, after a dump, in this order:
 
 1. Take it out of the state (`terraform state list` shows the address): `terraform state rm '<module>.postgresql_database.this["<name>"]'`.
-2. Remove the name from `databases`, `database_owners` and `connect_grants`, then plan and apply.
-3. Drop it on the server: `DROP DATABASE "<name>";`. If the plan of step 2 also removes its owner role, drop the database before that apply: a role that owns a database cannot be dropped.
+2. Remove the name from the inputs: `databases`, `database_owners`, `connect_grants`, `extensions`, and `scoped_pool_admin` if it names it.
+3. Drop it on the server: `DROP DATABASE "<name>";`. Before the apply: with the database still there, the apply drops its extensions one by one, which fails where a column uses one, and a role that owns a database cannot be dropped.
+4. Plan and apply.
 
-A `removed` block cannot name one key of `databases`, so use `state rm`. Before `terraform destroy` of a whole root, take every database out of the state; the server keeps them until it is deleted.
+A `removed` block cannot name one key of `databases`, so use `state rm`.
+
+**A whole root.** Before `terraform destroy` of a root that also deletes the server, take the whole module out of the state (`terraform state rm '<module>'`): databases, roles and grants go with the server. Taking out only the databases is not enough, since a role that owns tables in a kept database cannot be dropped. Dump first. On UpCloud the server has termination protection too: follow the stack's [Teardown](../../stacks/upcloud/xema-substrate/README.md#teardown).
+
+**Limits.** The guard is part of this module's configuration. Deleting the module call from your root, or going back to an older version of it, removes the guard, and that plan drops the databases.
 
 ## Configuration
 

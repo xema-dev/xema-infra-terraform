@@ -69,6 +69,9 @@ resource "azurerm_storage_account" "this" {
   }
 
   lifecycle {
+    # Deleting the account deletes every container and blob (README § Removing).
+    prevent_destroy = true
+
     precondition {
       condition     = var.recovery_window_days == null || !var.versioning || local.immutable
       error_message = "recovery_window_days cannot be combined with versioning = true unless immutable_audit is set: blob versioning keeps earlier versions with no end, so a deleted file would outlive the window. Soft delete already recovers deleted and overwritten objects without versioning. An immutable audit store keeps its versions for the retention it states, not for the window."
@@ -140,6 +143,11 @@ resource "azurerm_storage_container" "this" {
   name                  = each.value
   storage_account_id    = azurerm_storage_account.this.id
   container_access_type = local.public_read ? "blob" : "private"
+
+  # Deleting a container deletes its blobs (README § Removing).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # Least privilege for the writer of the audit store: read and write blob data and

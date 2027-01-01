@@ -122,3 +122,7 @@ The admin password, and those of users created without tenancy, stay readable in
 
 3. Delete it in DigitalOcean: `doctl databases delete <cluster-id>`.
 4. Remove the module call, or the next apply creates a new cluster. In a stack: `enable_managed_postgres = false` with `platform_databases = []`, `postgres_roles = []` and no `existing_database_cluster_id`, so that it consumes nothing. For `terraform destroy` of a whole root, do steps 1 to 3 first.
+
+## Removing a database
+
+A database has `prevent_destroy`, so a name leaving `databases` (without `tenancy`) is refused; with `tenancy` see [Removing a database](../../../postgres-tenancy/README.md#removing-a-database). To drop one on purpose, after a dump: `terraform state rm '<module>.digitalocean_database_db.this["<name>"]'`, remove the name from `databases`, apply, then `doctl databases db delete <cluster-id> <name>`.

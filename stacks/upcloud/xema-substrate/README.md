@@ -41,7 +41,7 @@ Size names, plan names, regions and the account's rights are not checked by `val
 
 - **Shared files.** The example sets `rwx_backend = "file_storage"`: claims on `nfs-rwx-storage` are directories on one UpCloud File Storage share, which every node mounts through `csi-driver-nfs`. Put shared files on that class from the first install: the default UpCloud classes are attached to one server at a time. The other backend, `block_volume` (the stack's default), serves each claim from an NFS server pod on its own block volume. Changing the backend of an installation replaces the driver and the StorageClass and moves no file.
 - **What deletes File Storage.** `destroy`, `enable_rwx_storage = false`, a change of `rwx_backend` from `file_storage` and a change of `region` (the provider replaces the service when its zone changes) each delete the service with every file on it. The provider has no termination protection for it, and this stack sets no guard: HashiCorp Terraform does not accept a variable in `lifecycle.prevent_destroy`. Read the plan, and copy the files first.
-- **`destroy` and the database.** A plan that drops a database is refused: take them out of the state first ([Removing a database](../../../modules/postgres-tenancy/README.md#removing-a-database)), `terraform state list | grep 'postgresql_database.this' | while read -r a; do terraform state rm "$a"; done`. Deleting the server then deletes them.
+- **`destroy`** needs the steps of [Teardown](#teardown).
 - **A guard in your own root (OpenTofu 1.12 or later only).** A root that calls this stack as a module can refuse such a plan, `destroy` included. HashiCorp Terraform cannot read these lines.
 
   ```hcl
@@ -94,7 +94,40 @@ Not proven on a live account: that a pod mounts an `nfs-rwx-storage` claim (the 
 - **State.** Database admin and role passwords and the bucket secret key are stored in Terraform state: protect the state backend (private, encrypted, restricted access).
 - **Database names** are used verbatim, as on DigitalOcean.
 - **Buckets** are private; no versioning, expiry or CORS. A deleted object cannot be recovered.
-- **Delete.** The database refuses deletion until `postgres_termination_protection = false`, and deleting it erases its backups: take your own dump first. Before `destroy`, delete the cluster's LoadBalancer services: the cluster created those load balancers, Terraform does not know them. UpCloud's storage classes use reclaim policy `Retain`, so the disks behind persistent volumes outlive their claims and the cluster: list them first (`kubectl get pv`) and delete them in UpCloud afterwards. Empty the buckets first.
+- **Delete.** See [Teardown](#teardown).
 - **Not managed here:** DNS zone, identity realm, extension claims.
+
+## Teardown
+
+Deletes the installation and everything in it, for good. A plain `terraform destroy` is refused (databases, buckets, the database's termination protection). In order:
+
+1. Copy what you want to keep: database dumps (deleting the server erases its backups), bucket objects, shared files.
+2. In the cluster, delete the LoadBalancer services (the cluster created those load balancers, Terraform does not know them) and note the volumes: UpCloud's storage classes keep the disks.
+
+   ```sh
+   kubectl get svc -A | grep LoadBalancer
+   kubectl delete service -n <namespace> <name>
+   kubectl get pv -o custom-columns=NAME:.metadata.name,HANDLE:.spec.csi.volumeHandle
+   ```
+
+3. Set `postgres_termination_protection = false` (and `protect_shared_files = false` if your root has the guard above), then `terraform apply`.
+4. Take the databases and buckets out of the state. `P` is empty when your root is the stack, `module.substrate.` when it calls the stack. Do not apply again after this: it would try to create them anew.
+
+   ```sh
+   P=''
+   terraform state rm "${P}module.postgres.module.tenancy[0]"   # skip if `terraform state list` shows none
+   terraform state rm "${P}module.bucket"                       # skip without buckets
+   ```
+
+5. Delete the buckets, with every object: the object storage service is not deleted while it holds one.
+
+   ```sh
+   upctl object-storage list                                    # the service UUID
+   upctl object-storage bucket list <service-uuid>
+   upctl object-storage bucket delete <service-uuid> --name <bucket>   # each
+   ```
+
+6. `terraform destroy`.
+7. Delete the disks noted in step 2 (`upctl storage list --private`, then `upctl storage delete <uuid>`), and check in the control panel that no load balancer, disk, File Storage or object storage service is left.
 
 Outputs: `substrate`, `file_storage_ids`, `buckets`, `blob_endpoint`, `blob_region`, and the sensitive `postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `deployer_kubeconfig`.

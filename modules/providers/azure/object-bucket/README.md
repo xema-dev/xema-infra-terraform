@@ -86,3 +86,15 @@ az storage blob delete --account-name <name> --container-name <c> --name <blob> 
 It does **not** protect against losing the storage account itself: keep a copy elsewhere.
 
 Outputs: `bucket`, `endpoint`, `account_name`, `account_id`, `primary_blob_endpoint`, `primary_access_key`, `container_names`, `resource_group_name`.
+
+## Removing
+
+The storage account and each container have `prevent_destroy`: Azure deletes them with every blob in them. A plan that would destroy or replace one is refused: a name leaving `containers`, the module's `count` or `for_each` dropping it, `terraform destroy`, a changed `name`, `region`, `resource_group_name` or account tier, a `replication` change between the local (`LRS`, `GRS`) and zonal (`ZRS`, `GZRS`) families, or `immutable_audit` set on an existing account. To remove on purpose, after copying what you need:
+
+```sh
+terraform state list | grep azurerm_storage                                   # the addresses
+terraform state rm '<module>.azurerm_storage_container.this["<name>"]'        # one container
+az storage container delete --account-name <account> --name <name> --auth-mode login
+```
+
+For the whole account, `terraform state rm '<module>'`, then `az storage account delete --name <account> --resource-group <resource-group>`, and remove the module call. A resource group the module created stays.

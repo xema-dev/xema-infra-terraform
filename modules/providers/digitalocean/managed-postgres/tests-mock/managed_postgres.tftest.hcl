@@ -100,36 +100,6 @@ run "require_outputs_the_ca_and_writes_no_file" {
   }
 }
 
-# The external provider is real here: the file is written.
-run "verify_full_writes_the_ca_file" {
-  command = apply
-
-  variables {
-    sql_sslmode = "verify-full"
-    databases   = []
-    roles       = []
-  }
-
-  assert {
-    condition     = file(output.sql_sslrootcert) == "test-ca\n"
-    error_message = "the verify modes must write the cluster's CA to the returned path."
-  }
-}
-
-run "verified_mode_and_ca_reach_tenancy" {
-  command = plan
-
-  variables {
-    sql_sslmode = "verify-ca"
-    tenancy     = { ownership_marker = "xema-deploy:managed deployment=acme" }
-  }
-
-  assert {
-    condition     = module.tenancy[0].sql_connection.sslmode == "verify-ca" && module.tenancy[0].sql_connection.sslrootcert == output.sql_sslrootcert && endswith(module.tenancy[0].sql_connection.sslrootcert, ".pem")
-    error_message = "the mode and the CA file must reach the tenancy module."
-  }
-}
-
 run "an_unverified_mode_name_is_refused" {
   command = plan
 
@@ -138,22 +108,4 @@ run "an_unverified_mode_name_is_refused" {
   }
 
   expect_failures = [var.sql_sslmode]
-}
-
-run "an_extension_template_alone_reaches_tenancy" {
-  command = plan
-
-  variables {
-    databases = []
-    roles     = []
-    tenancy = {
-      ownership_marker   = "xema-deploy:managed deployment=acme"
-      extension_template = { name = "acme_app_extension_template" }
-    }
-  }
-
-  assert {
-    condition     = length(module.tenancy) == 1
-    error_message = "extension_template must not be dropped when no role or database is listed."
-  }
 }

@@ -41,6 +41,11 @@ resource "digitalocean_database_db" "this" {
 
   cluster_id = digitalocean_database_cluster.this.id
   name       = each.value
+
+  # It holds data: a plan that would drop it is refused (README).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "digitalocean_database_user" "this" {
