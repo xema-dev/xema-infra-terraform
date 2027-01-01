@@ -7,9 +7,9 @@ the `?ref=` of the roots under `examples/` to the new tag.
 
 ## Unreleased
 
-**Nor can a plan delete data through a list or a variable** (`prevent_destroy`): the DigitalOcean module's databases, both stacks' extension databases, the Azure storage account and containers, the UpCloud bucket. Now refused too: a `replication` change between the local and zonal families and `immutable_audit` set on an existing Azure account (both replaced it before). DigitalOcean buckets and UpCloud's object storage service already refuse while they hold data. Removing on purpose: each README.
+**A plan can no longer delete a data store because a list or a variable says so** (`prevent_destroy`): the databases `modules/postgres-tenancy` manages (Azure, UpCloud, DigitalOcean with `tenancy`, the Azure stack's consume mode), the databases DigitalOcean creates through its API without `tenancy`, both stacks' extension databases, the Azure storage account and containers, the UpCloud bucket. Refused too now: a `replication` change between the local and zonal families and `immutable_audit` set on an existing Azure account (both replaced the account before). DigitalOcean buckets and UpCloud's object storage service already refuse while they hold data.
 
-**A plan can no longer drop a database that `postgres-tenancy` manages** (`prevent_destroy`; every managed-postgres module and the Azure stack's consume mode). Nothing changes until a root raises its pin. A root that drops one on purpose, or runs `terraform destroy`, takes it out of the state first: [`modules/postgres-tenancy`](modules/postgres-tenancy/README.md#removing-a-database).
+Nothing changes until a root raises its pin. A root that removes one on purpose, or runs `terraform destroy`, takes it out of the state first: each README, and [Removing a database](modules/postgres-tenancy/README.md#removing-a-database). The guard lives in the module's configuration: a module call deleted from the root, or an older pin, plans the deletion again.
 
 ## v0.55.0 — the examples plan as published and say who may connect
 

@@ -529,6 +529,21 @@ run "fresh" {}
       assert.match(result.output, /prevent_destroy/);
     });
 
+    // What the guard is for: a roster that lost its names, or the whole call counted out.
+    it('refuses a plan that would drop a database whose name left the list, or with count 0', () => {
+      const main = join(replaceRoot, 'main.tf');
+      try {
+        for (const source of [rootModule('SELECT 1;'), rootModule('SELECT 1;', '  count = 0', ['acme_dev'])]) {
+          writeFileSync(main, source);
+          const result = tofu(['plan', '-refresh=false', '-input=false'], {}, replaceRoot);
+          assert.notEqual(result.status, 0, result.output);
+          assert.match(result.output, /prevent_destroy/);
+        }
+      } finally {
+        writeFileSync(main, withRoles);
+      }
+    });
+
     it('pins a database again when the pin was recorded with other statements', () => {
       assert.ok(typeof pinTriggers.statements === 'string' && pinTriggers.statements.length > 0);
       recordPin({ ...pinTriggers, statements: 'other' });
