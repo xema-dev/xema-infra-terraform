@@ -125,4 +125,9 @@ The admin password, and those of users created without tenancy, stay readable in
 
 ## Removing a database
 
-A database has `prevent_destroy`, so a name leaving `databases` (without `tenancy`) is refused; with `tenancy` see [Removing a database](../../../postgres-tenancy/README.md#removing-a-database). To drop one on purpose, after a dump: `terraform state rm '<module>.digitalocean_database_db.this["<name>"]'`, remove the name from `databases`, apply, then `doctl databases db delete <cluster-id> <name>`.
+A database has `prevent_destroy`, so a name leaving `databases` (without `tenancy`) is refused; with `tenancy` see [Removing a database](../../../postgres-tenancy/README.md#removing-a-database). To drop one on purpose, after a dump, in this order:
+
+1. `terraform state rm '<module>.digitalocean_database_db.this["<name>"]'`
+2. Remove the name from `databases`.
+3. `doctl databases db delete <cluster-id> <name>`, before the apply: a user cannot be dropped while it owns objects.
+4. Plan and apply.
