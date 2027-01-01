@@ -126,4 +126,11 @@ Outputs: `cluster_id`, `cluster_endpoint`, `kubeconfig_raw`, `vpc_id`, `postgres
 
 ## Removing data
 
-The extension databases (`managed_databases`) have `prevent_destroy`, so removing a claim is refused. After a dump: `terraform state rm 'digitalocean_database_db.extension["<extension>/<claim>"]'`, remove the claim, apply, then `doctl databases db delete <cluster-id> <name>`. A bucket that still holds objects needs nothing: DigitalOcean refuses to delete it.
+The extension databases (`managed_databases`) have `prevent_destroy`, so removing a claim is refused. After a dump, in this order (prefix the address with `module.substrate.` in a root that calls the stack):
+
+1. `terraform state rm 'digitalocean_database_db.extension["<extension>/<claim>"]'`
+2. Remove the claim from the inputs.
+3. `doctl databases db delete <cluster-id> <name>`, before the apply: an owner cannot be dropped while it owns objects.
+4. Plan and apply.
+
+A bucket that still holds objects needs nothing: DigitalOcean refuses to delete it.

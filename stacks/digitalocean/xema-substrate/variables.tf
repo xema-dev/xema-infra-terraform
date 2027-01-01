@@ -153,7 +153,7 @@ variable "postgres_allowed_addresses" {
 }
 
 variable "postgres_sql_tenancy" {
-  description = "Create databases and roles over SQL (modules/postgres-tenancy, needs psql) instead of through the DigitalOcean API. On an existing cluster this DELETES its databases and users unless they are first taken out of state: see the stack README."
+  description = "Create databases and roles over SQL (modules/postgres-tenancy, needs psql) instead of through the DigitalOcean API. On an existing cluster the plan is refused for its databases, and its users are DELETED unless they are first taken out of state: see the stack README."
   type        = bool
   default     = false
 }

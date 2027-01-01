@@ -57,12 +57,12 @@ variable "immutable_audit" {
     "<name>-audit-writer" is created at the account (read containers; blob data
     read, write and immutableStorage/runAsSuperUser, the only immutability data
     action Azure has; no delete, no containers/write). Needs versioning = true. The account must be new: Azure enables
-    version-level immutability only at account creation, so an existing account
-    is replaced. Dedicate the account to the audit data: the policy covers every
+    version-level immutability only at account creation, so adding it to or
+    removing it from an existing account would replace it: the plan is refused. Dedicate the account to the audit data: the policy covers every
     container in it, and the account cannot be deleted until its containers are.
     locked = false (default) is the testing state: the policy can be shortened or
     removed, so a test environment can be torn down. locked = true cannot be
-    undone and cannot be set at creation (the azurerm provider refuses it at
+    undone (false again would replace the account, and is refused) and cannot be set at creation (the azurerm provider refuses it at
     plan, as Azure creates the policy Unlocked): apply unlocked first, then set
     it true, which updates the account in place. Never set it back to false:
     the provider replaces a Locked account.

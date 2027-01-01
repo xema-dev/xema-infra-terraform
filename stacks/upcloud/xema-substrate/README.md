@@ -119,15 +119,15 @@ Deletes the installation and everything in it, for good. A plain `terraform dest
    terraform state rm "${P}module.bucket"                       # skip without buckets
    ```
 
-5. Delete the buckets, with every object: the object storage service is not deleted while it holds one.
+5. Delete the buckets, with every object: the object storage service is not deleted while it holds one. Empty only the service named `<deployment_name>`. Your Terraform state bucket is in another service of the same account and must stay until step 6 has finished.
 
    ```sh
-   upctl object-storage list                                    # the service UUID
+   upctl object-storage list                                    # the UUID of the service named <deployment_name>
    upctl object-storage bucket list <service-uuid>
    upctl object-storage bucket delete <service-uuid> --name <bucket>   # each
    ```
 
 6. `terraform destroy`.
-7. Delete the disks noted in step 2 (`upctl storage list --private`, then `upctl storage delete <uuid>`), and check in the control panel that no load balancer, disk, File Storage or object storage service is left.
+7. Delete the disks noted in step 2 (`upctl storage list --private`, then `upctl storage delete <uuid>`), and check in the control panel that no load balancer, disk, File Storage or object storage service of this deployment is left (the state bucket's service is yours to keep or delete, once step 6 has finished).
 
 Outputs: `substrate`, `file_storage_ids`, `buckets`, `blob_endpoint`, `blob_region`, and the sensitive `postgres_uri`, `postgres_role_passwords`, `blob_access_key_id`, `blob_secret_access_key`, `deployer_kubeconfig`.

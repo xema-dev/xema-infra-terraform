@@ -37,13 +37,13 @@ module "postgres" {
 | `roles` | no | Logical roles/users to ensure exist on the cluster. |
 | `storage_size_mib` | no | Storage in MiB; `null` keeps the size's storage. A change resizes the cluster in place. A disk grown in the DigitalOcean console is shrunk back to this value by the next apply, so raise the value with it; DigitalOcean refuses a shrink that would leave the disk over 80% used, and the apply fails. |
 | `trusted_sources` | no | Database firewall rules `{ type, value }`; empty (default) creates no firewall. Once it exists, list every source (the cluster as type `k8s`; `ip_addr` takes an IPv4 address or CIDR range); a range shorter than `/8` is refused. |
-| `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. **Switching an existing cluster deletes its databases and users** unless you first take them out of state: see [Switching an existing cluster to `tenancy`](#switching-an-existing-cluster-to-tenancy). |
+| `tenancy` | no | `null` (default) creates databases and roles through the DigitalOcean API. Set, [`postgres-tenancy`](../../../postgres-tenancy) creates them over SQL with owners, grants and an extension template; configure the `postgresql` provider with `sql_host`, `sql_port`, `administrator_login`, `administrator_password`, database `defaultdb`, `superuser = false`, and have `psql` on the applying machine. **Switching an existing cluster is refused** while its databases are in the state (`prevent_destroy`), and deletes its users unless you first take them out too: see [Switching an existing cluster to `tenancy`](#switching-an-existing-cluster-to-tenancy). |
 | `sql_sslmode` | no | `require` (default), `verify-ca` or `verify-full` for the SQL steps (above). |
 | `tags` | no | Tags applied to the cluster. |
 
 ## Switching an existing cluster to `tenancy`
 
-A new cluster needs none of this. On a cluster whose databases and users were created without `tenancy`, setting it removes every `digitalocean_database_db` and `digitalocean_database_user` from the configuration, and Terraform **deletes the live databases and users**. An import alone does not prevent this. In this order:
+A new cluster needs none of this. On a cluster whose databases and users were created without `tenancy`, setting it removes every `digitalocean_database_db` and `digitalocean_database_user` from the configuration. The plan is refused for the databases (`prevent_destroy`); with only those out of the state, Terraform **deletes the live users**. An import alone does not prevent this. In this order:
 
 1. Back up the databases.
 2. Take every instance out of state (`module.postgres` is your module call; `terraform state list` shows the addresses):
@@ -60,7 +60,7 @@ A new cluster needs none of this. On a cluster whose databases and users were cr
    terraform import 'module.postgres.module.tenancy[0].postgresql_role.this["app"]' app
    ```
 
-4. Plan, and apply only a plan that destroys no database or user.
+4. Plan, and apply only a plan that destroys no user.
 
 - **Passwords change.** The old user passwords are not carried over: the apply sets a generated password on each imported role. Move consumers to `role_passwords`.
 - **Grants change.** The apply sets the database owners and revokes `PUBLIC`'s `CONNECT`: list in `connect_grants` every role that needs a database. Tables and other objects inside keep their old owner.

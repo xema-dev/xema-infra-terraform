@@ -39,3 +39,9 @@ Spaces is S3-compatible, so the hint skips the AWS-specific validations. Supply 
 | `region` | yes | DO Spaces region slug. |
 
 Outputs: `bucket`, `endpoint`, `backend_config_hint`.
+
+## Removing
+
+The bucket has `prevent_destroy`: it holds the Terraform state of other roots. A plan that would destroy or replace it is refused: `terraform destroy` of the bootstrap root, the module call counted out, a changed `name` or `region`.
+
+To remove it on purpose, first destroy or move every root whose state is in it, and copy any state you want to keep. Then, in the bootstrap root, `terraform state rm 'module.state_bucket'` (your module call), delete every object and object version in the bucket, delete the bucket in DigitalOcean, and remove the module call.
