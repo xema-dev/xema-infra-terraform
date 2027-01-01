@@ -9,4 +9,9 @@ resource "digitalocean_spaces_bucket" "this" {
   versioning {
     enabled = true
   }
+
+  # It holds the Terraform state of other roots (README § Removing).
+  lifecycle {
+    prevent_destroy = true
+  }
 }

@@ -93,4 +93,4 @@ jobs:
           terraform_wrapper: false
 
       - name: node --test
-        run: node --test tooling/check-engine-profile.test.mjs tooling/check-assigned-roles.test.mjs tooling/gateway-tls-nginxproxy.test.mjs tooling/postgres-tenancy-pooler-grants.test.mjs tooling/upcloud-file-storage-guard.test.mjs 'tooling/bind/*.test.mjs'
+        run: node --test tooling/check-engine-profile.test.mjs tooling/check-assigned-roles.test.mjs tooling/gateway-tls-nginxproxy.test.mjs tooling/postgres-tenancy-pooler-grants.test.mjs tooling/upcloud-file-storage-guard.test.mjs tooling/data-guard.test.mjs 'tooling/bind/*.test.mjs'

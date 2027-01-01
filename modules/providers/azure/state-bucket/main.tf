@@ -41,10 +41,20 @@ resource "azurerm_storage_account" "this" {
       days = var.soft_delete_retention_days
     }
   }
+
+  # Deleting the account deletes all Terraform state in it (README § Removing).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_storage_container" "this" {
   name                  = var.container_name
   storage_account_id    = azurerm_storage_account.this.id
   container_access_type = "private"
+
+  # Deleting the container deletes the state objects (README § Removing).
+  lifecycle {
+    prevent_destroy = true
+  }
 }

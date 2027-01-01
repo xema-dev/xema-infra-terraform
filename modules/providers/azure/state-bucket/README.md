@@ -46,3 +46,16 @@ The `azurerm` backend locks with blob leases. Authenticate with Entra ID (`use_a
 | `tags` | no | Tags applied to every created resource. |
 
 Outputs: `bucket`, `endpoint`, `container`, `resource_group_name`, `backend_config_hint`.
+
+## Removing
+
+The account and the container have `prevent_destroy`: deleting either deletes the Terraform state of every root that uses it. A plan that would destroy or replace one is refused: `terraform destroy` of the bootstrap root, the module call counted out, a changed `name`, `region`, `resource_group_name` or `container_name`, or a `replication` change that Azure cannot convert in place (from `azurerm` 5.4.0 `LRS`↔`ZRS` and `GRS`↔`GZRS` convert; earlier 5.x replaces the account for any change between local and zonal).
+
+To remove them on purpose, first destroy or move every root whose state is in the container, and copy any state you want to keep. Then, in the bootstrap root:
+
+```sh
+terraform state rm 'module.state_bucket'      # your module call
+az storage account delete --name <account> --resource-group <resource-group>
+```
+
+Remove the module call. A resource group the module created stays.

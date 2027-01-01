@@ -165,4 +165,9 @@ Details: [`docs/CONVENTIONS.md`](../../../docs/CONVENTIONS.md), [`docs/CONTRACTS
 
 ## Removing data
 
-The extension databases (`managed_databases`), the storage accounts and their containers have `prevent_destroy`, so removing a claim or a container is refused. Copy what you need, take it out of the state (`terraform state list` shows the address), remove it from the inputs, apply, then delete it in Azure: [buckets and containers](../../../modules/providers/azure/object-bucket/README.md#removing); a database with `az postgres flexible-server db delete --resource-group <rg> --server-name <server> --database-name <name>`.
+The extension databases (`managed_databases`), the storage accounts and their containers have `prevent_destroy`, so removing a claim or a container is refused. Buckets and containers: [Removing](../../../modules/providers/azure/object-bucket/README.md#removing). An extension database, after a dump, in this order (prefix the addresses with `module.substrate.` in a root that calls the stack):
+
+1. `terraform state rm 'azurerm_postgresql_flexible_server_database.extension["<extension>/<claim>"]'`
+2. Remove the claim from the inputs.
+3. Drop the database: `az postgres flexible-server db delete --resource-group <rg> --server-name <server> --database-name <name>`. Before the apply: its owner role cannot be dropped while it owns objects.
+4. Plan and apply.
