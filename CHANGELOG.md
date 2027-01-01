@@ -13,9 +13,11 @@ the `?ref=` of the roots under `examples/` to the new tag.
 
 1. Find the address: `terraform state list`.
 2. Take it out of the state: `terraform state rm '<address>'`.
-3. Remove it from the inputs, or remove the module call.
+3. Remove it from the inputs. Remove a module call only after the whole module is out of the state (`terraform state rm '<module>'`): the call carries the guard, so removing it while anything of the module is still in the state plans the deletion of the rest.
 4. Delete it at the cloud provider. For a database do this before the apply: its owner cannot be dropped while it owns objects.
 5. Plan and apply.
+
+A Terraform state bucket holds the state of other roots: first destroy or move every root whose state is in it ([Azure](modules/providers/azure/state-bucket/README.md#removing), [DigitalOcean](modules/providers/digitalocean/state-bucket/README.md#removing)).
 
 The exact commands are in each module's or stack's README, and in [Removing a database](modules/postgres-tenancy/README.md#removing-a-database). For a whole installation on UpCloud: `stacks/upcloud/xema-substrate/README.md` § Teardown.
 
@@ -23,7 +25,7 @@ The exact commands are in each module's or stack's README, and in [Removing a da
 
 **What is guarded.**
 
-- Databases created over SQL: Azure, UpCloud, DigitalOcean with `tenancy`, and the Azure stack's consume mode.
+- Databases created over SQL: Azure, UpCloud, DigitalOcean with `tenancy`, the Azure stack's consume mode, and a root that calls `modules/postgres-tenancy` directly.
 - Databases DigitalOcean creates through its API without `tenancy`.
 - The extension databases of the Azure and DigitalOcean stacks.
 - The Azure storage account and its containers, and the UpCloud bucket.
@@ -33,7 +35,7 @@ The exact commands are in each module's or stack's README, and in [Removing a da
 
 **Switching an existing DigitalOcean cluster to SQL tenancy** is now refused while its databases are in the state. The README gives the order.
 
-DigitalOcean buckets and UpCloud's object storage service already refused while they hold data. Database servers and clusters have been guarded since v0.54.0.
+DigitalOcean buckets and UpCloud's object storage service already refused while they hold data. Azure database servers and DigitalOcean database clusters have been guarded since v0.54.0. An UpCloud database has UpCloud's own termination protection instead, on by default, which a variable turns off (`postgres_termination_protection` in the stack, `termination_protection` in the module).
 
 **Not covered:** UpCloud File Storage can still be deleted by a variable and keeps its caller guard (`stacks/upcloud/xema-substrate`, § One node). Nor does this guard Kubernetes clusters and their volumes, container registries, caches or key vaults; the list is not complete. The guard lives in the module's configuration: a module call deleted from the root, or an older pin, plans the deletion again.
 
